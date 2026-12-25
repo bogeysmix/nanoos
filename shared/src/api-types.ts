@@ -17,6 +17,50 @@ export interface AuditList {
   entries: AuditEntry[];
 }
 
+export interface InterviewAnswer {
+  text: string;
+  revision: number;
+}
+
+export interface InterviewList {
+  interviews: InterviewRow[];
+}
+
+export interface InterviewMessage {
+  by: "agent" | "person";
+  text: string;
+  at: string;
+  covered?: string[];
+}
+
+export interface InterviewRow {
+  interviewId: string;
+  userId: string;
+  personName: string;
+  status: "open" | "finished";
+  answers: number;
+  updatedAt: string;
+}
+
+export interface InterviewTopic {
+  key: string;
+  label: string;
+  covered: boolean;
+}
+
+export interface InterviewView {
+  interviewId: string;
+  userId: string;
+  personName: string;
+  status: "open" | "finished";
+  messages: InterviewMessage[];
+  summary?: string | null;
+  revision: number;
+  updatedAt: string;
+  topics: InterviewTopic[];
+  waiting: boolean;
+}
+
 export interface Me {
   user: User;
 }

@@ -33,6 +33,212 @@
         }
       }
     },
+    "/admin/interviews": {
+      "get": {
+        "operationId": "list_interviews",
+        "summary": "Every interview, newest first, without what was said.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "start_interview",
+        "summary": "Start the caller's interview, or give back the one they have not finished.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/interviews/{interviewId}": {
+      "get": {
+        "operationId": "read_interview",
+        "summary": "One interview with everything said in it.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/interviews/{interviewId}/answers": {
+      "post": {
+        "operationId": "answer",
+        "summary": "Store the person's answer, then have the interviewer reply to it.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewAnswer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/interviews/{interviewId}/finish": {
+      "post": {
+        "operationId": "finish",
+        "summary": "Write the summary and close the interview. Answering again reopens it.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/interviews/{interviewId}/reply": {
+      "post": {
+        "operationId": "ask_again",
+        "summary": "Ask for the reply the interviewer still owes.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/me": {
       "get": {
         "operationId": "me",
@@ -259,6 +465,219 @@
           "entries"
         ],
         "title": "AuditList",
+        "type": "object"
+      },
+      "InterviewAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Text",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "revision"
+        ],
+        "title": "InterviewAnswer",
+        "type": "object"
+      },
+      "InterviewList": {
+        "properties": {
+          "interviews": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewRow"
+            },
+            "title": "Interviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "interviews"
+        ],
+        "title": "InterviewList",
+        "type": "object"
+      },
+      "InterviewMessage": {
+        "properties": {
+          "by": {
+            "enum": [
+              "agent",
+              "person"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "covered": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "text",
+          "at"
+        ],
+        "title": "InterviewMessage",
+        "type": "object"
+      },
+      "InterviewRow": {
+        "properties": {
+          "interviewId": {
+            "title": "Interviewid",
+            "type": "string"
+          },
+          "userId": {
+            "title": "Userid",
+            "type": "string"
+          },
+          "personName": {
+            "title": "Personname",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interviewId",
+          "userId",
+          "personName",
+          "status",
+          "answers",
+          "updatedAt"
+        ],
+        "title": "InterviewRow",
+        "type": "object"
+      },
+      "InterviewTopic": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "covered": {
+            "title": "Covered",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "covered"
+        ],
+        "title": "InterviewTopic",
+        "type": "object"
+      },
+      "InterviewView": {
+        "properties": {
+          "interviewId": {
+            "title": "Interviewid",
+            "type": "string"
+          },
+          "userId": {
+            "title": "Userid",
+            "type": "string"
+          },
+          "personName": {
+            "title": "Personname",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Summary"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interviewId",
+          "userId",
+          "personName",
+          "status",
+          "messages",
+          "revision",
+          "updatedAt",
+          "topics",
+          "waiting"
+        ],
+        "title": "InterviewView",
         "type": "object"
       },
       "Me": {

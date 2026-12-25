@@ -1,0 +1,54 @@
+import { Link, useNavigate } from 'react-router';
+import { api, Button, Card, Empty, ErrorNote, formatDateTime, Loadable, Pill, useAction, useFetch, type InterviewList, type InterviewView } from '@nanoos/shared';
+import { useAuth } from '@nanoos/shared/auth';
+
+export function Interviews() {
+  const { me } = useAuth();
+  const navigate = useNavigate();
+  const { data, loading, error } = useFetch<InterviewList>('/admin/interviews');
+  const action = useAction();
+  const mine = data?.interviews.find((interview) => interview.userId === me.userId && interview.status === 'open');
+
+  // The API gives back the interview you have not finished, so this both starts and continues.
+  const begin = () => action.run(async () => {
+    const interview = await api.post<InterviewView>('/admin/interviews');
+    navigate(`/interview/${interview.interviewId}`);
+  });
+
+  return (
+    <main className="page">
+      <h1>Tell us what success looks like</h1>
+      <div className="prose stack">
+        <p>An AI interviewer has read the draft plan for the dashboard. It asks what you want the site to achieve, then which features the public should see first. It asks one question at a time.</p>
+        <p>Every answer is saved as you go, so you can stop and come back on any device. Everyone who can sign in here can read the interview.</p>
+      </div>
+      {action.error && <ErrorNote>{action.error}</ErrorNote>}
+      <Loadable loading={loading} error={error}>
+        <div>
+          <Button variant="primary" disabled={action.busy} onClick={begin}>{mine ? 'Continue your interview' : 'Start the interview'}</Button>
+        </div>
+        <Card title="Interviews">
+          {data?.interviews.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Who</th><th>Status</th><th>Answers</th><th>Last change</th></tr></thead>
+                <tbody>
+                  {data.interviews.map((interview) => (
+                    <tr key={interview.interviewId}>
+                      <td data-label="Who"><Link to={`/interview/${interview.interviewId}`}>{interview.personName}</Link></td>
+                      <td data-label="Status"><Pill tone={interview.status === 'finished' ? 'ok' : 'muted'}>{interview.status === 'finished' ? 'Finished' : 'In progress'}</Pill></td>
+                      <td data-label="Answers">{interview.answers}</td>
+                      <td data-label="Last change">{formatDateTime(interview.updatedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>No interviews yet.</Empty>
+          )}
+        </Card>
+      </Loadable>
+    </main>
+  );
+}
