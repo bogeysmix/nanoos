@@ -42,6 +42,9 @@ provider:
     STAGE: ${sls:stage}
     USERS_TABLE: !Ref UsersTable
     AUDIT_TABLE: !Ref AuditTable
+    READINGS_TABLE: !Ref ReadingsTable
+    RUNS_TABLE: !Ref RunsTable
+    DATA_BUCKET: !Ref DataBucket
   httpApi:
     cors:
       allowedOrigins: ${self:custom.stageConfig.corsOrigins}
@@ -67,6 +70,15 @@ provider:
           Resource:
             - !GetAtt UsersTable.Arn
             - !GetAtt AuditTable.Arn
+            - !GetAtt ReadingsTable.Arn
+            - !GetAtt RunsTable.Arn
+        - Effect: Allow
+          Action: [s3:GetObject, s3:PutObject]
+          Resource: [!Sub "${DataBucket.Arn}/*"]
+        # Without this, S3 answers "forbidden" instead of "not there" for a panel nobody has made yet.
+        - Effect: Allow
+          Action: [s3:ListBucket]
+          Resource: [!GetAtt DataBucket.Arn]
 
 functions:
   preToken:
@@ -87,6 +99,17 @@ functions:
     events:
       - httpApi: { method: GET, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: PATCH, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
+
+  # Pulls the public data in once a day, a source at a time so one failing leaves the others alone.
+  # Early morning on the west coast. Each run fetches its whole window again, so a missed day heals itself.
+  ingest:
+    handler: handlers/ingest/run.handler
+    timeout: 600
+    memorySize: 1024
+    events:
+      - schedule: { rate: "cron(0 13 * * ? *)", input: { source: tide-gauges } }
+      - schedule: { rate: "cron(10 13 * * ? *)", input: { source: chaba-surface-temperature } }
+      - schedule: { rate: "cron(20 13 * * ? *)", input: { source: gliders } }
 
 resources:
   Conditions:
@@ -167,7 +190,69 @@ resources:
         KeySchema:
           - { AttributeName: auditId, KeyType: HASH }
 
+    ReadingsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Readings-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: seriesId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: seriesId, KeyType: HASH }
+    RunsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Runs-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+        AttributeDefinitions:
+          - { AttributeName: source, AttributeType: S }
+          - { AttributeName: startedAt, AttributeType: S }
+        KeySchema:
+          - { AttributeName: source, KeyType: HASH }
+          - { AttributeName: startedAt, KeyType: RANGE }
+
+    # ---------- Ingested data: raw downloads and the panels made from them ----------
+    DataBucket:
+      Type: AWS::S3::Bucket
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        PublicAccessBlockConfiguration:
+          { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+            - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+        LifecycleConfiguration:
+          Rules:
+            - { Id: raw-is-rarely-read, Prefix: raw/, Status: Enabled, Transitions: [{ StorageClass: STANDARD_IA, TransitionInDays: 30 }] }
+
     # ---------- Told when something is wrong ----------
+    IngestFailingAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: nanoos-${sls:stage}-ingest-failing
+        AlarmDescription: A data source, or part of one, could not be collected. The site keeps showing the last good data. The console's /admin/ingest-runs says which station and why.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - { Name: FunctionName, Value: !Ref IngestLambdaFunction }
+        Statistic: Sum
+        Period: 3600
+        EvaluationPeriods: 1
+        # Three: Lambda tries a failed run twice more, so this is a run that never succeeded.
+        Threshold: 3
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions: [!Ref AlertsTopic]
     AlertsTopic:
       Type: AWS::SNS::Topic
       Properties:
@@ -320,6 +405,7 @@ resources:
     UserPoolClientId: { Value: !Ref UserPoolClient }
     ApiUrl: { Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com" }
     UsersTableName: { Value: !Ref UsersTable }
+    DataBucketName: { Value: !Ref DataBucket }
     PublicBucketName: { Value: !Ref PublicBucket }
     AdminBucketName: { Value: !Ref AdminBucket }
     PublicDistributionId: { Value: !Ref PublicDistribution }

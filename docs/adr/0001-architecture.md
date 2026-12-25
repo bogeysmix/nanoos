@@ -21,5 +21,5 @@ decided yet, so this sets up the structure and nothing else.
    and the TypeScript types, so the apps and the API cannot drift apart.
 6. **Private buckets behind CloudFront.** The apps are static files. Nothing in S3 is public.
 7. **Merging ships, but never launches.** The pipeline updates production and refuses to create it.
-8. **No data source yet.** The API lists the planned sections and says each is planned. It never shows
+8. **Data sources arrive one at a time** ([data pipeline](../data-pipeline.md)). The API lists the planned sections and says each is planned. It never shows
    sample ocean data on a deployed site.

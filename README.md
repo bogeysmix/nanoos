@@ -1,7 +1,7 @@
 # NANOOS coastal ocean dashboard
 
 A public dashboard of coastal ocean conditions for Washington and Oregon, and the console that runs it.
-This is the skeleton: both apps, the API, sign-in and the pipeline work, and no data panel is built yet.
+This is the skeleton: both apps, the API, sign-in and the pipeline work, the data is collected, and no data panel is drawn yet.
 
 | Folder | What it is |
 |---|---|
@@ -9,6 +9,7 @@ This is the skeleton: both apps, the API, sign-in and the pipeline work, and no 
 | `admin-app/` | The admin console. Sign-in required, and nobody can create their own account. |
 | `shared/` | Brand, components and the API client both apps use. Sign-in is a separate import that only the console loads. |
 | `handlers/` | The API: Python Lambdas. `public_api.py` is open and read-only, `admin_api.py` needs an admin. |
+| `handlers/ingest/` | The data pipeline: pulls public ocean data in every day. [How it works](docs/data-pipeline.md). |
 | `serverless.yml`, `stage-config.js` | The whole AWS stack, and everything that differs between stages. |
 | `scripts/`, `.circleci/` | Deploys, previews and the pipeline. |
 | `docs/` | [Architecture](docs/adr/0001-architecture.md), [brand](docs/brand.md) and the generated API description. |
@@ -25,6 +26,9 @@ npm run dev
 - Public site: http://localhost:5183
 - Admin console: http://localhost:5184 (choose a sample user to sign in as)
 - API: http://localhost:8797, running the real handlers on sample data
+
+To see real data locally, run `npm run ingest`. It takes about a minute, reads the public data servers and
+writes to `.data/`, which the local API serves from.
 
 ## Check it
 

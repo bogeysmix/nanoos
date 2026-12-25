@@ -2,10 +2,11 @@
 from handlers.common.audit import record
 from handlers.common.auth import ADMINS
 from handlers.common.http import HttpError, Router
-from handlers.common.models import AuditList, Me, Summary, User, UserList, UserPatch
+from handlers.common.models import AuditList, IngestRunList, Me, Summary, User, UserList, UserPatch
 from handlers.sections import SECTIONS
 
 AUDIT_SHOWN = 200
+RUNS_SHOWN = 100
 
 
 def still_active(principal, store):
@@ -56,6 +57,12 @@ def update_user(principal, store, params, body, _query):
 def list_audit(_principal, store, _params, _body, _query):
     """The newest changes made in the console."""
     return {"entries": sorted(store.all("audit"), key=lambda entry: entry["auditId"], reverse=True)[:AUDIT_SHOWN]}
+
+
+@router.route("GET", "/admin/ingest-runs", ADMINS, returns=IngestRunList)
+def list_ingest_runs(_principal, store, _params, _body, _query):
+    """The newest data collection runs, and what went wrong in any that failed."""
+    return {"runs": sorted(store.all("runs"), key=lambda run: run["startedAt"], reverse=True)[:RUNS_SHOWN]}
 
 
 def handler(event, context=None):

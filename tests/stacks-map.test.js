@@ -70,6 +70,19 @@ test('the triggers this file protects are the ones the user pool really calls', 
   }
 });
 
+test('every function with a schedule stays in the main stack, next to its schedule rules', () => {
+  const functions = yml.match(/^functions:\n([\s\S]*?)^resources:/m)[1].split(/^ {2}(?=\w+:\s*$)/m);
+  const scheduled = functions.filter((text) => /- schedule:/.test(text)).map((text) => text.match(/^(\w+):/)[1]);
+  assert.deepStrictEqual(scheduled, ['ingest']);
+  for (const name of scheduled) {
+    const logicalId = `${name[0].toUpperCase()}${name.slice(1)}`;
+    for (const [type, suffix] of [['AWS::Lambda::Function', 'LambdaFunction'],
+      ['AWS::Lambda::Permission', 'LambdaPermissionEventsRuleSchedule1'], ['AWS::Logs::LogGroup', 'LogGroup']]) {
+      assert.strictEqual(stacksMap({ Type: type }, logicalId + suffix), false, logicalId + suffix);
+    }
+  }
+});
+
 test('the API functions and their helpers are left to the plugin', () => {
   for (const [type, logicalId] of [
     ['AWS::Lambda::Function', 'PublicApiLambdaFunction'],

@@ -1,0 +1,71 @@
+"""Reading the public data servers. Standard library only, so nothing extra ships in the Lambda."""
+import csv
+import io
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+TIMEOUT_SECONDS = 60
+WAITS = (2, 8)  # seconds before the second and third try
+USER_AGENT = "coastal-dashboard-ingest"
+
+
+class SourceError(Exception):
+    """The data server could not be read, or said something we do not understand."""
+
+
+def get(url, opener=urllib.request.urlopen, sleep=time.sleep):
+    """The body as bytes. Tries again when the server is busy or unreachable, not when it refuses the question."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    for wait in (*WAITS, None):
+        try:
+            with opener(request, timeout=TIMEOUT_SECONDS) as answer:
+                return answer.read()
+        except urllib.error.HTTPError as err:
+            said = err.read(500).decode("utf-8", "replace")
+            if err.code < 500 and err.code != 429 or wait is None:
+                raise SourceError(f"HTTP {err.code} from {url}: {said}") from err
+        except OSError as err:  # refused, reset, timed out, bad certificate
+            if wait is None:
+                raise SourceError(f"Could not reach {url}: {err}") from err
+        sleep(wait)
+
+
+def get_json(url, **kwargs):
+    body = get(url, **kwargs)
+    try:
+        return json.loads(body), body
+    except ValueError as err:
+        raise SourceError(f"Not JSON from {url}: {body[:200]!r}") from err
+
+
+# ---------- ERDDAP, the server NANOOS, UW and the IOOS glider archive all run ----------
+def erddap_url(server, dataset, columns, *constraints):
+    """Constraints are written plainly ('time>=2026-01-01') and encoded here: ERDDAP answers 400 to a raw > or "."""
+    query = ",".join(columns) + "".join("&" + urllib.parse.quote(rule, safe="=") for rule in constraints)
+    return f"{server}/tabledap/{urllib.parse.quote(dataset)}.csv?{query}"
+
+
+def erddap_rows(server, dataset, columns, *constraints, fetch=get):
+    """(rows as dicts of text, the raw CSV). A question that matches nothing is an empty list, not an error."""
+    try:
+        body = fetch(erddap_url(server, dataset, columns, *constraints))
+    except SourceError as err:
+        if "no matching results" in str(err):
+            return [], b""
+        raise
+    lines = list(csv.reader(io.StringIO(body.decode("utf-8", "replace"))))
+    if not lines or lines[0] != list(columns):
+        raise SourceError(f"Unexpected answer from {server} for {dataset}: {body[:200]!r}")
+    return [dict(zip(columns, line)) for line in lines[2:]], body  # the second line is the units
+
+
+def number(text):
+    """A float, or None for the blanks and NaNs these servers use for "no reading"."""
+    try:
+        value = float(text)
+    except (TypeError, ValueError):
+        return None
+    return value if value == value and abs(value) != float("inf") else None

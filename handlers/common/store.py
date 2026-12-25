@@ -21,6 +21,8 @@ from handlers.common.models import validate_stored
 TABLES = {
     "users": ("userId", None),
     "audit": ("auditId", None),
+    "readings": ("seriesId", None),
+    "runs": ("source", "startedAt"),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 

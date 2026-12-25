@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-for name in ("STAGE", "USERS_TABLE", "AUDIT_TABLE"):
+for name in ("STAGE", "USERS_TABLE", "AUDIT_TABLE", "READINGS_TABLE", "RUNS_TABLE", "DATA_BUCKET"):
     os.environ.pop(name, None)
 
 from handlers import admin_api, public_api  # noqa: E402

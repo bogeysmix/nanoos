@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from handlers.common import store
+from handlers.ingest.run import SOURCES
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 yaml = pytest.importorskip("yaml")
@@ -60,11 +61,24 @@ def test_nothing_is_allowed_on_every_resource(service):
 def test_only_the_public_api_is_open_and_it_only_reads(service):
     for name, function in service["functions"].items():
         for event in function.get("events", []):
+            if "schedule" in event:
+                continue  # not an address anyone can call; see the test below
             route = event["httpApi"]
             if name == "publicApi":
                 assert "authorizer" not in route and route["method"] == "GET" and route["path"].startswith("/public/")
             else:
                 assert route["authorizer"] == {"name": "cognitoJwt"} and route["path"].startswith("/admin/")
+
+
+def test_every_source_is_collected_on_a_schedule(service):
+    ingest = service["functions"]["ingest"]
+    assert sorted(event["schedule"]["input"]["source"] for event in ingest["events"]) == sorted(SOURCES)
+
+
+def test_collected_data_outlives_the_stack(service):
+    bucket = service["resources"]["Resources"]["DataBucket"]
+    assert bucket["DeletionPolicy"] == bucket["UpdateReplacePolicy"] == "${self:custom.stageConfig.retainPolicy}"
+    assert service["provider"]["environment"]["DATA_BUCKET"] == {"Ref": "DataBucket"}
 
 
 def test_nobody_can_sign_themselves_up(service):
@@ -74,6 +88,6 @@ def test_nobody_can_sign_themselves_up(service):
 
 def test_every_bucket_is_private_and_encrypted(service):
     buckets = [r["Properties"] for r in service["resources"]["Resources"].values() if r["Type"] == "AWS::S3::Bucket"]
-    assert len(buckets) == 2
+    assert len(buckets) == 3
     for bucket in buckets:
         assert all(bucket["PublicAccessBlockConfiguration"].values()) and bucket["BucketEncryption"]

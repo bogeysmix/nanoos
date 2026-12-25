@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 os.environ.pop("STAGE", None)
+os.environ.pop("DATA_BUCKET", None)
 os.environ.pop("USERS_TABLE", None)  # never a deployed stage's tables, whatever is set in this shell
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

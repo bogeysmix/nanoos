@@ -33,6 +33,33 @@
         }
       }
     },
+    "/admin/ingest-runs": {
+      "get": {
+        "operationId": "list_ingest_runs",
+        "summary": "The newest data collection runs, and what went wrong in any that failed.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRunList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/me": {
       "get": {
         "operationId": "me",
@@ -160,6 +187,90 @@
         }
       }
     },
+    "/public/panels/chaba-surface-temperature": {
+      "get": {
+        "operationId": "chaba_surface_temperature",
+        "summary": "Surface temperature at the Cha'Ba mooring for the past year.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MooringPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/gliders": {
+      "get": {
+        "operationId": "gliders",
+        "summary": "Temperature by depth over each glider line's most recent 90 days.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GliderPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/tide-gauges": {
+      "get": {
+        "operationId": "tide_gauges",
+        "summary": "Water level, predicted tide and their difference at each tide gauge, for the past 30 days.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TideGaugePanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/readings": {
+      "get": {
+        "operationId": "list_readings",
+        "summary": "The newest good reading of every station, for a map.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/sections": {
       "get": {
         "operationId": "list_sections",
@@ -261,6 +372,209 @@
         "title": "AuditList",
         "type": "object"
       },
+      "GliderColumn": {
+        "description": "Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "temperature": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temperature",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "lat",
+          "lon",
+          "temperature"
+        ],
+        "title": "GliderColumn",
+        "type": "object"
+      },
+      "GliderLine": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "deployments": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deployments",
+            "type": "array"
+          },
+          "depthStep": {
+            "title": "Depthstep",
+            "type": "integer"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/GliderColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "deployments",
+          "depthStep",
+          "columns"
+        ],
+        "title": "GliderLine",
+        "type": "object"
+      },
+      "GliderPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GliderLine"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "GliderPanel",
+        "type": "object"
+      },
+      "IngestRun": {
+        "description": "How one run of one data source went. Rows delete themselves after 90 days (expiresAt).",
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "startedAt": {
+            "title": "Startedat",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "itemsUpdated": {
+            "title": "Itemsupdated",
+            "type": "integer"
+          },
+          "problems": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Problems",
+            "type": "object"
+          },
+          "newestDataAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Newestdataat"
+          }
+        },
+        "required": [
+          "source",
+          "startedAt",
+          "status",
+          "itemsUpdated"
+        ],
+        "title": "IngestRun",
+        "type": "object"
+      },
+      "IngestRunList": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/IngestRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "IngestRunList",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "user": {
@@ -271,6 +585,188 @@
           "user"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "Mooring": {
+        "description": "Degrees C near the surface. The list holds one mean per hour from `startAt`; null is a gap.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/MooringLatest"
+          },
+          "startAt": {
+            "title": "Startat",
+            "type": "string"
+          },
+          "temperature": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temperature",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "latest",
+          "startAt",
+          "temperature"
+        ],
+        "title": "Mooring",
+        "type": "object"
+      },
+      "MooringLatest": {
+        "properties": {
+          "temperature": {
+            "title": "Temperature",
+            "type": "number"
+          },
+          "depth": {
+            "title": "Depth",
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperature",
+          "depth"
+        ],
+        "title": "MooringLatest",
+        "type": "object"
+      },
+      "MooringPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Mooring"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "MooringPanel",
+        "type": "object"
+      },
+      "Reading": {
+        "description": "The newest good reading of one station, mooring or glider line.",
+        "properties": {
+          "seriesId": {
+            "title": "Seriesid",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "ingestedAt": {
+            "title": "Ingestedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seriesId",
+          "source",
+          "name",
+          "lat",
+          "lon",
+          "at",
+          "unit",
+          "values",
+          "ingestedAt"
+        ],
+        "title": "Reading",
+        "type": "object"
+      },
+      "ReadingList": {
+        "properties": {
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "title": "Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "readings"
+        ],
+        "title": "ReadingList",
         "type": "object"
       },
       "Section": {
@@ -346,6 +842,162 @@
           "sections"
         ],
         "title": "Summary",
+        "type": "object"
+      },
+      "TideGauge": {
+        "description": "Metres above mean sea level. Lists hold one mean per hour from `startAt`; null is a gap.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/TideLatest"
+          },
+          "startAt": {
+            "title": "Startat",
+            "type": "string"
+          },
+          "observed": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Observed",
+            "type": "array"
+          },
+          "predicted": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Predicted",
+            "type": "array"
+          },
+          "anomaly": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Anomaly",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "state",
+          "latest",
+          "startAt",
+          "observed",
+          "predicted",
+          "anomaly"
+        ],
+        "title": "TideGauge",
+        "type": "object"
+      },
+      "TideGaugePanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TideGauge"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "TideGaugePanel",
+        "type": "object"
+      },
+      "TideLatest": {
+        "properties": {
+          "observed": {
+            "title": "Observed",
+            "type": "number"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted"
+          },
+          "anomaly": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anomaly"
+          }
+        },
+        "required": [
+          "observed",
+          "predicted",
+          "anomaly"
+        ],
+        "title": "TideLatest",
         "type": "object"
       },
       "User": {
