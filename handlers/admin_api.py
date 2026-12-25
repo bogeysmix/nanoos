@@ -1,22 +1,14 @@
 """/admin/*: what the admin console reads and changes. Every route needs a signed-in, active admin."""
+from handlers import interviews  # noqa: F401  (adds its routes to the router)
+from handlers.admin_router import router
 from handlers.common.audit import record
 from handlers.common.auth import ADMINS
-from handlers.common.http import HttpError, Router
+from handlers.common.http import HttpError
 from handlers.common.models import AuditList, IngestRunList, Me, Summary, User, UserList, UserPatch
 from handlers.sections import SECTIONS
 
 AUDIT_SHOWN = 200
 RUNS_SHOWN = 100
-
-
-def still_active(principal, store):
-    """A token outlives the moment its owner is disabled by up to an hour. This closes that gap."""
-    user = store.get("users", principal.user_id)
-    if not user or user["status"] != "active":
-        raise HttpError(401, "This account is not active. Ask another admin for help.")
-
-
-router = Router(guard=still_active)
 
 
 @router.route("GET", "/admin/me", ADMINS, returns=Me)

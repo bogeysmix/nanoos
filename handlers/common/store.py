@@ -21,10 +21,15 @@ from handlers.common.models import validate_stored
 TABLES = {
     "users": ("userId", None),
     "audit": ("auditId", None),
+    "interviews": ("interviewId", None),
     "readings": ("seriesId", None),
     "runs": ("source", "startedAt"),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
+
+
+class Conflict(Exception):
+    """The row was changed by somebody else since it was read."""
 
 
 def has_tables():
@@ -93,6 +98,14 @@ class FixtureStore:
                 self.data[table][at] = copy.deepcopy(item)
         return item
 
+    def replace(self, table, item, seen):
+        """Like put, but only over the revision the caller read. Raises Conflict otherwise."""
+        with self._lock:
+            at = self._find(table, {name: item[name] for name in TABLES[table] if name})
+            if at is None or self.data[table][at]["revision"] != seen:
+                raise Conflict
+            return self.put(table, item)
+
     def delete(self, table, pk, sk=None):
         with self._lock:
             at = self._find(table, _key(table, pk, sk))
@@ -125,6 +138,17 @@ class DynamoStore:
     def put(self, table, item):
         validate_stored(table, item)
         self._table(table).put_item(Item=to_dynamo(item))
+        return item
+
+    def replace(self, table, item, seen):
+        """Like put, but only over the revision the caller read. Raises Conflict otherwise."""
+        validate_stored(table, item)
+        handle = self._table(table)
+        try:
+            handle.put_item(Item=to_dynamo(item), ConditionExpression="revision = :seen",
+                            ExpressionAttributeValues={":seen": seen})
+        except handle.meta.client.exceptions.ConditionalCheckFailedException:
+            raise Conflict from None
         return item
 
     def delete(self, table, pk, sk=None):

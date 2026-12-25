@@ -2,6 +2,9 @@
 """Local API for development. Runs the real Lambda handlers on http://localhost:8797
 against fixture data. Nothing here touches AWS.
 
+The interview is answered by a stand-in. To talk to the real model, and be billed for it by Amazon Bedrock:
+  INTERVIEW_MODEL=us.anthropic.claude-sonnet-5 AWS_PROFILE=<profile> AWS_REGION=us-east-1 npm run dev:api
+
 Instead of Cognito, the admin console sends `X-Dev-User: <userId from handlers/fixtures/users.json>`
 and this server builds the same token claims the pre-token trigger would produce.
 """
@@ -31,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("content-length", str(len(payload)))
         self.send_header("access-control-allow-origin", "*")
         self.send_header("access-control-allow-headers", "content-type, authorization, x-dev-user")
-        self.send_header("access-control-allow-methods", "GET, PATCH, OPTIONS")
+        self.send_header("access-control-allow-methods", "GET, POST, PATCH, OPTIONS")
         self.end_headers()
         self.wfile.write(payload)
 
@@ -65,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         result = module.handler(event)
         self._send(result["statusCode"], result["body"].encode())
 
-    do_GET = do_PATCH = do_OPTIONS = _handle
+    do_GET = do_POST = do_PATCH = do_OPTIONS = _handle
 
     def log_message(self, fmt, *args):
         sys.stderr.write("dev-api  " + fmt % args + "\n")

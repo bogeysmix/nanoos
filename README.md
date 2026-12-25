@@ -54,7 +54,7 @@ You need the AWS CLI signed in to the account, and `npx serverless login` once.
 ```
 export AWS_PROFILE=bogeysmix
 npm run deploy -- prod
-bash scripts/seed-root-user.sh prod you@example.org
+bash scripts/seed-root-user.sh prod you@example.org "Your Name"
 ```
 
 The last command makes the first admin; AWS emails them a temporary password. The deploy prints nothing
@@ -106,6 +106,29 @@ Until this is done, every stage runs on its own `cloudfront.net` addresses and e
 3. Put the domain and both certificate ARNs at the top of `stage-config.js` and deploy.
 
 The public site is then at the domain itself and the console at `admin.` in front of it.
+
+## The interview
+
+`Interview` in the admin console is an AI interviewer. Its goal is to learn what success looks like to the
+person who leads the dashboard, and then which public features would get there. It works on a phone, saves
+every answer before the model is asked anything, and ends with a summary the person can correct. Every admin
+can read every interview.
+
+- What it knows, asks and must not do is all in `handlers/interview_brief.py`. **This repository is public**, so
+  that file holds a short version of the plan and names nobody.
+- The model is Claude Sonnet 5 on Amazon Bedrock, set by `INTERVIEW_MODEL` in `stage-config.js`. Amazon bills
+  each reply to this AWS account. The model is never sent a name or an email address.
+- On your computer a stand-in answers, marked "(Pretend)". `scripts/dev_api.py` says how to try the real model.
+
+To invite somebody, make them an account. AWS emails them a temporary password, and they open `Interview`:
+
+```
+bash scripts/seed-root-user.sh prod someone@example.org "Their Name"
+```
+
+To use another model, change `INTERVIEW_MODEL`. A model this account has never used has to be used once by
+somebody signed in to AWS who may subscribe to it. Claude Opus 5.6 also needs 30-day data retention turned on
+for the account in Amazon Bedrock.
 
 ## Before launch
 

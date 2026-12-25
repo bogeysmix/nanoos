@@ -21,5 +21,8 @@ decided yet, so this sets up the structure and nothing else.
    and the TypeScript types, so the apps and the API cannot drift apart.
 6. **Private buckets behind CloudFront.** The apps are static files. Nothing in S3 is public.
 7. **Merging ships, but never launches.** The pipeline updates production and refuses to create it.
-8. **Data sources arrive one at a time** ([data pipeline](../data-pipeline.md)). The API lists the planned sections and says each is planned. It never shows
+8. **The interviewer is a conversation, not an agent with tools.** It has one goal, a fixed first question and
+   five topics. The model writes the next question and says which topics are covered; the code keeps the
+   transcript, the progress and the limits. It runs in the admin API and may ask one Bedrock model.
+9. **Data sources arrive one at a time** ([data pipeline](../data-pipeline.md)). The API lists the planned sections and says each is planned. It never shows
    sample ocean data on a deployed site.
