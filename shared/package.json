@@ -1,0 +1,20 @@
+{
+  "name": "@nanoos/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.tsx",
+    "./styles.css": "./src/styles.css"
+  },
+  "dependencies": {
+    "@fontsource-variable/encode-sans": "^6.0.0",
+    "@fontsource-variable/open-sans": "^6.0.0",
+    "aws-amplify": "^6.22.2"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

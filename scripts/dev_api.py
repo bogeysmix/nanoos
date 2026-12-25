@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Local API for development. Runs the real Lambda handlers on http://localhost:8797
+against fixture data. Nothing here touches AWS.
+
+Instead of Cognito, the admin console sends `X-Dev-User: <userId from handlers/fixtures/users.json>`
+and this server builds the same token claims the pre-token trigger would produce.
+"""
+import json
+import os
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+os.environ.pop("STAGE", None)
+os.environ.pop("USERS_TABLE", None)  # never a deployed stage's tables, whatever is set in this shell
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from handlers import admin_api, public_api  # noqa: E402
+from handlers.auth import pre_token  # noqa: E402
+from handlers.common.store import get_store  # noqa: E402
+
+PORT = int(os.environ.get("DEV_API_PORT", "8797"))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, status, payload):
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(payload)))
+        self.send_header("access-control-allow-origin", "*")
+        self.send_header("access-control-allow-headers", "content-type, authorization, x-dev-user")
+        self.send_header("access-control-allow-methods", "GET, PATCH, OPTIONS")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _json(self, status, body):
+        self._send(status, json.dumps(body).encode())
+
+    def _handle(self):
+        url = urlsplit(self.path)
+        if self.command == "OPTIONS":
+            return self._send(204, b"")
+        if url.path == "/dev/personas":
+            return self._json(200, {"personas": get_store().all("users")})
+        module = admin_api if url.path.startswith("/admin/") else public_api if url.path.startswith("/public/") else None
+        if not module:
+            return self._json(404, {"error": "Not found."})
+        length = int(self.headers.get("content-length") or 0)
+        event = {
+            "rawPath": url.path,
+            "queryStringParameters": dict(parse_qsl(url.query)) or None,
+            "body": self.rfile.read(length).decode() if length else None,
+            "requestContext": {"http": {"method": self.command}},
+        }
+        user_id = self.headers.get("x-dev-user")
+        if user_id:
+            try:  # run the real sign-in trigger so disabled users behave as in production
+                token = pre_token.handler({"request": {"userAttributes": {"sub": user_id}}, "response": {}})
+            except Exception as err:
+                return self._json(401, {"error": str(err)})
+            claims = dict(token["response"]["claimsOverrideDetails"]["claimsToAddOrOverride"], sub=user_id)
+            event["requestContext"]["authorizer"] = {"jwt": {"claims": claims}}
+        result = module.handler(event)
+        self._send(result["statusCode"], result["body"].encode())
+
+    do_GET = do_PATCH = do_OPTIONS = _handle
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("dev-api  " + fmt % args + "\n")
+
+
+if __name__ == "__main__":
+    print(f"NANOOS dashboard dev API on http://localhost:{PORT} (sample data, nothing leaves this machine)")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

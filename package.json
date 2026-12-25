@@ -1,0 +1,28 @@
+{
+  "name": "nanoos",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "workspaces": ["shared", "public-app", "admin-app"],
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "dev:api": "bash scripts/py.sh scripts/dev_api.py",
+    "dev:public": "npm run dev -w public-app",
+    "dev:admin": "npm run dev -w admin-app",
+    "build": "npm run build -w public-app && npm run build -w admin-app",
+    "typecheck": "npm run typecheck -w public-app && npm run typecheck -w admin-app",
+    "test": "npm run test:py && npm run test:config",
+    "test:py": "bash scripts/py.sh -m pytest -q",
+    "test:config": "node --test tests/*.test.js",
+    "generate:types": "bash scripts/py.sh scripts/generate_api_types.py",
+    "package:lambdas": "bash scripts/package-lambdas.sh",
+    "audit": "npm audit --audit-level=high",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "devDependencies": {
+    "serverless": "^4.48.0",
+    "serverless-plugin-split-stacks": "^1.15.0"
+  },
+  "overrides": {
+    "basic-ftp": "^6.2.6"
+  }
+}
