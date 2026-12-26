@@ -97,6 +97,7 @@ def ingest(source, store=None, files=None, now=None, backfill=False, only=None, 
     if source not in SOURCES:
         raise ValueError(f"Unknown source {source!r}. One of: {', '.join(SOURCES)}")
     store, files = store or get_store(), files or storage.get_files()
+    fetch.unreachable.clear()  # this process may have run before
     now = now or datetime.now(timezone.utc)
     day = now.strftime("%Y-%m-%d")
 

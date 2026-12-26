@@ -725,6 +725,21 @@ def test_a_busy_server_is_asked_again_and_a_refusal_is_not():
     assert fetch.get("https://x", opener, sleep=waited.append) == b"forgiven" and waited == [30]
 
 
+def test_a_server_that_cannot_be_reached_is_left_alone_for_the_rest_of_the_run(monkeypatch, store, files):
+    asked = []
+
+    def opener(request, timeout):
+        asked.append(request.full_url)
+        raise urllib.error.URLError("no route")
+
+    use(monkeypatch, buoys, get=lambda url: fetch.get(url, opener, sleep=lambda s: None))
+    for tries in (3, 6):  # and the next run starts afresh
+        with pytest.raises(run.RunFailed):
+            run.ingest("buoys", store, files, NOW)
+        assert len(asked) == tries
+    assert "could not be reached" in store.all("runs")[-1]["problems"][buoys.STATIONS[-1][0]]
+
+
 def test_erddap_questions_are_encoded_and_no_match_is_not_an_error():
     assert "time%3E=2026" in fetch.erddap_url("https://s", "d", ["time"], "time>=2026")
 

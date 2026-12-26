@@ -142,6 +142,8 @@ source joins by itself. A new kind of measurement needs a word in `MEASURES` the
 - Each station is collected separately. One that fails keeps yesterday's data and the rest update.
 - A source that fails completely leaves its panel as it was.
 - Either way the run is logged, tried twice more, then emails the alert address.
+- A server that cannot be reached is not asked again in that run. That happens to one Lambda machine at a time, so the
+  retry often works.
 - An instrument that stops reporting is not a failure. Every item carries `newestDataAt`: show it, because
   gliders are out of the water for months and moorings break.
 
