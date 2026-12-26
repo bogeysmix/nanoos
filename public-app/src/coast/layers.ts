@@ -55,7 +55,7 @@ export function useField(layer: MapLayer | undefined, date: string | undefined, 
 }
 
 /** Where the color scale ends. Fixed for each kind of layer, so one day can be compared with another. */
-export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 5 : layer.unit === 'm' ? 0.5 : 1);
+export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 6 : layer.unit === 'm' ? 0.5 : 1);
 
 export function formatValue(value: number, unit: string, units: Units): string {
   if (unit === 'm') return units.formatDifference(value);

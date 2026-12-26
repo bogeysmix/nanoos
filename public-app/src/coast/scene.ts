@@ -591,7 +591,7 @@ export class CoastScene {
   setVessel(id: string, place: { lon: number; lat: number } | null) {
     let mesh = this.vessels.get(id);
     if (!mesh) {
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.035, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
       this.vessels.set(id, mesh);
       this.groups.gliders.add(mesh);
     }

@@ -46,5 +46,5 @@ is one piece and the view can fly along it. Only the blocks an area needs are lo
 ## Map layers
 
 `public-app/src/coast/layers.ts` asks `/public/maps` which layers exist and lists them under "Sea surface". The coast
-opens with the temperature map. Color scales end at 5 °C and 0.5 m, wide enough for the days seen so far. A layer measured in metres also lifts the sea surface, on the same scale
+opens with the temperature map. Color scales end at 6 °C and 0.5 m, wide enough for the days seen so far. A layer measured in metres also lifts the sea surface, on the same scale
 as the tide gauge columns. The day shown follows the time slider.

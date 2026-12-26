@@ -150,18 +150,18 @@ function goTo(id: string) {
 
 /** The newest day of a layer, summed up over the part of the sea the 3D coast shows. */
 function useNewestMap(layer: MapLayer | undefined, box: Box) {
-  const [found, set] = useState<{ date: string; mean: number; above: number } | null>(null);
+  const [found, set] = useState<{ box: Box; date: string; mean: number; above: number } | null>(null);
   const date = layer?.dates.at(-1);
   useEffect(() => {
     if (!layer || !date) return;
     let here = true;
     api.get<MapField>(mapPath(layer.id, date, box)).then((field) => {
       const all = overMap(field, box);
-      if (here) set(all && { date, ...all });
+      if (here) set(all && { box, date, ...all });
     }, () => { if (here) set(null); }); // the sentence is left out
     return () => { here = false; };
   }, [layer, date, box]);
-  return found;
+  return found?.box === box ? found : null; // never the last area's number under this one's name
 }
 
 /** The newest hour in which most gauges have reported. */
