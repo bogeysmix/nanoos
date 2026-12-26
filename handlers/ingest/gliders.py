@@ -1,8 +1,8 @@
-"""Temperature by depth along the three glider lines, from the IOOS glider archive.
+"""Temperature by depth along the glider lines, from the IOOS glider archive.
 
 NANOOS copies its glider data from this archive, and its copy can be months behind, so we read the archive.
 Every deployment is a new dataset with a new name. Nothing here names one: each run asks the archive which
-datasets describe themselves as belonging to a line, and uses those that reach into its most recent 90 days (or, for a backfill, year).
+datasets belong to a line, by their description or (Scripps names no line in its own) by where they went, and uses those that reach into its most recent 90 days (or, for a backfill, year).
 """
 import re
 from collections import defaultdict
@@ -19,12 +19,19 @@ PLAUSIBLE = (-2.0, 35.0)  # degrees C. The servers carry some impossible values.
 QC_GOOD = ("0", "1")  # "not checked" and "good": most of this data is never checked
 DELAYED = "-delayed"  # the cleaned-up copy of a deployment, published after it ends
 
-# id, name, words found only in this line's dataset summaries, metres per depth step, deepest metre shown
+# id, name, words (or a box) that pick out this line's datasets, metres per depth step, deepest metre shown
 LINES = [
     ("la-push", "La Push", "La Push glider line", 10, 1000),
     ("washington-shelf", "Washington Shelf", "central Washington shelf", 5, 200),
     ("trinidad-head", "Trinidad Head", "Trinidad Head glider line", 10, 1000),
+    # The California Underwater Glider Network's lines, which run southwest from these places. For them the words are
+    # replaced by the box each line stays in: west, south, east, north.
+    ("bodega-bay", "Bodega Bay", (-126.6, 37.0, -122.9, 38.8), 10, 500),
+    ("monterey-bay", "Monterey Bay", (-126.0, 34.9, -121.7, 37.2), 10, 500),
+    ("point-conception", "Point Conception", (-124.3, 32.6, -119.6, 34.7), 10, 500),
+    ("dana-point", "Dana Point", (-123.0, 30.9, -117.1, 33.6), 10, 500),
 ]
+CALIFORNIA_NETWORK = "Scripps Institution of Oceanography"
 
 
 def choose(datasets, days=PANEL_DAYS):
@@ -43,7 +50,29 @@ def choose(datasets, days=PANEL_DAYS):
     return sorted((d for d in by_deployment.values() if d[2] >= start), key=lambda d: d[1]), newest
 
 
-def _datasets(words, get):
+def one_at_a_time(datasets):
+    """Drops a glider that worked a short part of a line while another flew all of it: averaged together, the two would
+    put the line where neither was. `datasets`: [(id, first, last, degrees of longitude covered)]."""
+    kept = []
+    for name, first, last, _ in sorted(datasets, key=lambda d: -d[3]):
+        shared = (min(last, end) - max(first, begin) for other, begin, end in kept
+                  if other.removesuffix(DELAYED) != name.removesuffix(DELAYED))
+        if all(overlap < (last - first) / 2 for overlap in shared):
+            kept.append((name, first, last))
+    return kept
+
+
+def _datasets(line, get):
+    if isinstance(line, tuple):
+        west, south, east, north = line
+        rows, _ = fetch.erddap_rows(
+            SERVER, "allDatasets", ("datasetID", "minTime", "maxTime", "minLongitude", "maxLongitude"),
+            f'institution="{CALIFORNIA_NETWORK}"', f"minLongitude>={west}", f"maxLongitude<={east}",
+            f"minLatitude>={south}", f"maxLatitude<={north}", fetch=get)
+        return one_at_a_time([(r["datasetID"], parse(r["minTime"]), parse(r["maxTime"]),
+                               float(r["maxLongitude"]) - float(r["minLongitude"]))
+                              for r in rows if r["minTime"] and r["maxTime"]])
+    words = line
     pattern = "(?s).*" + re.sub(r"\s+", r"\\s+", words) + ".*"  # summaries wrap their lines anywhere
     rows, _ = fetch.erddap_rows(SERVER, "allDatasets", ("datasetID", "minTime", "maxTime"),
                                 f'summary=~"{pattern}"', fetch=get)
@@ -61,7 +90,7 @@ def collect(now, keep_raw, days=None, get=fetch.get):
         chosen, newest = choose(_datasets(words, get), days or PANEL_DAYS)
         # Columns begin at 00:00 and 12:00, so two runs cut the days in the same places.
         start = newest.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days or PANEL_DAYS)
-        cells, places, last = defaultdict(list), defaultdict(list), None
+        cells, places, flown_by, last = defaultdict(list), defaultdict(list), {}, None
         for dataset, _, _ in chosen:
             columns = ["time", "latitude", "longitude", "depth", "temperature"]
             if _has_qc(dataset, get):
@@ -76,6 +105,8 @@ def collect(now, keep_raw, days=None, get=fetch.get):
                     continue
                 at = parse(row["time"])
                 column = (at - start) // timedelta(hours=COLUMN_HOURS)
+                if flown_by.setdefault(column, dataset) != dataset:  # the earlier glider keeps the line until it leaves
+                    continue
                 cells[column, int(depth // step)].append(value)
                 lat, lon = fetch.number(row["latitude"]), fetch.number(row["longitude"])
                 if lat is not None and lon is not None:

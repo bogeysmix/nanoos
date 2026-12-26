@@ -1,14 +1,16 @@
-"""Daily anomaly maps of the sea off Washington and Oregon: how far each spot is from its normal.
+"""Daily anomaly maps of the sea off Washington, Oregon and California: how far each spot is from its normal.
 
 One file per layer and day, maps/<layer>/<date>.json. A run reads the days it is missing, plus the newest week
-again because both providers revise recent days. A backfill looks for missing days through the past year.
+again because both providers revise recent days. A backfill looks through the past year for days that are missing or
+were stored with another grid, so changing a layer's area below and running a backfill redraws every map.
 """
+import math
 import time
 from dataclasses import dataclass
 from datetime import timedelta
 
 from handlers.ingest import fetch
-from handlers.ingest.files import write_json
+from handlers.ingest.files import read_json, write_json
 from handlers.ingest.timebins import iso, parse
 
 REFRESH_DAYS = 7
@@ -47,13 +49,13 @@ class Layer:
 LAYERS = (
     Layer("sst-anomaly", "Sea surface temperature anomaly", "degC", "NASA JPL MUR v4.1, by NOAA CoastWatch",
           "the 2003 to 2014 average for the same day of the year", "sstAnom", 9,
-          40, 50, -132, -122, 5, 0.05, 2,
+          32, 50, -132, -117, 5, 0.05, 2,
           Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "jplMURSST41anom1day", 5)),
     # This server needs half a minute to answer anything, then about three seconds more for each day.
     Layer("ssh-anomaly", "Sea surface height anomaly", "m",
           "NOAA CoastWatch blended altimetry, using Copernicus and AVISO+ data",
           "the 20-year mean sea surface (DTU15)", "sla", 0,
-          40.125, 49.875, -131.875, -122.125, 1, 0.25, 3,
+          32.125, 49.875, -131.875, -117.125, 1, 0.25, 3,
           Dataset("https://coastwatch.noaa.gov/erddap", "noaacwBLENDEDsshDaily", 10),
           Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "nesdisSSH1day", 30)),
 )
@@ -95,10 +97,36 @@ def _requests(wanted, days_per_request):
     return spans
 
 
+def _grid(layer):
+    return {"west": layer.west, "north": layer.north, "step": layer.step,
+            "width": round((layer.east - layer.west) / layer.step) + 1,
+            "height": round((layer.north - layer.south) / layer.step) + 1}
+
+
+def _on_this_grid(files, layer, date):
+    field = read_json(files, map_key(layer.ID, date))
+    return all(field[name] == value for name, value in _grid(layer).items())
+
+
+def crop(field, west, south, east, north):
+    """The part of a map whose cells touch the box. A box beside the map gives a map of no cells."""
+    step, width = field["step"], field["width"]
+
+    def span(low, high, cells):  # cell centres are at 0, 1, 2..., and each cell reaches half a step either way
+        first = min(cells, max(0, math.ceil(low / step - 0.5)))
+        return first, max(first, min(cells, math.floor(high / step + 0.5) + 1))
+
+    left, right = span(west - field["west"], east - field["west"], width)
+    top, bottom = span(field["north"] - north, field["north"] - south, field["height"])
+    return {**field, "west": round(field["west"] + left * step, 4), "north": round(field["north"] - top * step, 4),
+            "width": right - left, "height": bottom - top,
+            "values": [value for row in range(top, bottom) for value in field["values"][row * width + left:row * width + right]]}
+
+
 def _fields(layer, body):
     """The maps in one answer. ERDDAP sends a row per cell: by time, then south to north, then west to east."""
-    width = round((layer.east - layer.west) / layer.step) + 1
-    height = round((layer.north - layer.south) / layer.step) + 1
+    grid = _grid(layer)
+    width, height = grid["width"], grid["height"]
     size = width * height
     lines = body.decode().split("\n")
     rows = [line for line in lines[2:] if line]
@@ -111,8 +139,7 @@ def _fields(layer, body):
         values = [fetch.number(row.rsplit(",", 1)[1]) for row in rows[first:first + size]]
         values = [None if value is None else round(value, layer.digits) for value in values]
         yield {
-            "id": layer.ID, "date": at[:10], "unit": layer.unit,
-            "west": layer.west, "north": layer.north, "step": layer.step, "width": width, "height": height,
+            "id": layer.ID, "date": at[:10], "unit": layer.unit, **grid,
             "values": [value for row in reversed(range(height)) for value in values[row * width:(row + 1) * width]],
         }
 
@@ -122,7 +149,8 @@ def update(layer, files, now, keep_raw, backfill=False, get=fetch.get, clock=tim
     started, written, problems = clock(), set(), {}
     today = f"{now:%Y-%m-%d}"
     since = now - timedelta(days=YEAR if backfill else LOOK_BACK_DAYS)
-    have = set(dates(files, layer.ID))
+    have = {date for date in dates(files, layer.ID)
+            if not backfill or date < f"{since:%Y-%m-%d}" or _on_this_grid(files, layer, date)}
 
     def read(dataset, wanted):
         for first, last in _requests(wanted, dataset.days_per_request):

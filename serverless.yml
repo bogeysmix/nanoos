@@ -109,7 +109,7 @@ functions:
   adminApi:
     handler: handlers/admin_api.handler
     timeout: 29 # the interview waits on a language model (handlers/model_api.py). API Gateway stops at 30.
-    memorySize: 1024 # the data workspace builds SQL tables in memory, and a Lambda's speed goes with its memory
+    memorySize: 2048 # the data workspace builds SQL tables in memory, and a Lambda's speed goes with its memory
     events:
       - httpApi: { method: GET, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: POST, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
@@ -120,7 +120,7 @@ functions:
   analyst:
     handler: handlers/analyst.handler
     timeout: 840
-    memorySize: 1024
+    memorySize: 2048 # a month of coast-wide temperature maps takes about 800 MB
 
   # Pulls the public data in once a day, a source at a time so one failing leaves the others alone.
   # Early morning on the west coast. Each run fetches its whole window again, so a missed day heals itself.

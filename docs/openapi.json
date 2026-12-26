@@ -990,7 +990,7 @@
     "/public/maps/{layer}/{date}": {
       "get": {
         "operationId": "map_field",
-        "summary": "One day of one map layer.",
+        "summary": "One day of one map layer, or with ?box= only that part of it.",
         "x-roles": [],
         "security": [],
         "parameters": [
