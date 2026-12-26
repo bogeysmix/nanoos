@@ -19,11 +19,13 @@ export function LayerTime({ layer, date, onDate }: { layer: MapLayer; date: stri
   useEffect(() => {
     if (!playing) return;
     // Decades in about a minute, so that the maps can keep up. A forecast has a map a day, and each is worth a look.
-    const by = monthly ? Math.ceil((dates.length / 180) * Math.max(speed, 1)) : 1;
+    // Slowly, no month is skipped.
+    const usual = Math.ceil(dates.length / 180) * speed;
+    const by = monthly ? Math.max(Math.round(usual), 1) : 1;
     const timer = setInterval(() => {
       if (now.current.at >= last) setPlaying(false);
       else now.current.onDate(dates[Math.min(now.current.at + by, last)]!);
-    }, monthly ? 330 / Math.min(speed, 1) : 900 / speed);
+    }, monthly ? (330 * by) / usual : 900 / speed);
     return () => clearInterval(timer);
   }, [playing, dates, last, monthly, speed]);
 
