@@ -6,6 +6,8 @@
   years/<source>/<item>/<year>.json, daily/<source>/<item>.json   up to five years of it: see history.py
   coverage/<source>.json    when a source's first stored reading is from
   maps/<layer>/<date>.json  one day of one map layer
+  log/warnings/<month>.json every coastal warning seen that month
+  zones/<code>.json         where a forecast zone lies
 """
 import base64
 import gzip

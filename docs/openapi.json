@@ -1362,6 +1362,36 @@
         }
       }
     },
+    "/public/history/weather/{item}": {
+      "get": {
+        "operationId": "weather_history",
+        "summary": "Up to a year of one weather station.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherStation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/maps": {
       "get": {
         "operationId": "list_maps",
@@ -1547,6 +1577,27 @@
         }
       }
     },
+    "/public/panels/warnings": {
+      "get": {
+        "operationId": "warnings",
+        "summary": "Coastal and marine warnings in force.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarningPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/wave-forecast": {
       "get": {
         "operationId": "wave_forecast",
@@ -1561,6 +1612,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WaveForecastPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/weather": {
+      "get": {
+        "operationId": "weather",
+        "summary": "Wind, air temperature, pressure and visibility along the coast, for the past 30 days. Refreshed every 20 minutes.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/weather-forecast": {
+      "get": {
+        "operationId": "weather_forecast",
+        "summary": "The week's weather at each tide gauge, by half days.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastPanel"
                 }
               }
             }

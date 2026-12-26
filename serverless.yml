@@ -146,6 +146,12 @@ functions:
       # The model starts at 00, 06, 12 and 18 UTC and takes about five hours to finish.
       - schedule: { rate: "cron(40 5,11,17,23 * * ? *)", input: { source: wave-forecast } }
       - schedule: { rate: "cron(45 5,11,17,23 * * ? *)", input: { source: wave-height-forecast } }
+      - schedule: { rate: "cron(20 14 * * ? *)", input: { source: weather } }
+      # What changes by the hour. These read a few hours, update the panel and take seconds.
+      - schedule: { rate: "cron(5/20 * * * ? *)", input: { source: weather, live: true } }
+      - schedule: { rate: "cron(8/20 * * * ? *)", input: { source: buoys, live: true } }
+      - schedule: { rate: "cron(2/10 * * * ? *)", input: { source: warnings } }
+      - schedule: { rate: "cron(15 1/3 * * ? *)", input: { source: weather-forecast } }
 
 resources:
   Conditions:

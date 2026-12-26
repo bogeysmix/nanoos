@@ -15,7 +15,7 @@ beyond that.
 from datetime import datetime, timedelta, timezone
 
 from handlers.ingest.files import daily_key, read_json, write_json, year_key
-from handlers.ingest.timebins import iso, mean, parse
+from handlers.ingest.timebins import bearing, iso, mean, parse
 
 DAYS = 365
 BACKFILL_DAYS = 5 * 365 + 1
@@ -77,7 +77,7 @@ def between(item, first, end):
     return part if any(value is not None for name in _series(part) for value in part[name]) else None
 
 
-def daily(item, highs=()):
+def daily(item, highs=(), bearings=()):
     """One mean per whole UTC day, and for the lists named in `highs` the day's highest hour too, as <name>Max."""
     start = parse(item["startAt"])
     skip = -start.hour % 24  # a day the window only half covers would replace a whole one
@@ -86,7 +86,11 @@ def daily(item, highs=()):
         hours = item[name][skip:]
         chunks = [[v for v in hours[i:i + 24] if v is not None] for i in range(0, len(hours), 24)]
         chunks = [chunk if len(chunk) >= HOURS_FOR_A_DAY else [] for chunk in chunks]
-        days[name] = [mean(chunk, 3) for chunk in chunks]
+        if name in bearings:
+            means = [bearing(chunk) if chunk else None for chunk in chunks]
+            days[name] = [None if value is None else round(value) for value in means]
+        else:
+            days[name] = [mean(chunk, 3) for chunk in chunks]
         if name in highs:
             days[f"{name}Max"] = [max(chunk, default=None) for chunk in chunks]
     return {**item, **days, "startAt": iso(start + timedelta(hours=skip)), "stepHours": 24}
@@ -101,7 +105,7 @@ def first_data(item):
     return iso(parse(item["startAt"]) + first * _step(item))
 
 
-def add(files, source, item, highs=()):
+def add(files, source, item, highs=(), bearings=()):
     """Lays a freshly read item over the stored years and days."""
     begins = parse(item["columns"][0]["at"] if "columns" in item else item["startAt"]).year
     for year in range(begins, parse(item["newestDataAt"]).year + 1):
@@ -111,7 +115,7 @@ def add(files, source, item, highs=()):
             write_json(files, key, merge(read_json(files, key), part))
     if "columns" not in item:
         key = daily_key(source, item["id"])
-        write_json(files, key, newest(merge(read_json(files, key), daily(item, highs)), BACKFILL_DAYS))
+        write_json(files, key, newest(merge(read_json(files, key), daily(item, highs, bearings)), BACKFILL_DAYS))
 
 
 def during(files, source, item, first, end):
@@ -124,6 +128,8 @@ def during(files, source, item, first, end):
         for year in range(first.year, (end - timedelta(hours=1)).year + 1):
             part = read_json(files, year_key(source, item["id"], year))
             stored = merge(stored, part) if part else stored
+        if stored and "columns" not in item:
+            stored = merge(stored, item)  # a live source's panel is hours ahead of its history
     found = stored and between(stored, first, end)
     if not found:
         return None
