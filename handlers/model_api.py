@@ -74,10 +74,10 @@ class PretendModel:
             return ("## What success looks like\nA stand-in wrote this, not a model. On a deployed site, this is "
                     "where the interview is summed up.\n\n## Still open\n- Everything")
         answers = sum(role == "user" for role, _ in turns) - 1
-        covered = [key for key, _ in TOPICS][:answers]
-        ask = "That is all five topics. Add anything you like, or finish." if len(covered) == len(TOPICS) \
-            else f"What should I know about this one: {dict(TOPICS)[list(dict(TOPICS))[answers]].lower()}?"
-        return f"COVERED: {', '.join(covered)}\n\n(Pretend) {ask}"
+        if answers >= len(TOPICS):
+            return "TOPIC: done\n\n(Pretend) That is all five topics. Add anything you like, or finish."
+        key, label = TOPICS[answers]
+        return f"TOPIC: {key}\n\n(Pretend) What should I know about this one: {label.lower()}?"
 
 
 _model = None

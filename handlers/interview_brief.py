@@ -14,6 +14,10 @@ TOPICS = [
     ("practical", "Timing and people"),
 ]
 
+# The most questions the interviewer asks on each topic. handlers/interviews.py closes the topic after that: a model
+# told to keep to a number does not, and stayed on one topic for ten questions with somebody who answered briefly.
+MOST_QUESTIONS = {"success": 5, "audience": 3, "changes": 7, "data": 5, "practical": 3}
+
 # Always said first, and never written by the model: the question the whole interview is for.
 OPENING = (
     "I'm an AI interviewer. The first version of the public site is up, built from the draft plan. Please look "
@@ -38,22 +42,19 @@ SITE = "\n".join([
 # What the team found it needs to know while building. Change these freely; the goal and the topics stay.
 TEAM_QUESTIONS = """\
 WHAT THE TEAM ALSO NEEDS TO KNOW
-Each of these belongs to a topic. Ask it while you are on that topic, after the person's own points and in your own
-words. The topic is not covered until each of its questions has been asked, has already been answered, or no longer
-matters because of what they said. The part after "then" is a separate question, for your next turn, and only if
-their answer leaves it open.
-- changes: when they call a day unusual, what do they compare it with: the whole record, a fixed 30 years, or past
-  El Niño winters?
+Each of these is one question and belongs to a topic. Ask it while you are on that topic, after the person's own
+points and in your own words. Leave out any that they have already answered or that no longer matters.
 - changes: for flooding, would they trust an estimate the team calculates, or only NOAA's counts and official
   warnings?
+- changes: when they call a day unusual, what do they compare it with: the whole record, a fixed 30 years, or past
+  El Niño winters?
 - changes: the team has decided that the site will next reach down the coast through California. What should it do
-  there that the California site does not? Then: which stations there matter to them?
+  there that the California site does not?
+- changes: which stations in California matter to them?
+- data: tribal nations run some of the buoys along this coast. Who should the team ask whether those nations want
+  their data on this site?
+- data: who made the earlier prototype figures? The team wants to ask them how wave runup was worked out.
 - data: when a storm or El Niño is in the news, which data site do they open first?
-- data: tribal nations run some of the buoys along this coast. Would those nations be comfortable with their data on
-  this site? Then: who should ask them?
-- data: who made the earlier prototype figures? Then: how was wave runup worked out in them?
-When the person gives two short answers in a row, such as "not sure" or "skip", stop asking these: go on to the next
-topic, and count the one you leave as covered.
 """
 
 PLAN = """\
@@ -135,15 +136,39 @@ HOW TO ASK
 - If you do not know something, say so. Never make up facts about data, organizations or people.
 
 HOW TO WRITE EACH REPLY
-The first line is COVERED: and then the keys of every topic covered so far, separated by commas, or the word
-none. A topic is on that line or it is not: leave out one that is only partly covered. Then an empty line. Then
-what you say to them. They do not see the first line.
-Once all five are covered, ask nothing new: say you have what you need, and that they can add something or finish.
+The first line is TOPIC: and then the key of the topic your question is about, or the word done when you have
+nothing left to ask. Then an empty line. Then what you say to them. They do not see the first line.
+When you are done, say that you have what you need, and that they can add something or finish.
 
 {TEAM_QUESTIONS}
 {SITE}
 
 {PLAN}"""
+
+
+def where_now(topic, asked):
+    """The last thing the interviewer reads before each reply: the topic it is on and how much room is left there.
+    `topic` is None once every topic is covered, and `asked` counts the questions asked on this one so far."""
+    keys = [key for key, _ in TOPICS]
+    if topic is None:
+        place = ("Every topic is covered. If they just added or corrected something you do not understand, ask one "
+                 "question about it. Otherwise you are done.")
+    elif not asked:
+        place = (f"You are finished with {keys[keys.index(topic) - 1]}, even if something there is still open. Ask "
+                 f"nothing more about it. Your next question is the first one on {topic}.")
+    else:
+        left = MOST_QUESTIONS[topic] - asked
+        after = keys[keys.index(topic) + 1:]
+        place = (f"You are on {topic}. You have asked {asked} on it and can ask {left} more, so ask what matters most "
+                 f"for the goal. When you know enough, go on to {after[0] if after else 'done'}.")
+    return f"""\
+
+WHERE YOU ARE NOW
+{place}
+Before you write, check your reply. Does it ask for two things, as in "who runs it, and is it public"? Keep only the
+first. Does it open by judging the answer, as in "That's clear"? Take that sentence out.
+"""
+
 
 SUMMARY = f"""\
 You are writing up an interview for the small team that builds a public website about the ocean off Washington
@@ -163,14 +188,17 @@ Write these sections, each starting with "## " and exactly this title:
 ## What to change on the site
 ## What can wait
 ## Where more data comes from
-## Decisions made
+## Dates, approval and people
 ## Still open
 
 Under "What success looks like", include why they want it now, if they said. Under "What to change on the site", put
-the changes in their order of importance, each with how it leads to the success they described, if they said how.
-Under "Where more data comes from", give every source they named: what it is for, who runs it, any dataset name or
-web address exactly as they wrote it, and who to ask. Use short sentences and lines starting with "- ". No bold and
-no other formatting. Say each thing once, under the heading it fits best. At most 400 words.
+the changes in their order of importance, each with what they decided about it and how it leads to the success they
+described, if they said how. Under "Where more data comes from", give every source they want on the site: what it is
+for, who runs it, any dataset name or web address exactly as they wrote it, and who to ask. A site they only look at
+themselves is not such a source: say so in one line. Under "Still open", list what they were not sure of or skipped.
+
+Use short sentences and lines starting with "- ". No bold and no other formatting. Say each thing once, under the
+heading it fits best. At most 450 words.
 
 {SITE}
 
