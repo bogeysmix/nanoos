@@ -50,6 +50,7 @@ provider:
     TURNS_TABLE: !Ref TurnsTable
     LINKS_TABLE: !Ref LinksTable
     USAGE_TABLE: !Ref UsageTable
+    TODOS_TABLE: !Ref TodosTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -86,6 +87,7 @@ provider:
             - !GetAtt TurnsTable.Arn
             - !GetAtt LinksTable.Arn
             - !GetAtt UsageTable.Arn
+            - !GetAtt TodosTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -146,6 +148,12 @@ functions:
       # The model starts at 00, 06, 12 and 18 UTC and takes about five hours to finish.
       - schedule: { rate: "cron(40 5,11,17,23 * * ? *)", input: { source: wave-forecast } }
       - schedule: { rate: "cron(45 5,11,17,23 * * ? *)", input: { source: wave-height-forecast } }
+      - schedule: { rate: "cron(20 14 * * ? *)", input: { source: weather } }
+      # What changes by the hour. These read a few hours, update the panel and take seconds.
+      - schedule: { rate: "cron(5/20 * * * ? *)", input: { source: weather, live: true } }
+      - schedule: { rate: "cron(8/20 * * * ? *)", input: { source: buoys, live: true } }
+      - schedule: { rate: "cron(2/10 * * * ? *)", input: { source: warnings } }
+      - schedule: { rate: "cron(15 1/3 * * ? *)", input: { source: weather-forecast } }
 
 resources:
   Conditions:
@@ -362,6 +370,21 @@ resources:
         KeySchema:
           - { AttributeName: userId, KeyType: HASH }
           - { AttributeName: usageId, KeyType: RANGE }
+
+    # The console's to-do list (handlers/todos.py).
+    TodosTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Todos-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: todoId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: todoId, KeyType: HASH }
 
     # Public links: from the random word in the address to the workspace it shows (handlers/dashboards.py).
     LinksTable:

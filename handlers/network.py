@@ -25,11 +25,13 @@ SAME_PLACE_KM = 1
 # What a field is about, by the words in its name and in what the catalog says of it.
 MEASURES = (("temperature", "Water temperature", r"temperature|warmer"),
             ("waves", "Waves", r"wave"),
-            ("level", "Water level", r"water level|tide|flood|surface height"))
+            ("level", "Water level", r"water level|tide|flood|surface height"),
+            ("weather", "Weather", r"wind|rain|pressure|visibility|air ?temperature"))
 
 
 def _measures(text):
-    return [name for name, _, words in MEASURES if re.search(words, text, re.I)]
+    found = [name for name, _, words in MEASURES if re.search(words, text, re.I)]
+    return ["weather"] if "weather" in found else found  # the forecast's temperature is the air's, not the water's
 
 
 def _any_number(value):
@@ -109,6 +111,8 @@ def read_network(_principal, store, _params, _body, _query):
         here, found = f"source/{source['id']}", set()
         for held in source["items"]:
             item = items.get(held["id"], {})
+            if "endsAt" in item:
+                continue  # a warning is not a place: it comes and goes
             measures = _measured(item, held.get("fields"), entry["fields"])
             found |= set(measures)
             station = node(f"station/{source['id']}/{held['id']}", "station", held["name"], measures=measures, lat=item.get("lat"),
@@ -116,7 +120,8 @@ def read_network(_principal, store, _params, _body, _query):
                            readings=held.get("readings", 0), file=held["key"])
             stations.append({**station, "source": source["id"]})
             link(here, station["id"], "station")
-        found |= set(_measures(entry["title"])) if source["mapDays"] else set()
+        if not any(station["source"] == source["id"] for station in stations):  # maps and warnings
+            found |= set(_measures(entry["title"] if source["mapDays"] else entry["measures"]))
         node(here, "source", source["title"], about=entry["measures"], measures=[name for name in titles if name in found],
              since=source["since"], until=source["until"], readings=source["readings"], mapDays=source["mapDays"],
              bytes=source["bytes"], file=source["places"][0])

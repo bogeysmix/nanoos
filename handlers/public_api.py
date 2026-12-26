@@ -8,9 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from handlers.common.http import HttpError, Router
-from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, FloodPanel, GliderLine, GliderPanel, MapField,
-                                    MapLayerList, Mooring, MooringPanel, ReadingList, SeaPanel, SectionList,
-                                    SharedDashboard, TideGauge, TideGaugePanel, WaveForecastPanel)
+from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, FloodPanel, ForecastPanel, GliderLine, GliderPanel,
+                                    MapField, MapLayerList, Mooring, MooringPanel, ReadingList, SeaPanel, SectionList,
+                                    SharedDashboard, TideGauge, TideGaugePanel, WarningPanel, WaveForecastPanel,
+                                    WeatherPanel, WeatherStation)
 from handlers import dashboards
 from handlers.cameras import CAMERAS
 from handlers.ingest import history, maps, oisst, waves
@@ -78,7 +79,10 @@ def _panel(source, query, dated=True):
     if box:
         west, south, east, north = box
 
-        def inside(item):  # a glider line is in if any part of it is
+        def inside(item):  # a glider line is in if any part of it is, and so is a warning
+            if "zones" in item:  # better one too many than to leave out a warning nobody could place
+                return not item["zones"] or any(zone["west"] <= east and zone["east"] >= west and zone["south"] <= north
+                                                and zone["north"] >= south for zone in item["zones"])
             return any(place["lat"] is not None and place["lon"] is not None
                        and west <= place["lon"] <= east and south <= place["lat"] <= north
                        for place in (item, *item.get("columns", [])))
@@ -139,6 +143,24 @@ def wave_forecast(_principal, _store, _params, _body, query):
     return _panel("wave-forecast", query, dated=False)
 
 
+@router.route("GET", "/public/panels/weather", returns=WeatherPanel)
+def weather(_principal, _store, _params, _body, query):
+    """Wind, air temperature, pressure and visibility along the coast, for the past 30 days. Refreshed every 20 minutes."""
+    return _panel("weather", query)
+
+
+@router.route("GET", "/public/panels/weather-forecast", returns=ForecastPanel)
+def weather_forecast(_principal, _store, _params, _body, query):
+    """The week's weather at each tide gauge, by half days."""
+    return _panel("weather-forecast", query, dated=False)
+
+
+@router.route("GET", "/public/panels/warnings", returns=WarningPanel)
+def warnings(_principal, _store, _params, _body, query):
+    """Coastal and marine warnings in force."""
+    return _panel("warnings", query, dated=False)
+
+
 @router.route("GET", "/public/panels/sst-since-1981", returns=SeaPanel)
 def sea_since_1981(_principal, _store, _params, _body, _query):
     """Monthly sea surface temperature along four stretches of coast. ?box= does nothing here: there are only four."""
@@ -168,6 +190,12 @@ def glider_history(_principal, _store, params, _body, query):
 def buoy_history(_principal, _store, params, _body, query):
     """Up to a year of one buoy."""
     return _history("buoys", params, query)
+
+
+@router.route("GET", "/public/history/weather/{item}", returns=WeatherStation)
+def weather_history(_principal, _store, params, _body, query):
+    """Up to a year of one weather station."""
+    return _history("weather", params, query)
 
 
 # ---------- Maps ----------

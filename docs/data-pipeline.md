@@ -1,6 +1,7 @@
 # Data pipeline
 
 Once a day, at 13:00 UTC (5 or 6 in the morning on the west coast), one Lambda per source pulls public data in.
+What changes by the hour is read more often: see "Live weather".
 
 ```
 data server -> raw file in S3 -> panel file in S3   -> /public/panels/<source>          -> public site
@@ -18,6 +19,8 @@ data server -> raw file in S3 -> panel file in S3   -> /public/panels/<source>  
 | Five years, one value per UTC day | S3, `daily/<source>/<item>.json` | For longer periods. Not for gliders |
 | When a source's first stored reading is from | S3, `coverage/<source>.json` | Shown in `/public/catalog` |
 | One day of one map layer | S3, `maps/<layer>/<date>.json` | The page loads one day at a time |
+| Every coastal warning, by the month it was issued in | S3, `log/warnings/<month>.json` | The service forgets them after a week |
+| Where a forecast zone lies | S3, `zones/<code>.json` | Asked for once |
 | The newest good reading per station | DynamoDB `Readings` | For a map |
 | How each run went, for 90 days | DynamoDB `Runs`, shown by `/admin/ingest-runs` | To see what failed and why |
 
@@ -39,6 +42,9 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 | `flood-days` | NOAA CO-OPS (the high tide flooding service) | Every day 18 gauges reached a flood level, back to 1920 where they measured, and NOAA's outlook. Read whole, once a week | Five gauges have no flood levels. NOAA adds a month once it is verified |
 | `wave-forecast` | NOAA GFS-Wave in NOAA's open storage (`noaa-gfs-bdp-pds`) | 48 of our buoys, hour by hour for 16 days, four times a day. Each forecast replaces the last | NOAA computes none for the other ten. Its text files give the direction waves go to: we store where they come from |
 | `wave-height-forecast` | The same, from the west coast grid (GRIB2, a sixth of a degree) | A map per UTC day of its highest three-hourly wave height, 17 days | Only the wave height message of each file is read. `grib.py` reads that one kind of message, with Pillow for its JPEG 2000 picture |
+| `weather` | NDBC, as for the buoys, and the Aviation Weather Center (`aviationweather.gov`) | 90 stations, 30 days, hourly: wind, gust, direction, air temperature, pressure, visibility. 29 are our buoys, 21 stand at our tide gauges, 9 on other headlands and piers, 31 are airports | Only airports report visibility, and they stop counting at 10 miles. Their server keeps two weeks, and sends at most 400 reports at a time without saying that it left some out |
+| `weather-forecast` | National Weather Service (`api.weather.gov`) | The week at each tide gauge, by half days, every three hours | For the land beside the gauge |
+| `warnings` | The same | Coastal and marine warnings in force, with the zones they cover | A wind or fog warning counts only if one of its zones is at one of our gauges. A zone that cannot be looked up leaves its warning without a place, not out |
 
 What each field means, for people and for the data chat, is in `handlers/ingest/catalog.py` and at `/public/catalog`.
 
@@ -47,6 +53,13 @@ public stream straight from WebCOOS, with credit, and nothing passes through or 
 one-minute photos needs a WebCOOS account and token.
 
 **Not collected: total water level and flooding.** The USGS and NOAA forecast covers the Gulf and Atlantic coasts only.
+
+## Live weather
+
+`weather` and `buoys` are read every 20 minutes with `"live": true`: the past six hours of every station in one to five
+requests, a few seconds in all. Such a run updates only the panel, keeps no raw copy, and is logged only when something
+goes wrong. The daily run reads the same hours again and adds them to the history. `warnings` are read every 10 minutes and
+replaced whole. An empty list means that nothing is in force, but only if `generatedAt` is recent.
 
 ## One stretch of coast
 
@@ -87,7 +100,7 @@ only, and it only reads. A download link lasts five minutes.
 `How it connects` draws all of it as a network (`handlers/network.py`): who provides each source, its stations, what
 they measure, which stations of two sources stand within 40 km of each other, and which dashboards and public pages read
 them. Every link is worked out from the collected files, the public routes and the dashboards' own queries, so a new
-source joins by itself. A new kind of measurement needs a word in `MEASURES` there, and a color in `networkScene.ts`.
+source joins by itself. A new kind of measurement needs a word in `MEASURES` there, and a color in `networkScene.ts` or none.
 
 ## When something fails
 

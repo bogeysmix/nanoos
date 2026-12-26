@@ -161,6 +161,12 @@ for the account in Amazon Bedrock.
 - Opening it never asks a model anything. The queries run at most once an hour however many people open it.
 - Turning it off ends that address for good, within about a minute. Turning it on again makes a new one.
 
+## The to-do list
+
+`To-do` in the admin console is what the people who run the site still have to do. Any admin adds items and ticks them off, and
+viewers never see it. Items that come with the site are `STARTERS` in `handlers/todos.py`: change their words there. **This
+repository is public**, so they name nobody.
+
 ## How the APIs are protected
 
 | | Public site, `/public/*` | Admin console, `/admin/*` |

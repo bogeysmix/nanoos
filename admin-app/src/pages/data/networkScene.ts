@@ -8,7 +8,7 @@ import coastline from '../../../frame/coast.json';
 
 export type View = 'web' | 'coast';
 /** Water temperature, waves, water level. Checked for color-blind readers on the dark water, in any pairing. */
-export const COLORS: Record<string, string> = { temperature: '#e76624', waves: '#00a888', level: '#338ced' };
+export const COLORS: Record<string, string> = { temperature: '#e76624', waves: '#00a888', level: '#338ced' };  // a fourth, for weather, could not be told apart by everyone, so it is plain
 const PLAIN = '#a9c3d3';
 const USES = '#e8d9a8';
 const INK = '#eef6fb';
@@ -175,7 +175,7 @@ export class Scene {
     const [x0, x1] = [Math.min(...ends.map(({ p, at }) => at[0] - p.r)), Math.max(...ends.map(({ p, at }) => at[0] + p.r))];
     const [y0, y1] = [Math.min(...ends.map(({ p, at }) => at[1] - p.r)), Math.max(...ends.map(({ p, at }) => at[1] + p.r))];
     const side = Math.min(90, this.width * 0.1); // room for the names at the edges
-    const scale = Math.min((this.width - side * 2) / (x1 - x0), (this.height - 70) / (y1 - y0), 1.8);
+    const scale = Math.min((this.width - side * 2) / (x1 - x0), (this.height - 135) / (y1 - y0), 1.8);
     const to = zoomIdentity.translate(this.width / 2, this.height / 2).scale(scale).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
     const canvas = select(this.canvas);
     if (slowly && !this.still) canvas.transition().duration(GLIDE).ease(easeCubicInOut).call(this.zoomer.transform, to);

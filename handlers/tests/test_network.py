@@ -79,3 +79,18 @@ def test_nothing_collected_is_an_empty_network(tmp_path, read, monkeypatch):
     for module in (inventory, network, dashboards):
         monkeypatch.setattr(module, "get_files", lambda: empty)
     assert read() == ({}, {})
+
+
+def test_the_air_is_not_the_water(files, read):
+    place = {"id": "w1", "name": "Pier", "lat": 40.0, "lon": -124.2}
+    write_panel(files, "weather", {"items": [{**place, "airTemperature": [11.0], "windSpeed": [4.0]}]})
+    write_panel(files, "weather-forecast", {"items": [{**place, "periods": [{"temperature": 12, "windLow": 3}]}]})
+    nodes, _ = read()
+    assert nodes["station/weather/w1"]["measures"] == nodes["station/weather-forecast/w1"]["measures"] == ["weather"]
+
+
+def test_warnings_are_a_source_without_stations(files, read):
+    write_panel(files, "warnings", {"items": [{"id": "urn:1", "name": "Gale Warning", "lat": 46.0, "lon": -124.5, "endsAt": "2026-01-02T00:00:00Z"}]})
+    nodes, _ = read()
+    assert nodes["source/warnings"]["measures"] == ["weather"]
+    assert not any(node.startswith("station/warnings/") for node in nodes)

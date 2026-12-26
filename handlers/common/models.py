@@ -15,6 +15,8 @@ ANSWER_LETTERS = 4000
 QUESTION_LETTERS = 6000
 TITLE_LETTERS = 80
 NAME_LETTERS = 80
+TODO_LETTERS = 120
+TODO_NOTE_LETTERS = 4000
 EMAIL = r"^[^@\s<>\"',;:()\[\]\\]+@[^@\s<>\"',;:()\[\]\\]+\.[A-Za-z]{2,}$"
 
 
@@ -194,6 +196,18 @@ class Usage(Model):
     outputTokens: int = 0
     cacheReadTokens: int = 0
     cacheWriteTokens: int = 0
+
+
+class Todo(Model):
+    """One thing for the people who run the site to do (handlers/todos.py)."""
+
+    todoId: str
+    title: str
+    note: str = ""
+    addedAt: str
+    addedBy: str | None = None  # None on the ones that come with the site
+    doneAt: str | None = None
+    doneBy: str | None = None
 
 
 # ---------- Public site ----------
@@ -413,6 +427,120 @@ class WaveForecastPanel(Model):
     items: list[WaveForecast]
 
 
+class WeatherLatest(Model):
+    """Null where the station has no such instrument, or it has been silent for hours."""
+
+    windSpeed: float | None
+    windGust: float | None
+    windDirection: float | None
+    airTemperature: float | None
+    pressure: float | None
+    visibility: float | None
+
+
+class WeatherStation(PanelItem):
+    """Metres a second, degrees the wind comes from, degrees C, hPa, and kilometres up to 16.1 ("10 miles or more").
+
+    Lists hold one value per `stepHours` from `startAt`, null for a gap or no instrument: means, a vector mean for the
+    direction, and the strongest gust. With steps of 24 hours, `windGustMax` holds each day's strongest."""
+
+    state: str
+    latest: WeatherLatest
+    startAt: str
+    stepHours: int = 1
+    windSpeed: list[float | None]
+    windGust: list[float | None]
+    windDirection: list[float | None]
+    airTemperature: list[float | None]
+    pressure: list[float | None]
+    visibility: list[float | None]
+    windGustMax: list[float | None] | None = None
+
+
+class WeatherPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[WeatherStation]
+
+
+class ForecastLatest(Model):
+    temperature: float | None
+    windHigh: float | None
+    rainChance: float | None
+
+
+class ForecastPeriod(Model):
+    """Half a day. Degrees C, metres a second and percent."""
+
+    name: str
+    startAt: str
+    endAt: str
+    daytime: bool
+    temperature: float | None
+    windLow: float | None
+    windHigh: float | None
+    windFrom: str | None
+    rainChance: float | None
+    summary: str
+    detail: str
+
+
+class PlaceForecast(PanelItem):
+    state: str
+    issuedAt: str
+    firstDataAt: str
+    latest: ForecastLatest
+    periods: list[ForecastPeriod]
+
+
+class ForecastPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[PlaceForecast]
+
+
+class WarningZone(Model):
+    """A forecast zone: its middle and its edges."""
+
+    id: str
+    name: str
+    lat: float
+    lon: float
+    west: float
+    south: float
+    east: float
+    north: float
+
+
+class CoastalWarning(Model):
+    """`lat` and `lon` are the middle of its first zone, and null if its zones could not be looked up."""
+
+    id: str
+    name: str
+    headline: str
+    severity: str
+    areas: str
+    issuedAt: str
+    startsAt: str
+    endsAt: str
+    newestDataAt: str
+    lat: float | None
+    lon: float | None
+    description: str | None
+    instruction: str | None
+    office: str
+    zones: list[WarningZone]
+
+
+class WarningPanel(Model):
+    """The most severe first. `generatedAt` is when the service was last asked: if that is long ago, do not say that
+    nothing is in force."""
+
+    id: str
+    generatedAt: str
+    items: list[CoastalWarning]
+
+
 class SeaMonth(Model):
     """Degrees C. `days` is how many daily maps went into the month, which is all of them only when it is over."""
 
@@ -543,6 +671,19 @@ class AuditList(Model):
 
 class IngestRunList(Model):
     runs: list[IngestRun]
+
+
+class TodoList(Model):
+    todos: list[Todo]
+
+
+class NewTodo(Request):
+    title: str = Field(min_length=1, max_length=TODO_LETTERS, pattern=r"\S")
+    note: str = Field(default="", max_length=TODO_NOTE_LETTERS)
+
+
+class TodoTick(Request):
+    done: bool
 
 
 class InterviewTopic(Model):
@@ -778,10 +919,10 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink,
-              NetworkNode, NetworkLink, Network)
+              NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
-          "usage": Usage}
+          "usage": Usage, "todos": Todo}
 
 
 def validate_stored(table, item):
