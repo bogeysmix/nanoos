@@ -166,6 +166,11 @@ version is kept and can be brought back. `Data` is the same data as plain tables
 - What a dashboard should look like without being asked (one large picture first, then the numbers, then the detail) is
   under "What makes it good" in `analyst_brief.py`. This one is Claude Sonnet 5's answer to "Show me what the waves have
   been doing off Oregon lately": [picture](docs/images/data-workspace-model.webp).
+- `/workspace` shows every workspace as a card with a picture of its dashboard: [picture](docs/images/data-workspaces.webp).
+  The sealed frame draws that picture itself (`admin-app/frame/picture.ts`) once per version, when its owner looks at it.
+- **Ask about one part.** Point at a number, a chart or the 3D coast and press `Ask about this`, or pick it from the list
+  over the question box. The model then gets that part's title and words with the question:
+  [picture](docs/images/data-workspace-part.webp).
 - **The model's code is not trusted.** It runs in a sealed frame (`admin-app/src/pages/workspace/Frame.tsx`) with no
   network, no storage and no way to reach the sign-in or the rest of the console. Its SQL runs on a copy of the
   ocean data in memory, and can only read.

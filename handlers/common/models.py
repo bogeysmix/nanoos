@@ -128,6 +128,14 @@ class LiveDashboard(Model):
     queries: list[DashboardQuery]
 
 
+class PickedPart(Model):
+    """A part of the dashboard that a question is about, as the page read it off the screen."""
+
+    kind: Literal["hero", "panel", "number", "other"]
+    title: str = Field(min_length=1, max_length=120)
+    text: str = Field(default="", max_length=500)  # the words and numbers in it
+
+
 class Turn(Model):
     """One question and everything done to answer it (handlers/analyst.py)."""
 
@@ -135,6 +143,7 @@ class Turn(Model):
     turnId: str
     kind: Literal["question", "repair"]  # repair: the dashboard broke, and the page asked for it to be fixed
     question: str
+    about: PickedPart | None = None
     model: str
     status: Literal["queued", "working", "done", "failed", "stopped"]
     steps: list[Step] = []
@@ -442,6 +451,7 @@ class WorkspaceRow(Model):
     archived: bool
     sharedWith: list[str] = []
     updatedAt: str
+    picture: str | None = None  # the version of its dashboard, which names the picture of it. None without a dashboard.
 
 
 class WorkspaceList(Model):
@@ -467,6 +477,16 @@ class Question(Request):
     text: str = Field(min_length=1, max_length=QUESTION_LETTERS, pattern=r"\S")
     model: str
     kind: Literal["question", "repair"] = "question"
+    about: PickedPart | None = None
+
+
+class PictureOf(Request):
+    turnId: str  # the version of the dashboard it shows
+    picture: str = Field(max_length=200_100, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$")
+
+
+class Picture(Model):
+    picture: str | None
 
 
 class DashboardChoice(Request):
@@ -518,7 +538,7 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
               MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList,
-              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, Question, DashboardChoice,
+              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
