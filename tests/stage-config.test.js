@@ -45,6 +45,8 @@ test('alarms are emailed for production only, and only to a real address', () =>
     process.env.ALERT_EMAIL = 'ops@example.org';
     assert.equal(buildStageConfig('prod').alertSubscriptions.length, 1);
     assert.equal(buildStageConfig('pr-1').alertSubscriptions.length, 0);
+    delete process.env.ALERT_EMAIL;
+    assert.deepEqual(buildStageConfig('prod').alertSubscriptions, [], 'production deploys without an address');
     process.env.ALERT_EMAIL = 'not an address';
     assert.equal(buildStageConfig('prod').alertSubscriptions.length, 0);
   } finally {

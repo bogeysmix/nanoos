@@ -11,7 +11,7 @@ This is the skeleton: both apps, the API, sign-in and the pipeline work, the dat
 | `handlers/` | The API: Python Lambdas. `public_api.py` is open and read-only, `admin_api.py` needs an admin. |
 | `handlers/ingest/` | The data pipeline: pulls public ocean data in every day. [How it works](docs/data-pipeline.md). |
 | `serverless.yml`, `stage-config.js` | The whole AWS stack, and everything that differs between stages. |
-| `scripts/`, `.circleci/` | Deploys, previews and the pipeline. |
+| `scripts/`, `.circleci/` | Deploys and the pipeline. |
 | `docs/` | [Architecture](docs/adr/0001-architecture.md), [brand](docs/brand.md) and the generated API description. |
 
 ## Run it on your computer
@@ -42,10 +42,11 @@ After changing `handlers/common/models.py`, run `npm run generate:types`. The pi
 
 ## Stages
 
-One stack per stage, named `nanoos-<stage>`. The stage is `prod`, or `pr-<number>` for a pull request's
-preview; `stage-config.js` refuses anything else. Tables are named `<Table>-nanoos-<stage>`, for example
-`Users-nanoos-prod`. Production keeps its tables and user pool even if the stack is deleted. A preview
-takes everything with it.
+Production is the only environment: stack `nanoos-prod`, tables named `<Table>-nanoos-prod`. Its tables and user
+pool are kept even if the stack is deleted.
+
+A separate test copy can be made by hand and thrown away again. It is a stage named `pr-<number>`, for example
+`npm run deploy -- pr-1`, removed with `bash scripts/teardown-preview.sh pr-1`. The pipeline never makes one.
 
 ## Deploy (first time)
 
@@ -60,42 +61,38 @@ bash scripts/seed-root-user.sh prod you@example.org "Your Name"
 The last command makes the first admin; AWS emails them a temporary password. The deploy prints nothing
 secret, and the addresses of both sites are in the stack's outputs, `PublicUrl` and `AdminUrl`.
 
-The first production deploy is always by hand. After that, merging a pull request into `main` ships it.
+The first production deploy is always by hand. After that, merging into `main` ships it.
 
 ## Continuous integration
 
 | When | What happens |
 |---|---|
-| A pull request is opened or pushed to | Checks run and the pull request gets its own preview, with a comment linking to it |
-| A pull request is closed | Its preview is removed |
+| Any branch except `main` is pushed to | Checks run. Nothing is deployed, and the checks hold no keys |
 | A pull request is merged into `main` | Checks run again, then production is deployed |
-| Every night | Previews left behind are removed |
+
+A push straight to `main` deploys too. If two merges land close together they deploy one after the other.
 
 ### One-time setup in CircleCI
 
-1. Install the CircleCI GitHub App on this repository and create the project from `.circleci/config.yml`.
-2. Give the project three triggers:
-   - GitHub, "PR opened or pushed to, default branch and tag pushes".
-   - GitHub, "PR merged or closed".
-   - A nightly schedule on `main` with the pipeline parameter `run-preview-sweep` set to `true`.
-3. In the project's settings, turn **auto-cancel redundant workflows off**, and keep **pass secrets to builds
-   from forked pull requests off**. This repository is public: with that second setting on, anyone could
-   open a pull request that reads the AWS keys.
-4. Create these contexts in the organization:
+1. Create the project from `.circleci/config.yml`. Keep the one trigger CircleCI makes, on all pushes. No other
+   trigger and no schedule is needed.
+2. Create one context in the organization, `production-aws`, with these variables:
 
-| Context | Variables |
-|---|---|
-| `preview-aws` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` for previews, and `PREVIEW_LOGIN_PASSWORD`, the password of the sample admin on every preview |
-| `production-aws` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` for production, and `ALERT_EMAIL`, who is emailed when production needs looking at |
-| `serverless-license` | `SERVERLESS_ACCESS_KEY` |
-| `github-pr-comment` | `GITHUB_TOKEN`, a fine-grained token for this repository with pull requests: read and write |
+   | Variable | What it is |
+   |---|---|
+   | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The AWS identity that deploys production |
+   | `SERVERLESS_ACCESS_KEY` | The Serverless Framework key |
+   | `ALERT_EMAIL` | Optional: who is emailed when production needs looking at. Without it, alarms email nobody |
+
+3. In the project's settings, keep **pass secrets to builds from forked pull requests off**. This repository is
+   public: with that on, anyone could open a pull request that reads the AWS keys.
 
 ## Putting it on a domain
 
-Until this is done, every stage runs on its own `cloudfront.net` addresses and everything works.
+Until this is done, production runs on its own `cloudfront.net` addresses and everything works.
 
 1. Register the domain, or have a subdomain delegated, and make a Route 53 hosted zone for it.
-2. Make the two certificates. Run this once with `Kind=prod` and once with `Kind=preview`:
+2. Make the certificate:
 
    ```
    aws cloudformation deploy --region us-east-1 --stack-name nanoos-edge-cert-prod \
@@ -103,7 +100,7 @@ Until this is done, every stage runs on its own `cloudfront.net` addresses and e
      --parameter-overrides RootDomain=example.org Kind=prod HostedZoneId=ZONE_ID
    ```
 
-3. Put the domain and both certificate ARNs at the top of `stage-config.js` and deploy.
+3. Put the domain and the certificate's ARN (`PROD_EDGE_CERT_ARN`) at the top of `stage-config.js` and deploy.
 
 The public site is then at the domain itself and the console at `admin.` in front of it.
 

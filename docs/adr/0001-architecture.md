@@ -9,8 +9,8 @@ decided yet, so this sets up the structure and nothing else.
 
 ## Decisions
 
-1. **One Serverless Framework v4 stack per stage** (`prod`, `pr-<n>`), with the differences in
-   `stage-config.js`. Every pull request gets a real, separate copy.
+1. **One environment, production**, as one Serverless Framework v4 stack. Pull requests are checked and not
+   deployed. A separate copy (`pr-<n>`) can be made by hand; the differences are in `stage-config.js`.
 2. **Two apps instead of one with a hidden admin area.** The public site has no sign-in and does not
    contain the sign-in library. The console has its own address.
 3. **Two APIs in one gateway.** `/public/*` has no authorizer and accepts only GET. `/admin/*` needs a

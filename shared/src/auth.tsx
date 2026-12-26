@@ -7,7 +7,7 @@ import { Button, ErrorNote, Field } from './components';
 import type { Me, User } from './types';
 
 // Two sign-in modes:
-//   cognito - production and pull request previews. Email and password. Nobody can create their own account.
+//   cognito - every deployed stage. Email and password. Nobody can create their own account.
 //   dev     - local development only. Pick a sample user; scripts/dev_api.py trusts the X-Dev-User header.
 const MODE: 'dev' | 'cognito' = import.meta.env.VITE_AUTH_MODE === 'dev' ? 'dev' : 'cognito';
 const DEV_KEY = 'nanoos-dev-user';

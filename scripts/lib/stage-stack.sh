@@ -31,16 +31,6 @@ require_preview_stage() {
   fi
 }
 
-# A pull request number, checked before it is turned into a stage name. Digits only.
-require_pr_number() {
-  if [[ ! "${1:-}" =~ ^[0-9]+$ ]]; then
-    echo "PR_NUMBER must be a pull request number. Got: '${1:-}'" >&2
-    echo "In CircleCI it comes from the pull request that started the run, so an empty" >&2
-    echo "value means this run was not started by a pull request." >&2
-    exit 1
-  fi
-}
-
 stack_name() { echo "nanoos-$1"; }
 
 stack_output() { # stack_output <stage> <OutputKey>
@@ -75,14 +65,6 @@ stack_is_standing() {
     CREATE_COMPLETE | UPDATE_COMPLETE | UPDATE_ROLLBACK_COMPLETE | IMPORT_COMPLETE | IMPORT_ROLLBACK_COMPLETE) return 0 ;;
   esac
   return 1
-}
-
-# The preview stage a stack name belongs to ("pr-12"), or failure if it is not one of ours.
-# Whole name only: nanoos-prod and another project's "-pr-9" both fail.
-preview_stage_of_stack() {
-  local stage="${1#nanoos-}"
-  is_preview_stage "$stage" && [[ "$1" == "$(stack_name "$stage")" ]] || return 1
-  echo "$stage"
 }
 
 # stack_buckets <stage>: every S3 bucket the stack owns, one per line. Read from the stack
