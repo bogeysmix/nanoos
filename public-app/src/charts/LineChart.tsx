@@ -19,13 +19,15 @@ interface Props {
   fill?: boolean;
   marker?: number;
   shade?: { from: number; to: number; text: string };
+  /** A stretch of time to point out. */
+  chosen?: { from: number; to: number };
   height?: number;
 }
 
 const M = { top: 12, right: 12, bottom: 28, left: 52 };
 
 /** A line chart over time with a crosshair. Gaps in the data stay gaps. */
-export function LineChart({ label, lines, start, step, ticks, yTicks, include = [], formatTick, formatValue, formatTime, fill, marker, shade, height = 220 }: Props) {
+export function LineChart({ label, lines, start, step, ticks, yTicks, include = [], formatTick, formatValue, formatTime, fill, marker, shade, chosen, height = 220 }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [at, setAt] = useState<number | null>(null);
   const clip = useId();
@@ -75,6 +77,7 @@ export function LineChart({ label, lines, start, step, ticks, yTicks, include = 
         <svg width={width} height={height} role="img" aria-label={label} tabIndex={0} onKeyDown={keys} onBlur={() => setAt(null)}
           onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)}>
           <defs><clipPath id={clip}><rect x={M.left} y={0} width={Math.max(width - M.left - M.right, 0)} height={height - M.bottom + 2} /></clipPath></defs>
+          {chosen && <rect className="chart-chosen" x={Math.max(xTime(chosen.from), M.left)} y={M.top} width={Math.max(Math.min(xTime(chosen.to), width - M.right) - Math.max(xTime(chosen.from), M.left), 2)} height={height - M.top - M.bottom} />}
           {shade && (
             <g>
               <rect className="chart-shade" x={xTime(shade.from)} y={M.top} width={Math.max(xTime(shade.to) - xTime(shade.from), 0)} height={height - M.top - M.bottom} />

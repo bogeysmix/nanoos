@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link } from 'react-router';
 import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge } from '@nanoos/shared';
-import { DAY, HOUR, hourly, type Crossing, type Placed } from '../analysis';
+import { DAY, timeAt, valueAround, type Crossing, type Placed } from '../analysis';
 import { differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
 import { day, useUnits } from '../units';
 import { inside, type Area } from './areas';
@@ -54,10 +54,10 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   const labels = useRef(new Map<string, HTMLElement>());
   const place = useRef<(project: Project) => void>(() => {});
 
-  const time = gauges[0] ? Date.parse(gauges[0].startAt) + hourIndex * HOUR : Date.now();
-  const { field, date, failed: fieldFailed } = useField(layer, layer && dateFor(layer, time), area.box);
+  const time = gauges[0] ? timeAt(gauges[0], hourIndex) : Date.now();
+  const { field, date, failed: fieldFailed, none: noMap } = useField(layer, layer && dateFor(layer, time), area.box);
   const onMap = (p: { lon: number; lat: number }) => inside(area, p);
-  const buoys = allBuoys.filter(onMap).map((b) => ({ ...b, warm: hourly(b.startAt, b.temperature, time), waves: hourly(b.startAt, b.waveHeight, time) }));
+  const buoys = allBuoys.filter(onMap).map((b) => ({ ...b, warm: valueAround(b, b.temperature, time), waves: valueAround(b, b.waveHeight, time) }));
   // Two cameras on one roof are one mark.
   const spots = cameras.filter((c, i) => onMap(c) && cameras.findIndex((o) => o.lat === c.lat && o.lon === c.lon) === i);
   // A map of heights lifts the sea, and what floats on it goes up with it.
@@ -292,7 +292,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
               <Legend title={nameOf(layer)} background={gradient(differenceColor(limitOf(layer)), -limitOf(layer), limitOf(layer))}
                 ends={[-limitOf(layer), 0, limitOf(layer)].map((v) => (v ? formatValue(v, layer.unit, units) : 'normal'))} />
               <p className="coast-hint">
-                {fieldFailed ? 'This day could not be loaded.' : field ? <>Map for <b>{day(`${date}T20:00:00Z`)}</b>.</> : 'Loading…'} {layer.baseline && `Normal is ${layer.baseline}.`} {noteOn(layer)} Source: {layer.source}.
+                {noMap ? 'There is no map for this day.' : fieldFailed ? 'This day could not be loaded.' : field ? <>Map for <b>{day(`${date}T20:00:00Z`)}</b>.</> : 'Loading…'} {layer.baseline && `Normal is ${layer.baseline}.`} {noteOn(layer)} Source: {layer.source}.
               </p>
             </>
           )}

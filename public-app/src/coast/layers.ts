@@ -4,27 +4,28 @@ import { api, type MapField, type MapLayer, type MapLayerList } from '@nanoos/sh
 import type { Units } from '../units';
 import type { Box } from './areas';
 
-/** Whatever layers there are. None is not an error: the coast is complete without them. */
+/** The layers there are, of those named below: a new kind waits until the page knows how to show it. None is not an error: the coast is complete without them. */
 export function useMapLayers(): MapLayer[] {
   const [layers, set] = useState<MapLayer[]>([]);
   useEffect(() => {
     let here = true;
-    api.get<MapLayerList>('/public/maps').then((r) => here && set(r.layers.filter((l) => l.dates.length)), () => {});
+    api.get<MapLayerList>('/public/maps').then((r) => here && set(r.layers.filter((l) => l.dates.length && NAMES[l.id])), () => {});
     return () => { here = false; };
   }, []);
   return layers;
 }
 
-/** Plain names for the layers we know. A new one goes by the API's own title until it has one here. */
+/** Plain names for the layers we know. */
 const NAMES: Record<string, string> = { 'sst-anomaly': 'Temperature, against normal', 'ssh-anomaly': 'Height, against normal' };
 const NOTES: Record<string, string> = { 'ssh-anomaly': 'It includes the usual rise and fall with the seasons.' };
 export const noteOn = (layer: MapLayer) => NOTES[layer.id] ?? '';
 export const nameOf = (layer: MapLayer) => NAMES[layer.id] ?? layer.title;
 
-/** The newest day of a layer up to a moment, or its first day when the moment is earlier than all of them. */
+/** The newest day of a layer up to a moment. undefined: it has none within ten days, and one from another season would mislead. */
 export const dateFor = (layer: MapLayer, time: number) => {
   const wanted = new Date(time).toISOString().slice(0, 10);
-  return layer.dates.filter((d) => d <= wanted).at(-1) ?? layer.dates[0]!;
+  const found = layer.dates.findLast((d) => d <= wanted) ?? layer.dates[0]!;
+  return Math.abs(Date.parse(found) - Date.parse(wanted)) <= 10 * 86_400_000 ? found : undefined;
 };
 
 /** Only the part around an area is asked for, with some to spare so its edge lies out of the way. */
@@ -36,22 +37,32 @@ export function useField(layer: MapLayer | undefined, date: string | undefined, 
   const cache = useRef(new Map<string, Promise<MapField>>());
   const [shown, set] = useState<{ layer: string; date: string; field: MapField } | null>(null);
   const [failed, setFailed] = useState(false);
+  // While a long period plays, days are passed faster than they load. Each is shown when it comes, unless a later one already is.
+  const asked = useRef({ turn: 0, shown: 0, about: '' });
   useEffect(() => {
     if (!layer || !date) return;
     const key = mapPath(layer.id, date, box);
-    let current = true;
+    const about = mapPath(layer.id, '', box);
+    const turn = ++asked.current.turn;
+    asked.current.about = about;
+    const wanted = () => asked.current.about === about && turn > asked.current.shown;
     // A short wait, so dragging across a month does not ask for every day passed on the way.
     const timer = setTimeout(() => {
       const answer = cache.current.get(key) ?? api.get<MapField>(key);
       cache.current.set(key, answer);
+      if (cache.current.size > 150) cache.current.delete(cache.current.keys().next().value!);
       answer.then(
-        (field) => { if (current) { set({ layer: layer.id, date, field }); setFailed(false); } },
-        () => { cache.current.delete(key); if (current) setFailed(true); },
+        (field) => { if (wanted()) { asked.current.shown = turn; set({ layer: layer.id, date, field }); setFailed(false); } },
+        () => { cache.current.delete(key); if (turn === asked.current.turn) setFailed(true); },
       );
     }, cache.current.has(key) ? 0 : 120);
-    return () => { current = false; clearTimeout(timer); };
+    return () => clearTimeout(timer);
   }, [layer, date, box]);
-  return useMemo(() => (layer && shown?.layer === layer.id ? { ...shown, failed } : { layer: '', date: '', field: null, failed: !!layer && failed }), [layer, shown, failed]);
+  useEffect(() => () => { asked.current.about = ''; }, []);
+  return useMemo(() => {
+    const none = !!layer && !date;
+    return layer && !none && shown?.layer === layer.id ? { ...shown, failed, none } : { layer: '', date: '', field: null, failed: !!layer && failed, none };
+  }, [layer, date, shown, failed]);
 }
 
 /** Where the color scale ends. Fixed for each kind of layer, so one day can be compared with another. */

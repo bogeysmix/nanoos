@@ -63,10 +63,10 @@ test('a map is averaged by area, inside the box only', async () => {
 });
 
 test('an hour a buoy skipped is filled from just before it, and no further', async () => {
-  const { hourly } = await load();
+  const { valueAround } = await load();
   const at = (h) => Date.parse('2026-10-01T00:00:00Z') + h * 3600e3;
   const values = [5, null, null, null, null, 0];
-  assert.deepEqual([0, 2, 3, 4, 5].map((h) => hourly('2026-10-01T00:00:00Z', values, at(h))), [5, 5, 5, null, 0]);
+  assert.deepEqual([0, 2, 3, 4, 5].map((h) => valueAround({ startAt: '2026-10-01T00:00:00Z' }, values, at(h))), [5, 5, 5, null, 0]);
 });
 
 test('opens on the Pacific Northwest, and offers another area once it has gauges', async () => {
@@ -79,4 +79,47 @@ test('opens on the Pacific Northwest, and offers another area once it has gauges
   assert.deepEqual(offered([north, ...south]).map((a) => a.id), ['pacific-northwest', 'southern-california']);
   // Humboldt Bay stands in both the first two areas.
   assert.deepEqual(AREAS.map((a) => inside(a, { lon: -124.2, lat: 40.8 })), [true, true, false]);
+});
+
+test('reads a period from the address, and keeps it inside the record', async () => {
+  const { dayNumber, fit, isoDay, lengthOf, past, PRESETS, readPeriod, writePeriod } = await import('../public-app/src/period.ts');
+  const today = dayNumber('2026-12-26T03:00:00Z');
+  const first = today - 1825;
+  const read = (text) => { const p = readPeriod(new URLSearchParams(text), first, today); return [isoDay(p.from), isoDay(p.to), p.preset]; };
+  assert.deepEqual(read(''), ['2026-11-27', '2026-12-26', '30-days']);
+  assert.deepEqual(read('period=1-year'), ['2025-12-27', '2026-12-26', '1-year']);
+  assert.deepEqual(read('from=2023-01-01&to=2023-01-20'), ['2023-01-01', '2023-01-20', undefined]);
+  assert.deepEqual(read('from=2023-01-20&to=2023-01-01'), ['2023-01-01', '2023-01-20', undefined]);
+  for (const odd of ['from=2023-01-01', 'from=x&to=y', 'from=1999-01-01&to=1999-02-01', 'period=forever']) assert.equal(read(odd)[2], '30-days');
+  assert.equal(read('from=2010-01-01&to=2030-01-01')[0], isoDay(first));
+  assert.equal(read('from=2010-01-01&to=2030-01-01')[1], isoDay(today));
+  assert.equal(lengthOf(fit(today, today, first, today)), 3);
+  assert.deepEqual(writePeriod(past(PRESETS[0], today)), {});
+  assert.deepEqual(writePeriod({ from: today - 9, to: today }), { from: '2026-12-17', to: '2026-12-26' });
+});
+
+test('asks the API for no more than it can answer, and offers no period longer than the record', async () => {
+  const { dayNumber, gliderPaths, panelPath, past, PRESETS, presetsFor, sameSeason } = await import('../public-app/src/period.ts');
+  const today = dayNumber('2026-12-26');
+  assert.equal(panelPath('buoys', past(PRESETS[0], today)), '/public/panels/buoys');
+  assert.equal(panelPath('buoys', past(PRESETS[2], today)), '/public/panels/buoys?from=2025-12-27&to=2026-12-26');
+  assert.equal(gliderPaths(past(PRESETS[1], today)).length, 1);
+  assert.deepEqual(gliderPaths(past(PRESETS[3], today)), ['/public/panels/gliders?from=2021-11-12&to=2022-02-11', '/public/panels/gliders?from=2026-09-26&to=2026-12-26']);
+  assert.deepEqual(presetsFor(today - 29, today).map((p) => p.id), ['30-days']);
+  assert.deepEqual(presetsFor(today - 1000, today).map((p) => p.id), ['30-days', '3-months', '1-year', '5-years']);
+  assert.ok(sameSeason(Date.parse('2026-12-10'), Date.parse('2021-12-28')));
+  assert.ok(!sameSeason(Date.parse('2026-10-03'), Date.parse('2021-12-15')));
+});
+
+test('finds a storm in daily values by the highest hour of the day', async () => {
+  const { coastOver, highest, indexAt, timeAt, valueAround } = await load();
+  const item = { startAt: '2024-11-01T00:00:00Z', stepHours: 24 };
+  const top = highest(item, [0.1, 0.4, 0.2], [0.2, 1.5, 0.3]);
+  assert.equal(top.value, 1.5);
+  assert.equal(new Date(top.at).toISOString(), '2024-11-02T12:00:00.000Z');
+  assert.equal(indexAt(item, timeAt(item, 2)), 2);
+  assert.equal(valueAround(item, [1, null, 3], timeAt(item, 1)), null); // yesterday is not today
+  assert.equal(valueAround({ startAt: item.startAt }, [1, null, null], Date.parse('2024-11-01T02:00:00Z')), 1);
+  const gauge = (anomaly) => ({ anomaly });
+  assert.equal(coastOver([gauge([0.2, 0.4]), gauge([null, null, 0.9, null])]).reporting, 1);
 });
