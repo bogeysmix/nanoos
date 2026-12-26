@@ -1,6 +1,7 @@
 // The map layers the API serves: /public/maps lists them, /public/maps/{layer}/{date} is one day.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type MapField, type MapLayer, type MapLayerList } from '@nanoos/shared';
+import { WAVES, waveColor } from '../colors';
 import type { Units } from '../units';
 import type { Box } from './areas';
 
@@ -16,8 +17,8 @@ export function useMapLayers(): MapLayer[] {
 }
 
 /** Plain names for the layers we know. */
-const NAMES: Record<string, string> = { 'sst-anomaly': 'Temperature, against normal', 'ssh-anomaly': 'Height, against normal' };
-const NOTES: Record<string, string> = { 'ssh-anomaly': 'It includes the usual rise and fall with the seasons.' };
+const NAMES: Record<string, string> = { 'sst-anomaly': 'Temperature, against normal', 'ssh-anomaly': 'Height, against normal', 'sst-anomaly-monthly': 'Temperature, by month', 'wave-height-forecast': 'Wave height, forecast' };
+const NOTES: Record<string, string> = { 'wave-height-forecast': 'It shows the highest waves of each day, and is much less certain after a week.', 'ssh-anomaly': 'It includes the usual rise and fall with the seasons.' };
 export const noteOn = (layer: MapLayer) => NOTES[layer.id] ?? '';
 export const nameOf = (layer: MapLayer) => NAMES[layer.id] ?? layer.title;
 
@@ -27,6 +28,12 @@ export const dateFor = (layer: MapLayer, time: number) => {
   const found = layer.dates.findLast((d) => d <= wanted) ?? layer.dates[0]!;
   return Math.abs(Date.parse(found) - Date.parse(wanted)) <= 10 * 86_400_000 ? found : undefined;
 };
+
+/** Layers that don't follow the page's period, but have a slider of their own: a forecast, or one map a month. */
+export const ownTime = (layer: MapLayer) => layer.every === 'month' || !!layer.issuedAt;
+/** Where that slider starts: at today's forecast, or the newest month. */
+export const opensAt = (layer: MapLayer, now: number) =>
+  (layer.issuedAt ? layer.dates.find((d) => d >= new Date(now).toISOString().slice(0, 10)) : undefined) ?? layer.dates.at(-1)!;
 
 /** Only the part around an area is asked for, with some to spare so its edge lies out of the way. */
 export const mapPath = (layer: string, date: string, box: Box) =>
@@ -66,9 +73,13 @@ export function useField(layer: MapLayer | undefined, date: string | undefined, 
 }
 
 /** Where the color scale ends. Fixed for each kind of layer, so one day can be compared with another. */
-export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 6 : layer.unit === 'm' ? 0.5 : 1);
+export const limitOf = (layer: MapLayer) => (layer.id === 'wave-height-forecast' ? WAVES[1] : layer.unit === 'degC' ? 6 : layer.unit === 'm' ? 0.5 : 1);
 
-export function formatValue(value: number, unit: string, units: Units): string {
+/** Its colors, when its values are not differences from normal. */
+export const colorOf = (layer: MapLayer) => (layer.baseline ? null : waveColor);
+
+export function formatValue(value: number, unit: string, units: Units, plain = false): string {
+  if (plain) return units.formatWave(value);
   if (unit === 'm') return units.formatDifference(value);
   if (unit === 'degC') return `${value > 0 ? '+' : value < 0 ? '−' : ''}${units.formatWarming(value)}`;
   return `${value} ${unit}`;

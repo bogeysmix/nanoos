@@ -116,6 +116,8 @@ const two = (word: string) => (from: number | string, to: number | string) => `$
 export const between = two('and');
 export const dateRange = two('to');
 
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+
 /** The period in words that follow a statement: "in the past year", "from Jan 3 to Mar 4, 2023". */
 export const inWords = (period: Period) => PRESETS.find((p) => p.id === period.preset)?.past ?? `from ${dateRange(noonOf(period.from), noonOf(period.to))}`;
 

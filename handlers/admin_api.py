@@ -7,8 +7,8 @@ THE RULES ABOUT PEOPLE. Each is held by handlers/tests/test_people.py.
    somebody who holds the AWS keys, with scripts/seed-root-user.sh.
 3. NOBODY IS EMAILED BEFORE THEIR ACCOUNT WORKS (handlers/accounts.py makes it, then this file sends the invitation).
 """
-from handlers import (  # noqa: F401  (add their routes to the router)
-    accounts, camera_photos, feature_requests, interviews, inventory, publications, todos, workspaces)
+from handlers import (accounts, camera_photos, feature_requests, interviews, inventory, network, publications,  # noqa: F401
+                      todos, workspaces)  # (add their routes to the router)
 from handlers.admin_router import router
 from handlers.common.audit import record
 from handlers.common.auth import ADMINS, ANYONE_SIGNED_IN, VIEWER

@@ -10,6 +10,7 @@ The public site opens on a 3D view of the coast, drawn from data collected every
 | `shared/` | Brand, components and the API client both apps use. Sign-in is a separate import that only the console loads. |
 | `handlers/` | The API: Python Lambdas. `public_api.py` is open and read-only, `admin_api.py` needs a sign-in. |
 | `handlers/inventory.py` | The admin console's inventory of the data, and its file browser. |
+| `handlers/network.py` | The admin console's network of the data: providers, sources, stations and what uses them. |
 | `handlers/ingest/` | The data pipeline: pulls public ocean data in every day. [How it works](docs/data-pipeline.md). |
 | `serverless.yml`, `stage-config.js` | The whole AWS stack, and everything that differs between stages. |
 | `scripts/`, `.circleci/` | Deploys and the pipeline. |

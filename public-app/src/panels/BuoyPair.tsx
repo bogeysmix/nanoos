@@ -1,12 +1,13 @@
-import type { Buoy } from '@nanoos/shared';
-import { average, daily, DAY, highest, timeAt } from '../analysis';
+import type { Buoy, WaveForecastPanel } from '@nanoos/shared';
+import { average, daily, DAY, highest, HOUR, timeAt } from '../analysis';
 import { LineChart } from '../charts/LineChart';
 import { dateMarks, day, dayAndYear, hour, useUnits } from '../units';
+import { compass } from '../weather';
 
 const peakOf = (b: Buoy) => highest(b, b.waveHeight, b.waveHeightMax);
 const NDBC = /^\d{5}$/;
 
-export function BuoyPair({ buoys, when, live, chosen, onChoose }: { buoys: Buoy[]; /** The period, in words, and whether it ends now. */ when: string; live: boolean; chosen: string | null; onChoose: (id: string) => void }) {
+export function BuoyPair({ buoys, forecast, when, live, chosen, onChoose }: { buoys: Buoy[]; forecast: WaveForecastPanel | null; /** The period, in words, and whether it ends now. */ when: string; live: boolean; chosen: string | null; onChoose: (id: string) => void }) {
   const units = useUnits();
   const sorted = [...buoys].sort((a, b) => b.lat - a.lat);
   // Opens on the buoy that met the highest waves, among those reporting both.
@@ -23,6 +24,7 @@ export function BuoyPair({ buoys, when, live, chosen, onChoose }: { buoys: Buoy[
       <LineChart label={`${name} at ${buoy.name} ${when}`} start={start} step={(end - start) / Math.max(values.length - 1, 1)} ticks={ticks} yTicks={yTicks} include={include}
         lines={highs ? [{ name: 'Highest that day', color: '#8fbdd3', values: highs }, { name: 'Average of the day', color, values }] : [{ name, color, values }]} formatTick={tick} formatValue={format} formatTime={byDay ? day : hour} />
     );
+  const ahead = live ? forecast?.items.find((f) => f.id === buoy.id) : undefined;
   const warm = buoy.temperature.filter((v) => v !== null);
   const { temperature, waveHeight } = buoy.latest;
 
@@ -50,6 +52,7 @@ export function BuoyPair({ buoys, when, live, chosen, onChoose }: { buoys: Buoy[
           {chart(buoy.temperature, null, 'Water temperature', '#a62c47', units.ticksAcross(Math.min(...warm), Math.max(...warm)), units.formatTemperature, (v) => `${Math.round(units.temperature(v) * 10) / 10} ${units.temperatureUnit}`, [])}
         </figure>
       </div>
+      {ahead && <Ahead forecast={ahead} />}
       <details>
         <summary>All {buoys.length} buoys as a table</summary>
         <div className="table-wrap">
@@ -74,8 +77,36 @@ export function BuoyPair({ buoys, when, live, chosen, onChoose }: { buoys: Buoy[
       </details>
       <p className="source">
         <b>Newest reading {dayAndYear(buoy.newestDataAt)}.</b> {NDBC.test(buoy.id) ? <a href={`https://www.ndbc.noaa.gov/station_page.php?station=${buoy.id}`}>Buoy {buoy.id}</a> : buoy.name}, from
-        NOAA’s National Data Buoy Center and the Coastal Data Information Program, hourly averages, collected once a day.
+        NOAA’s National Data Buoy Center and the Coastal Data Information Program, hourly averages, collected every 20 minutes.
       </p>
     </>
+  );
+}
+
+/** NOAA's wave forecast at one buoy, hour by hour. */
+function Ahead({ forecast }: { forecast: WaveForecastPanel['items'][number] }) {
+  const units = useUnits();
+  // The forecast begins when it was issued: what has passed since is left out.
+  const passed = Math.max(Math.floor((Date.now() - Date.parse(forecast.startAt)) / HOUR), 0);
+  const start = Date.parse(forecast.startAt) + passed * HOUR;
+  const values = forecast.waveHeight.slice(passed);
+  if (average(values) === null) return null;
+  const end = start + (values.length - 1) * HOUR;
+  const top = highest({ startAt: new Date(start).toISOString() }, values)!;
+  const i = passed + Math.round((top.at - start) / HOUR);
+  const [period, from] = [forecast.wavePeriod[i] ?? null, forecast.waveDirection[i] ?? null];
+  return (
+    <figure className="alone">
+      <figcaption>
+        <h3>The waves ahead at {forecast.name}</h3>
+        <p>
+          The highest in this forecast is {units.formatWave(top.value)}, on {hour(top.at)}{from !== null && `, from the ${compass(from)}`}{period !== null && `, ${Math.round(period)} seconds apart`}.
+          Issued {hour(forecast.issuedAt)} by <a href="https://polar.ncep.noaa.gov/waves/">NOAA’s wave model</a>.
+        </p>
+      </figcaption>
+      <LineChart label={`Forecast wave height at ${forecast.name}`} start={start} step={HOUR} ticks={dateMarks(start, end, 7)} yTicks={units.waveTicks} include={[0]}
+        shade={end - start > 8 * DAY ? { from: start + 7 * DAY, to: end, text: 'Much less certain' } : undefined}
+        lines={[{ name: 'Forecast wave height', color: '#46408f', values }]} formatTick={units.formatWave} formatValue={units.formatWave} formatTime={hour} />
+    </figure>
   );
 }

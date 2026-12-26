@@ -1089,6 +1089,38 @@ class FileLink(Model):
     url: str
 
 
+# ---------- The network of all the data (handlers/network.py) ----------
+class NetworkNode(Model):
+    id: str
+    kind: Literal["provider", "source", "station", "measure", "dashboard", "site"]
+    name: str
+    about: str = ""
+    measures: list[str] = []
+    lat: float | None = None
+    lon: float | None = None
+    since: str | None = None
+    until: str | None = None
+    readings: int = 0
+    mapDays: int = 0
+    bytes: int = 0
+    file: str | None = None  # its folder or file in the bucket
+    url: str | None = None
+    workspace: str | None = None
+
+
+class NetworkLink(Model):
+    start: str  # a node's id. Data flows from here to there, except for `near`, which has no direction
+    end: str
+    kind: Literal["provides", "station", "measures", "feeds", "near"]
+    km: float | None = None
+    same: bool = False  # the two are at one place
+
+
+class Network(Model):
+    nodes: list[NetworkNode]
+    links: list[NetworkLink]
+
+
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, Invitation, AuditList,
               FeatureRequest, FeatureRequestList, NewFeatureRequest,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
@@ -1100,8 +1132,8 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink,
-              Todo, TodoList, NewTodo, TodoTick, Publication, PublicationWall, PublicationLink, PublicationDraft, NewPublication,
-              PublicationPatch)
+              NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick, Publication, PublicationWall, PublicationLink,
+              PublicationDraft, NewPublication, PublicationPatch)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
           "usage": Usage, "todos": Todo, "publications": Publication}
