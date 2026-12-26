@@ -13,7 +13,8 @@ from handlers.common.store import FixtureStore
 from handlers.ingest.files import LocalFiles, write_panel
 from handlers.model_api import ModelError
 
-KIT = (Path(__file__).resolve().parent.parent.parent / "admin-app" / "frame" / "kit.tsx").read_text()
+FRAME = Path(__file__).resolve().parent.parent.parent / "admin-app" / "frame"
+KIT, FLINT, SEA = ((FRAME / name).read_text() for name in ("kit.tsx", "flint.tsx", "coast3d.tsx"))
 CHART = "export default function Dashboard({ data }) { return null; }"
 QUERY = {"name": "levels", "sql": "SELECT name, latest_level FROM gauges"}
 
@@ -77,6 +78,19 @@ def test_every_part_the_model_is_told_about_is_in_the_kit():
     assert set(re.search(r"import \{([^}]+)\} from 'kit'", CODE)[1].replace(" ", "").split(",")) <= exported
 
 
+@pytest.mark.parametrize("part, code, wish, not_told", [
+    ("Flint", FLINT, "FlintWish", {"width", "colors", "ramps"}), ("Coast3D", SEA, "SeaWish", {"onFail"})])
+def test_the_big_parts_are_described_as_the_frame_takes_them(part, code, wish, not_told):
+    about = DASHBOARD[DASHBOARD.index(f"- {part} {{"):]
+    given = {prop.split("=")[0] for prop in about[about.index("{") + 1:about.index("}")].replace(" ", "").split(",")}
+    body = code[code.index(f"export interface {wish}"):]
+    assert given == set(re.findall(r"^  (\w+)\??:", body[:body.index("\n}")], re.M)) - not_told
+
+
+def test_the_model_is_not_offered_flints_maps():
+    assert "Map" not in set(re.findall(r'"([A-Z][\w ]+)"', DASHBOARD))  # they would need the network
+
+
 def test_the_model_sees_the_data_and_the_conversation_and_no_names_of_people(desk):
     desk(use("query_data", purpose="Look", sql="SELECT * FROM gauges"), "It is 1.5.")
     _, _, script = desk("Still 1.5.")
@@ -95,6 +109,17 @@ def test_a_question_is_answered_from_a_query_and_the_steps_are_kept(desk):
     assert turn["steps"] == [{"kind": "query", "text": "The level", "sql": "SELECT name, latest_level FROM gauges",
                               "columns": ["name", "latest_level"], "rows": [["Alpha", 1.5]], "count": 1}]
     assert (turn["tokensIn"], turn["tokensOut"]) == (10, 4)
+
+
+def test_every_call_to_a_model_is_counted_and_a_count_that_fails_costs_no_answer(desk, monkeypatch):
+    desk(use("query_data", purpose="Look", sql="SELECT * FROM gauges"), "It is 1.5.")
+    rows = desk.store.query("usage", "u")
+    assert [(r["source"], r["sourceId"], r["inputTokens"], r["outputTokens"]) for r in rows] == [("workspace", "w", 5, 2)] * 2
+    assert not any(word in str(rows) for word in ("Question", "1.5", "Secret Name"))
+
+    put = desk.store.put
+    monkeypatch.setattr(desk.store, "put", lambda table, item: 1 / 0 if table == "usage" else put(table, item))
+    assert desk("Still 1.5.")[0]["status"] == "done"
 
 
 @pytest.mark.parametrize("ask", [

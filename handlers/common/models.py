@@ -164,6 +164,21 @@ class Workspace(Model):
 
 
 # ---------- Public site ----------
+class Usage(Model):
+    """The tokens one call to a language model used (handlers/common/usage.py)."""
+
+    userId: str
+    usageId: str
+    at: str
+    source: Literal["workspace", "interview"]
+    sourceId: str  # the workspace or the interview
+    model: str
+    inputTokens: int = 0  # without the ones kept from an earlier call, which are cheaper and counted below
+    outputTokens: int = 0
+    cacheReadTokens: int = 0
+    cacheWriteTokens: int = 0
+
+
 class Section(Model):
     """One part of the dashboard (handlers/sections.py)."""
 
@@ -496,7 +511,7 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
-          "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn}
+          "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "usage": Usage}
 
 
 def validate_stored(table, item):
