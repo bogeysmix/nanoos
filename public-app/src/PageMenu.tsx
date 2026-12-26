@@ -53,9 +53,9 @@ function usePart(parts: Part[]): string {
   }, [ids]);
   // On a phone the names scroll sideways: keep the current one in sight.
   useEffect(() => {
-    const link = here ? document.querySelector<HTMLElement>(`.page-menu a[href="#${here}"]`) : null;
-    const row = link?.parentElement;
-    if (link && row) row.scrollLeft = link.offsetLeft - row.offsetLeft - 16;
+    const row = document.querySelector<HTMLElement>('.page-menu nav');
+    const link = here ? row?.querySelector<HTMLElement>(`a[href="#${here}"]`) : null;
+    if (row) row.scrollLeft = link ? link.offsetLeft - 16 : 0;
   }, [here]);
   return here;
 }

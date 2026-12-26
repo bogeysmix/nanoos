@@ -28,8 +28,8 @@ out in the visitor's browser.
 - **One color, one meaning.** Crimson and blue are water level against the prediction. The purple to yellow scale is
   temperature, on the same limits everywhere, so any two pictures can be compared.
 - **The map never traps the page.** The wheel and one finger still scroll. Dragging moves the map, Shift or the right
-  button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under the
-  map: change that list in `CoastView.tsx` whenever they change in `scene.ts`.
+  button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under
+  "How to move the map": change that list in `CoastView.tsx` whenever they change in `scene.ts`.
 - **Only a playing video is called live.** The readings beside it are collected once a day, so they carry their time. A
   camera that sends nothing says so. Phones play one camera at a time, and a video off the screen stops loading.
 - **The page works without the 3D view.** It loads separately, and everything on it is also in a chart or table.
@@ -52,6 +52,15 @@ it is the gauge that stands highest above the prediction.
 Below the map the page answers four questions, in this order: right now, the days ahead, the long view, under the
 surface. A new panel goes into one of them (`Group` in `Home.tsx`), and a part with nothing in it leaves the menu too.
 Forecasts are always about today, whatever period is chosen.
+
+Each panel shows its main number and one chart. Further charts, the table and the source are inside `More.tsx`, which is
+only built once it is opened, so its label must say what is there. A link to its id opens it. The number that a panel
+opens with carries the time it was read, so nobody has to open the rest to know how old it is.
+
+Above the map stand only the warnings, the headline and the choice of measure. On a phone what the headline rests on and
+the units go below the map. Keep it so: a phone should show the map on its first screen.
+
+The cameras show the newest saved photo of the four nearest to the place (`panels/CameraPhotos.tsx`).
 
 ## The period
 

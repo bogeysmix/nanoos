@@ -1,6 +1,7 @@
-import { NANOOS, UW } from '@nanoos/shared';
+import { Loadable, NANOOS, SectionList, useFetch, UW, type Sections } from '@nanoos/shared';
 
 export function About() {
+  const sections = useFetch<Sections>('/public/sections');
   return (
     <div className="wrap prose">
       <h1>About this dashboard</h1>
@@ -9,6 +10,8 @@ export function About() {
         <a href={NANOOS.url}>{NANOOS.short}</a> is the {NANOOS.long}, the Pacific Northwest part of the U.S. Integrated Ocean
         Observing System. The dashboard is being built with the <a href={UW.url}>{UW.long}</a>.
       </p>
+      <h2>What the dashboard covers</h2>
+      <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
       <h2>Where the data comes from</h2>
       <p>
         Water levels are from <a href="https://tidesandcurrents.noaa.gov">NOAA tide gauges</a>, glider temperatures from
