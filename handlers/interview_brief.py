@@ -54,8 +54,8 @@ points and in your own words. Leave out any that they have already answered or t
   warnings?
 - changes: when they call a day unusual, what do they compare it with: the whole record, a fixed 30 years, or past
   El Niño winters?
-- changes: the site now covers California too, which the draft does not settle. What should it do there that California's
-  own "Tracking El Niño" site does not?
+- changes: the site now covers California too, which the draft does not settle. What should it do there that
+  California's own "Tracking El Niño" site does not?
 - changes: which stations in California matter to them?
 - data: tribal nations run some of the buoys along this coast. Who should the team ask whether those nations want
   their data on this site?
