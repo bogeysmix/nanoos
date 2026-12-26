@@ -50,15 +50,20 @@ def test_profiles_become_a_row_for_each_depth(files, house):
         {"at": "2026-12-25T00:00:00Z", "temperature": [11.0, None, 9.0]}]}]})
     rows = house.query("SELECT time, depth, temperature FROM gliders_profiles")["rows"]
     assert rows == [["2026-12-25T00:00:00Z", 0, 11.0], ["2026-12-25T00:00:00Z", 20, 9.0]]
+    files.write("history/gliders/g.json", json.dumps({"id": "g", "profiles": [
+        {"at": "2026-12-24T00:00:00Z", "temperature": [8.0]}, {"at": "2026-12-25T00:00:00Z", "temperature": [99.0]}]}).encode(), "x")
+    fresh = Warehouse(files, FixtureStore()).query("SELECT time, temperature FROM gliders_profiles")["rows"]
+    assert fresh == [["2026-12-24T00:00:00Z", 8.0], ["2026-12-25T00:00:00Z", 11.0], ["2026-12-25T00:00:00Z", 9.0]]
 
 
 def test_a_map_loads_only_the_days_that_are_asked_for(files, house):
     for n in (1, 2, 3):
-        files.write(f"maps/sst/2026-12-0{n}.json", json.dumps({"date": f"2026-12-0{n}", "north": 48.0, "west": -126.0, "step": 0.5,
+        files.write(f"maps/sst/2026-12-0{n}.json", json.dumps({"date": f"2026-12-0{n}", "north": 48.0, "west": -126.0, "step": 0.5, "unit": "degC",
                     "width": 2, "height": 1, "values": [n, None]}).encode(), "application/json")
     ask = "SELECT date, lat, lon, value FROM map_sst ORDER BY date"
     assert house.query(ask)["rows"] == [["2026-12-03", 48.0, -126.0, 3]]
     assert [row[0] for row in house.query(ask, map_days=2, map_until="2026-12-02")["rows"]] == ["2026-12-01", "2026-12-02"]
+    assert "degC" in house.catalog()[1]["tables"][0]["meanings"]["value"]
     with pytest.raises(QueryError):
         house.query(ask, map_days=400)
 

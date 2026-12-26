@@ -2,7 +2,8 @@
 
   raw/<source>/<date>/...   exactly what the data server sent, compressed
   panels/<source>.json      what the public site draws, replaced by each run
-  history/<source>/<item>.json and maps/<layer>/<date>.json   longer records and daily maps, for sources that have them
+  history/<source>/<item>.json   the past year of one station, in the same shape as its panel item
+  maps/<layer>/<date>.json  one day of one map layer
 """
 import gzip
 import json
@@ -26,7 +27,7 @@ class LocalFiles:
         return path.read_bytes() if path.is_file() else None
 
     def list(self, prefix):
-        """Every key that starts with `prefix`, in order."""
+        """Every key that begins with `prefix`, in order."""
         keys = (path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file())
         return sorted(key for key in keys if key.startswith(prefix))
 
@@ -47,7 +48,6 @@ class S3Files:
             return None
 
     def list(self, prefix):
-        """Every key that starts with `prefix`, in order."""
         pages = self._s3.get_paginator("list_objects_v2").paginate(Bucket=self._bucket, Prefix=prefix)
         return sorted(item["Key"] for page in pages for item in page.get("Contents", []))
 

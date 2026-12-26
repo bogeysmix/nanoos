@@ -41,10 +41,3 @@ CATALOG = [
                    "depthStep": "thickness of one depth step, m"},
     },
 ]
-
-
-def about(source):
-    """The entry for one source. One nobody has described yet still gets a title."""
-    return next((entry for entry in CATALOG if entry["id"] == source), {
-        "id": source, "kind": "panel", "title": source.replace("-", " ").capitalize(), "measures": "", "provider": "",
-        "url": "", "caveats": "Nobody has described this source yet.", "fields": {}})

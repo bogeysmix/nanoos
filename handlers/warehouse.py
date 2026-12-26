@@ -6,6 +6,7 @@ THE FILES ARE READ BY THEIR SHAPE, never by the name of a source, so a new sourc
                          <source>_hourly     one row per item and time, from the lists beside `startAt`
                                              (joined with history/<source>/<item>.json where there is one)
                          <source>_profiles   one row per item, time and depth, from lists inside a list of rows
+                                             (also joined with its history)
                          <source>_<list>     any other list of rows
   maps/<layer>/<date>.json   map_<layer>     one row per cell and day, only for the days that are asked for
   DynamoDB                   latest_readings, ingest_runs
@@ -22,7 +23,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
-from handlers.ingest.catalog import CATALOG, about
+from handlers.ingest.catalog import CATALOG
 from handlers.ingest.timebins import iso, parse
 
 QUERY_SECONDS = 8
@@ -38,6 +39,13 @@ PLACE = {"id": "which station, mooring or line", "name": "its name", "lat": "lat
 
 class QueryError(Exception):
     """The query could not be run. The message is for whoever wrote it."""
+
+
+def about(source):
+    """The catalog's entry for a source. One nobody has described yet still gets a title."""
+    return next((entry for entry in CATALOG if entry["id"] == source), {
+        "id": source, "title": source.replace("-", " ").capitalize(), "measures": "", "provider": "", "url": "",
+        "caveats": "Nobody has described this source yet.", "fields": {}})
 
 
 # ---------- From files to tables ----------
@@ -125,7 +133,7 @@ class Warehouse:
         body = self.files.read(key)
         value = None if body is None else json.loads(body)
         self._read[key] = (time.monotonic(), value)
-        if len(self._read) > 300:
+        if len(self._read) > 120:  # a map is over a megabyte in memory
             self._read.pop(next(iter(self._read)))
         return value
 
@@ -160,13 +168,20 @@ class Warehouse:
                 if any(_nested(row) for item in having for row in item[field]):
                     label = f"{name}_profiles"
                     label = f"{name}_{table_name(field)}" if label in tables else label
-                    tables[label] = (source, lambda having=having, field=field: (
-                        row for item in having for row in _profiles(item, field)))
+                    tables[label] = (source, lambda source=source, having=having, field=field: (
+                        row for item in self._longest(source, having, field) for row in _profiles(item, field)))
                 else:
                     tables[f"{name}_{table_name(field)}"] = (source, lambda having=having, field=field: (
                         {"id": item["id"], "name": item.get("name"), **_scalars(row)}
                         for item in having for row in item[field]))
         return tables
+
+    def _longest(self, source, items, field):
+        """The items with the rows of their history in front of what the panel holds."""
+        history = {item["id"]: item for item in self._many(self._keys(f"history/{source}/")) if "id" in item}
+        for item in items:
+            first, older = item[field][0].get("at"), history.get(item["id"], {}).get(field) or []
+            yield {**item, field: [row for row in older if first and row.get("at") and row["at"] < first] + item[field]}
 
     def _hourly_rows(self, source, items):
         history = {item["id"]: item for item in self._many(self._keys(f"history/{source}/")) if "id" in item}
@@ -191,6 +206,9 @@ class Warehouse:
         wanted = [day for day in days if not until or day <= until][-count:]
         for day in self._many([f"maps/{layer}/{day}.json" for day in wanted]):
             yield from _cells(day)
+
+    def _unit(self, layer, day):
+        return (self._json(f"maps/{layer}/{day}.json") or {}).get("unit")
 
     def _readings(self):
         for row in self.store.all("readings"):
@@ -220,7 +238,7 @@ class Warehouse:
             entry = sources.setdefault(source or "pipeline", self._describe(source))
             if source in layers and name.startswith("map_"):
                 fields = {"date": PLACE["date"], "lat": "middle of the cell", "lon": "middle of the cell",
-                          "value": entry["fields"].get("value") or entry["measures"]}
+                          "value": ", ".join(filter(None, (entry["measures"], self._unit(source, layers[source][-1]))))}
                 days = layers[source]
                 table = {"name": name, "columns": list(fields), "about": f"One row per grid cell and day. {len(days)} days, "
                          f"{days[0]} to {days[-1]}. Holds only the newest day unless map_days asks for more."}
