@@ -7,7 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-TIMEOUT_SECONDS = 60
+TIMEOUT_SECONDS = 150  # the sea height server can think for over a minute before it answers
 WAITS = (2, 8)  # seconds before the second and third try
 USER_AGENT = "coastal-dashboard-ingest"
 
@@ -46,6 +46,12 @@ def erddap_url(server, dataset, columns, *constraints):
     """Constraints are written plainly ('time>=2026-01-01') and encoded here: ERDDAP answers 400 to a raw > or "."""
     query = ",".join(columns) + "".join("&" + urllib.parse.quote(rule, safe="=") for rule in constraints)
     return f"{server}/tabledap/{urllib.parse.quote(dataset)}.csv?{query}"
+
+
+def griddap_url(server, dataset, variable, *ranges):
+    """For gridded data. Each range is one dimension, 'first:every:last'. Values go in (brackets), as ERDDAP has it."""
+    query = variable + "".join(f"[{part}]" for part in ranges)
+    return f"{server}/griddap/{urllib.parse.quote(dataset)}.csv?{urllib.parse.quote(query, safe='=():,')}"
 
 
 def erddap_rows(server, dataset, columns, *constraints, fetch=get):

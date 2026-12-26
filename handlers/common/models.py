@@ -164,6 +164,23 @@ class GliderLine(PanelItem):
     columns: list[GliderColumn]
 
 
+class BuoyLatest(Model):
+    """Null when that instrument has been silent for hours while the other still reports."""
+
+    temperature: float | None
+    waveHeight: float | None
+
+
+class Buoy(PanelItem):
+    """Degrees C and metres. Lists hold one mean per hour from `startAt`; null is a gap, and some buoys lack one."""
+
+    state: str
+    latest: BuoyLatest
+    startAt: str
+    temperature: list[float | None]
+    waveHeight: list[float | None]
+
+
 class TideGaugePanel(Model):
     id: str
     generatedAt: str
@@ -180,6 +197,75 @@ class GliderPanel(Model):
     id: str
     generatedAt: str
     items: list[GliderLine]
+
+
+class BuoyPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[Buoy]
+
+
+class MapLayer(Model):
+    """`baseline` says what "normal" is. `dates` are the days there is a map for, oldest first."""
+
+    id: str
+    title: str
+    unit: str
+    source: str
+    baseline: str
+    newestDataAt: str | None
+    dates: list[str]
+
+
+class MapLayerList(Model):
+    layers: list[MapLayer]
+
+
+class MapField(Model):
+    """One day of one layer. `values` run west to east, row by row from the north; null is land or no data.
+
+    `west` and `north` are the centre of the first cell, and `step` is degrees from one cell to the next."""
+
+    id: str
+    date: str
+    unit: str
+    west: float
+    north: float
+    step: float
+    width: int
+    height: int
+    values: list[float | None]
+
+
+class Camera(Model):
+    id: str
+    name: str
+    state: str
+    lat: float
+    lon: float
+    url: str
+    credit: str
+
+
+class CameraList(Model):
+    cameras: list[Camera]
+
+
+class CatalogEntry(Model):
+    """What a dataset is and what to watch out for, for people and for tools that read the data."""
+
+    id: str
+    title: str
+    kind: Literal["panel", "map"]
+    measures: str
+    provider: str
+    url: str
+    caveats: str
+    fields: dict[str, str]
+
+
+class Catalog(Model):
+    datasets: list[CatalogEntry]
 
 
 # ---------- Admin console ----------
@@ -240,7 +326,8 @@ class InterviewAnswer(Request):
 
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, AuditList,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
-              Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, IngestRun, IngestRunList)
+              Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
+              MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun}
 

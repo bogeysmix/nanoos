@@ -16,14 +16,14 @@ from handlers.ingest.timebins import hour_of, iso, mean, parse
 ID = "chaba-surface-temperature"
 SERVER = "https://nwem.apl.uw.edu/erddap"
 DATASET = "chaba_ctd_nrt"
-DAYS = 365
-HOURS = DAYS * 24
+PANEL_DAYS = 365
+HOURS = PANEL_DAYS * 24
 SURFACE_METRES = 2
 PASSED = "1"
 COLUMNS = ("time", "depth", "sea_water_temperature", "sea_water_temperature_qc_aggregate")
 
 
-def collect(now, keep_raw, get=fetch.get):
+def collect(now, keep_raw, days=None, get=fetch.get):
     def build():
         start = hour_of(now) - timedelta(hours=HOURS - 1)
         rows, raw = fetch.erddap_rows(SERVER, DATASET, COLUMNS, f"time>={iso(start)}", f"depth<={SURFACE_METRES}", fetch=get)

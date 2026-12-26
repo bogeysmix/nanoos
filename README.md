@@ -27,7 +27,7 @@ npm run dev
 - Admin console: http://localhost:5184 (choose a sample user to sign in as)
 - API: http://localhost:8797, running the real handlers on sample data
 
-To see real data locally, run `npm run ingest`. It takes about a minute, reads the public data servers and
+To see real data locally, run `npm run ingest`. It takes a few minutes, reads the public data servers and
 writes to `.data/`, which the local API serves from.
 
 ## Check it
