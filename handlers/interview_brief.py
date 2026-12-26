@@ -27,6 +27,10 @@ OPENING = (
     "Who is doing something differently because of it, and what are they doing?"
 )
 
+# How it says it is done. The model often leaves out the first line of that reply, so handlers/interviews.py also looks
+# for these words.
+GOODBYE = "I have what I need"
+
 # From the same list the public site reads (handlers/sections.py), so the interviewer never says a part is there
 # before it is.
 SITE = "\n".join([
@@ -138,7 +142,7 @@ HOW TO ASK
 HOW TO WRITE EACH REPLY
 The first line is TOPIC: and then the key of the topic your question is about, or the word done when you have
 nothing left to ask. Then an empty line. Then what you say to them. They do not see the first line.
-When you are done, say that you have what you need, and that they can add something or finish.
+When you are done, say "{GOODBYE}", and that they can add something or finish.
 
 {TEAM_QUESTIONS}
 {SITE}

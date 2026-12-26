@@ -19,7 +19,7 @@ from handlers.common.auth import ADMINS
 from handlers.common.http import HttpError
 from handlers.common.models import ANSWERS_AT_MOST, InterviewAnswer, InterviewList, InterviewView
 from handlers.common.store import Conflict, new_sortable_id, now_iso
-from handlers.interview_brief import INTERVIEWER, MOST_QUESTIONS, OPENING, SUMMARY, TOPICS, where_now
+from handlers.interview_brief import GOODBYE, INTERVIEWER, MOST_QUESTIONS, OPENING, SUMMARY, TOPICS, where_now
 from handlers.model_api import ModelError, get_model
 
 HEADER = "TOPIC:"
@@ -127,8 +127,8 @@ def read_reply(text, before):
         named = first[len(HEADER):].strip().lower()
         passed = KEYS if named == DONE else KEYS[:KEYS.index(named)] if named in KEYS else []
         text = rest
-    elif "?" not in text and _topic(before) == KEYS[-1]:
-        passed = KEYS  # it said goodbye without the first line
+    elif GOODBYE in text:
+        passed = KEYS
     if not text.strip():
         raise ModelError("nothing was said")
     return [key for key in KEYS if key in passed or key in before], text.strip()
