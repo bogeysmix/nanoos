@@ -40,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("content-type", kind)
         self.send_header("content-length", str(len(payload)))
         self.send_header("access-control-allow-origin", "*")
-        self.send_header("access-control-allow-headers", "content-type, authorization, x-dev-user")
+        self.send_header("access-control-allow-headers", "content-type, authorization, x-dev-user, x-amz-content-sha256")
         self.send_header("access-control-allow-methods", "GET, POST, PATCH, OPTIONS")
         self.end_headers()
         self.wfile.write(payload)

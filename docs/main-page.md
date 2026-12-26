@@ -10,12 +10,13 @@ out in the visitor's browser.
 | The areas a visitor can switch between | `public-app/src/coast/areas.ts` |
 | The period a visitor looks at, and what the API is asked for it | `public-app/src/period.ts`, `usePeriod.ts` |
 | The period along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
+| The menu that stays in view: the chosen place, and the parts of the page | `public-app/src/PageMenu.tsx`, `place.ts` |
 | Every day on record, with a window to drag | `public-app/src/charts/Timeline.tsx` |
 | The choice of ocean, wind, air temperature, pressure or visibility | `public-app/src/weather.ts`, `coast/MeasureBar.tsx` |
 | Gauge, glider, mooring and weather panels, and the warnings | `public-app/src/panels/` |
 | The cameras page: a map to hop from camera to camera, one big screen, saved photos, nearest instruments | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
 | Laying two photos over each other, `/cameras/compare` | `public-app/src/pages/Compare.tsx`, `shared/src/photos/` (the console uses the same parts) |
-| Tracing the waves in a beach camera's video | `public-app/src/cameras/waves/` |
+| Tracing the waves in a beach camera's video, and recording them with visitors | `public-app/src/cameras/waves/`, `handlers/wave_sessions.py` |
 | Feet and °F, or metric. Times are always Pacific | `public-app/src/units.tsx` |
 
 ## Rules it keeps
@@ -41,6 +42,17 @@ area with the box of coast it covers and where the 3D views look from, and every
 An area is offered once at least three tide gauges stand in it, so a new one appears when its data does. The page
 holds every area's readings from the start, so switching waits for nothing but the map of the day, which it asks for
 with `?box=`. Areas overlap a little: an instrument near an edge shows in both.
+
+## One place, four parts
+
+The visitor chooses one place, on the map, in the strip or in the menu, and every panel reads the instrument nearest to
+it that has something to say (`nearestTo` in `place.ts`). The panel names that instrument and how far away it is
+(`panels/Whose.tsx`), so never give a panel a picker of its own. The place is kept in the address as `?at=`. Without one
+it is the gauge that stands highest above the prediction.
+
+Below the map the page answers four questions, in this order: right now, the days ahead, the long view, under the
+surface. A new panel goes into one of them (`Group` in `Home.tsx`), and a part with nothing in it leaves the menu too.
+Forecasts are always about today, whatever period is chosen.
 
 ## The period
 
@@ -82,8 +94,8 @@ is one piece and the view can fly along it. Only the blocks an area needs are lo
 
 ## Tracing the waves
 
-On four beach cameras the page follows breaking waves through the video, in the visitor's browser: nothing is sent
-anywhere and it costs nothing to run. `track.ts` does the work on small grey pictures, eight a second, and the tests feed
+On four beach cameras the page follows breaking waves through the video, in the visitor's browser. Unless a session
+runs (below), nothing is sent anywhere. `track.ts` does the work on small grey pictures, eight a second, and the tests feed
 it a made-up sea with known waves. `views.ts` says, for each camera, where the water and the horizon are.
 
 - **Measured:** the fronts in view, the time between breaking waves at fixed spots, the share of the surf that is white.
@@ -98,6 +110,22 @@ it a made-up sea with known waves. `views.ts` says, for each camera, where the w
 - **No heights or speeds without a horizon.** Newport has none in its picture. Elsewhere it is looked for every five seconds, and
   heights stop while fog hides it or the camera has been turned.
 - **Not every wave breaks**, so the time between breaking waves is longer than a buoy's wave period.
+
+### Recording sessions
+
+Visitors to a live camera can start a session of up to 30 minutes, one at a time for each camera. The rules, and what
+holds them, are at the top of `handlers/wave_sessions.py`.
+
+- **The page asks every visitor to help when nobody is recording**, and tells those who take part that they are part of
+  the research and what is saved. Don't name a person or an organization as running the research unless they agreed.
+- **One browser sends numbers at a time** (`useSession.ts`), every 15 seconds. When it leaves, the next one on that page
+  takes over. A page in the background traces nothing, so a session needs one page in front.
+- **The server fetches the video itself**, from the camera's stream, so a visitor can't put pictures into the record. The
+  numbers are a visitor's word.
+- **The console's Wave tracking page replays the video and traces it again** while it plays, with the same code. After a
+  change to `track.ts` old sessions show the new lines, and the numbers recorded then stay as they were.
+- Video is about a quarter of a gigabyte for half an hour. It is deleted after 30 days, and at most eight sessions a day
+  are filmed at each camera.
 - A new camera needs an entry in `views.ts`. Ocean Shores was out of focus and Siuslaw looks at the river, so neither has one.
 
 ## Map layers

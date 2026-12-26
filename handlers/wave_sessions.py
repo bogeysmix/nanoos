@@ -195,7 +195,7 @@ def beat(store, camera_id, body):
 # ---------- The console ----------
 def _row(session, now):
     running_ = now < _time(session["endsAt"]) and _since(session["savedAt"], now) < OVER
-    return {**session, "running": running_, "seconds": max(0, (_time(session["savedAt"]) - _time(session["startedAt"])).total_seconds())}
+    return {"helpers": 1, "summary": {}, "filmed": False, **session, "running": running_, "seconds": max(0, (_time(session["savedAt"]) - _time(session["startedAt"])).total_seconds())}
 
 
 def _find(store, session_id):

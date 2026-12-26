@@ -1,4 +1,4 @@
-// Follows the waves in a playing video and draws what it finds, on the page and, when asked, into a recording.
+// Follows the waves in a playing video and draws what it finds over it.
 import { COLUMNS, typicalHeight, typicalSpeed, WaveTracker, type Crest, type View, type Wave } from './track';
 
 /** Pictures looked at in a second. More would not follow the waves any better. */
@@ -31,8 +31,8 @@ type Player = HTMLVideoElement & { requestVideoFrameCallback?: (then: () => void
 export class WaveWatch {
   /** Where the lines and numbers go on the page. */
   overlay: HTMLCanvasElement | null = null;
-  /** A canvas that gets the video and the drawing together, for a recording. */
-  record: HTMLCanvasElement | null = null;
+  /** Pixels to leave free below the numbers, where a player has its buttons. */
+  foot = 0;
   words: Words;
   private readonly player: Player;
   private readonly view: View;
@@ -92,28 +92,20 @@ export class WaveWatch {
     }
     if (player.readyState < 2) return;
     const { videoWidth: w, videoHeight: h } = player;
-    const fresh = at - this.last >= 1 / RATE - 0.01;
-    if (fresh) {
-      this.last = at;
-      this.pen.drawImage(player, 0, view.top * h, w, (view.bottom - view.top) * h, 0, 0, COLUMNS, rows);
-      const colors = this.pen.getImageData(0, 0, COLUMNS, rows).data;
-      const grey = new Uint8Array(COLUMNS * rows);
-      for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (colors[j]! * 77 + colors[j + 1]! * 150 + colors[j + 2]! * 29) >> 8;
-      this.tracker.add({ grey, columns: COLUMNS, rows, at });
-      this.trail = [...this.trail, this.tracker.crests].slice(-6);
-      this.pulse.push({ at, white: this.tracker.whiteNow });
-      while (at - this.pulse[0]!.at > PULSE) this.pulse.shift();
-      if (this.overlay) this.onPage(this.overlay, w / h);
-      if (at - this.told > 1) {
-        this.told = at;
-        this.tell(this.seen());
-      }
-    }
-    if (this.record) {
-      const pen = this.record.getContext('2d')!;
-      const { width, height } = this.record;
-      pen.drawImage(player, 0, 0, width, height);
-      this.draw(pen, { left: 0, top: 0, w: width, h: height });
+    if (at - this.last < 1 / RATE - 0.01) return;
+    this.last = at;
+    this.pen.drawImage(player, 0, view.top * h, w, (view.bottom - view.top) * h, 0, 0, COLUMNS, rows);
+    const colors = this.pen.getImageData(0, 0, COLUMNS, rows).data;
+    const grey = new Uint8Array(COLUMNS * rows);
+    for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (colors[j]! * 77 + colors[j + 1]! * 150 + colors[j + 2]! * 29) >> 8;
+    this.tracker.add({ grey, columns: COLUMNS, rows, at });
+    this.trail = [...this.trail, this.tracker.crests].slice(-6);
+    this.pulse.push({ at, white: this.tracker.whiteNow });
+    while (at - this.pulse[0]!.at > PULSE) this.pulse.shift();
+    if (this.overlay) this.onPage(this.overlay, w / h);
+    if (at - this.told > 1) {
+      this.told = at;
+      this.tell(this.seen());
     }
   }
 
@@ -163,7 +155,7 @@ export class WaveWatch {
     if (this.view.height) items.unshift(['Newest height, est.', tall === null ? '–' : `~${this.words.height(tall)}`]);
     const [cell, high] = [138 * scale, 104 * scale];
     const wide = cell * items.length + 14 * scale;
-    const [x0, y0] = [left + 14 * scale, top + h - high - 14 * scale];
+    const [x0, y0] = [left + 14 * scale, top + h - high - 14 * scale - this.foot];
     pen.fillStyle = 'rgb(6 24 42 / 0.8)';
     pen.beginPath();
     pen.roundRect(x0, y0, wide, high, 6 * scale);

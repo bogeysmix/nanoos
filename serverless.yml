@@ -60,6 +60,7 @@ provider:
     TODOS_TABLE: !Ref TodosTable
     WAVES_TABLE: !Ref WavesTable
     SLOTS_TABLE: !Ref SlotsTable
+    PUBLICATIONS_TABLE: !Ref PublicationsTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -100,6 +101,7 @@ provider:
             - !GetAtt TodosTable.Arn
             - !GetAtt WavesTable.Arn
             - !GetAtt SlotsTable.Arn
+            - !GetAtt PublicationsTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -438,6 +440,7 @@ resources:
           - { AttributeName: sessionId, AttributeType: S }
         KeySchema:
           - { AttributeName: sessionId, KeyType: HASH }
+
     SlotsTable:
       Type: AWS::DynamoDB::Table
       DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
@@ -451,6 +454,21 @@ resources:
           - { AttributeName: camera, AttributeType: S }
         KeySchema:
           - { AttributeName: camera, KeyType: HASH }
+
+    # What is added to the hall of fame, and what was taken down (handlers/publications.py).
+    PublicationsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Publications-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: publicationId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: publicationId, KeyType: HASH }
 
     # Public links: from the random word in the address to the workspace it shows (handlers/dashboards.py).
     LinksTable:

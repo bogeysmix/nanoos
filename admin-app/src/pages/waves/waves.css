@@ -1,0 +1,46 @@
+/* Recorded wave tracking: the list of sessions, and one session with its replay. */
+.waves-head { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; }
+.waves-head .switch { gap: 0; border: 1px solid #8da1af; border-radius: 4px; overflow: hidden; }
+.waves-head .switch button { min-height: 44px; padding: 0 0.85rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.waves-head .switch button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.waves-totals { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; margin: 0; }
+.waves-totals div { display: grid; }
+.waves-totals dt { color: var(--ink-soft); font-size: 0.875rem; }
+.waves-totals dd { margin: 0; font: 700 2rem/1.15 var(--display); font-variant-numeric: tabular-nums; }
+.waves-filter, .waves-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.waves-filter button { min-height: 40px; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 400 0.9375rem/1.3 var(--body); cursor: pointer; }
+.waves-filter button[aria-pressed='true'] { background: var(--action); border-color: var(--action); color: #fff; }
+
+.waves-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem; }
+.waves-list a { display: grid; gap: 0.35rem; color: inherit; text-decoration: none; }
+.waves-list strong { font: 650 1.125rem/1.3 var(--display); padding-top: 0.3rem; }
+.waves-list a:hover strong { text-decoration: underline; }
+.waves-cover { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: linear-gradient(170deg, #0d3a58, #071b31); }
+.waves-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.waves-cover .pill { position: absolute; left: 0.75rem; top: 0.75rem; }
+.waves-numbers { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; font-size: 0.875rem; color: var(--ink-soft); }
+.waves-numbers b { font: 700 1.0625rem/1.4 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.waves-back { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; }
+.waves-start { justify-self: start; }
+.replay { display: grid; gap: 0.9rem; }
+.replay-screen { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #030e19; }
+.replay-screen:fullscreen { border-radius: 0; }
+.replay-screen video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.replay-screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.waves-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem 1.5rem; }
+.waves-facts dt { color: var(--ink-soft); font-size: 0.875rem; }
+.waves-facts dd { margin: 0; font: 700 1.625rem/1.3 var(--display); font-variant-numeric: tabular-nums; }
+
+.track { display: grid; gap: 0.5rem; }
+.track h3 { font-size: 1rem; font-weight: 650; }
+.track-plot { display: grid; grid-template: minmax(0, 1fr) / 4rem minmax(0, 1fr); height: 8.5rem; }
+.track-scale { position: relative; font-size: 0.8125rem; color: var(--ink-soft); }
+.track-scale i { position: absolute; font-style: normal; transform: translateY(-50%); }
+.track svg { width: 100%; height: 100%; overflow: visible; }
+.track-rule { stroke: var(--line); vector-effect: non-scaling-stroke; fill: none; }
+.track polyline { fill: none; stroke: var(--nanoos-blue); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.track-dot { fill: none; stroke: var(--uw-spirit-purple); stroke-opacity: 0.6; stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.track-times { position: relative; height: 1.25rem; margin-left: 4rem; font-size: 0.8125rem; color: var(--ink-soft); }
+.track-times span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.track-times span:first-child { transform: none; }

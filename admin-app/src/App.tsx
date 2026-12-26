@@ -17,14 +17,19 @@ import { Viewer } from './pages/share/Viewer';
 
 // Loaded when they are opened, so the rest of the console stays light on a phone.
 const Workspaces = lazy(() => import('./pages/workspace/Workspaces').then((page) => ({ default: page.Workspaces })));
+const HallOfFame = lazy(() => import('./pages/fame/HallOfFame').then((page) => ({ default: page.HallOfFame })));
 const Files = lazy(() => import('./pages/data/Files').then((page) => ({ default: page.Files })));
 const Network = lazy(() => import('./pages/data/Network').then((page) => ({ default: page.Network })));
+const WaveSessions = lazy(() => import('./pages/waves/WaveSessions').then((page) => ({ default: page.WaveSessions })));
+const WaveSession = lazy(() => import('./pages/waves/WaveSession').then((page) => ({ default: page.WaveSession })));
 
 const PAGES = [
   { to: '/', name: 'Overview' },
   { to: '/workspace', name: 'Workspace' },
   { to: '/data', name: 'Data' },
   { to: '/cameras', name: 'Camera photos' },
+  { to: '/waves', name: 'Wave tracking' },
+  { to: '/hall-of-fame', name: 'Hall of fame' },
   { to: '/interview', name: 'Interview' },
   { to: '/todo', name: 'To-do' },
   { to: '/requests', name: 'Requests' },
@@ -53,6 +58,9 @@ function Console() {
           <Route path="/cameras" element={<CameraDeskPage />} />
           <Route path="/cameras/photos" element={<Photos />} />
           <Route path="/cameras/compare" element={<LineUp />} />
+          <Route path="/hall-of-fame" element={<HallOfFame />} />
+          <Route path="/waves" element={<WaveSessions />} />
+          <Route path="/waves/:sessionId" element={<WaveSession />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/todo" element={<Todos />} />

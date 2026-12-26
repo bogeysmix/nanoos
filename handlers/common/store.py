@@ -31,6 +31,7 @@ TABLES = {
     "todos": ("todoId", None),
     "waves": ("sessionId", None),
     "slots": ("camera", None),
+    "publications": ("publicationId", None),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 

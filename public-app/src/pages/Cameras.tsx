@@ -10,6 +10,8 @@ import { Panorama } from '../cameras/Panorama';
 import { light } from '../cameras/sun';
 import { useFootage } from '../cameras/useFootage';
 import { WaveReadings } from '../cameras/waves/WaveReadings';
+import { HelpRecord } from '../cameras/waves/HelpRecord';
+import { useSession } from '../cameras/waves/useSession';
 import { useWaves } from '../cameras/waves/useWaves';
 import { VIEWS } from '../cameras/waves/views';
 import { clock, day, dayAndYear, hour, UnitsProvider, UnitsSwitch, useUnits } from '../units';
@@ -144,6 +146,8 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
   const sky = light(camera.lat, camera.lon, now);
   const filming = !!view && !!footage && !down && !old && state === 'playing';
   const { overlay, seen } = useWaves(video, view, filming && tracing, { height: units.formatWave, speed: units.formatWind });
+  const live = footage?.status === 'live';
+  const sharing = useSession(camera.id, live && filming && tracing, seen);
   const shown = old ?? (buoy ? camera.photo ?? null : null);
   const style = move && !calm() ? { '--dx': move.hop.dx, '--dy': move.hop.dy } as CSSProperties : undefined;
   return (
@@ -156,7 +160,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
             <>
               {camera.photo && !down && state !== 'playing' && <img className="cam-still" src={photoUrl(camera.photo.url)} crossOrigin="anonymous" alt="" />}
               {footage && !down && (
-                <LiveVideo key={tries} src={camera.stream!} label={`Video from ${camera.name}`} on={playing} loop={footage.status !== 'live'} onState={setState} video={video} />
+                <LiveVideo key={tries} src={camera.stream!} label={`Video from ${camera.name}`} on={playing} loop={footage.status !== 'live'} keep={!!view && tracing} onState={setState} video={video} />
               )}
               {footage && !down && !playing && <button type="button" className="cam-play" onClick={() => setPlaying(true)}><Triangle />Play the video</button>}
               {(!footage || (!down && playing && state === 'loading')) && <p className="cam-note" data-quiet={!!camera.photo}>Connecting…</p>}
@@ -179,7 +183,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
         {shown && <span className="cam-time">{photoTimeShort(shown.at)}</span>}
         {!shown && footage && !down && state === 'playing' && (
           <>
-            <span className="cam-time" data-live={footage.status === 'live'}>{footage.status === 'live' ? 'Live' : `Last video, ${day(footage.at!)}, ${clock(footage.at!)}`}</span>
+            <span className="cam-time" data-live={live}>{live ? (tracing && sharing.session ? 'Live, recording' : 'Live') : `Last video, ${day(footage.at!)}, ${clock(footage.at!)}`}</span>
             <div className="cam-tools">
               {view && <button type="button" aria-pressed={tracing} onClick={() => setTracing(!tracing)}>Trace the waves</button>}
               <button type="button" onClick={() => fill(screen.current, video.current)}>Full screen</button>
@@ -188,6 +192,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
         )}
         {move && move.hop.km >= 1 && <span className="cam-hop" aria-hidden="true">{units.formatDistance(move.hop.km)} {move.hop.way}</span>}
       </div>
+      {live && filming && tracing && <HelpRecord sharing={sharing} />}
       <figcaption>
         <h2>{camera.name}</h2>
         <p>{buoy ? `Buoy off ${STATES[camera.state] ?? camera.state}. ` : `${STATES[camera.state] ?? camera.state}. `}{sky.light ? `It is light there until ${clock(sky.until)} Pacific.` : `It is dark there until ${clock(sky.until)} Pacific.`}</p>

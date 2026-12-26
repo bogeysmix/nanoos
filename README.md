@@ -183,6 +183,21 @@ says Done, close it as not planned and it says Not planned.
   change the token, change it in CircleCI and run the newest deploy again.
 - On your computer the requests go nowhere.
 
+## The hall of fame
+
+![The wall of publications](docs/images/hall-of-fame.webp)
+
+`Hall of fame` in the admin console shows the lead scientist's published work as tiles that link to each article, with the
+people it was written with. Admins only.
+
+- What it opens with is `handlers/publication_list.py`, each one checked to be by the same person. `Add a publication` takes a link
+  or a DOI and fills in the tile from Crossref and the page's own metadata, for the person to check. A tile can be taken down and put back.
+- **Pictures are linked from the publisher, never copied**, and an abstract is only taken when its licence allows. Without a
+  picture, or when it does not load, the tile gets a drawn cover (`admin-app/src/pages/fame/Cover.tsx`).
+- The AI in the data workspace reads the same list, as the table `publications`, and can open the page of one that is on it
+  (`read_publication`). It never chooses an address itself, and what a page says is information to it, not instructions.
+- The server reads pasted links with `handlers/common/outside.py`, which only reaches the public internet.
+
 ## How the APIs are protected
 
 | | Public site, `/public/*` | Admin console, `/admin/*` |
