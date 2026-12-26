@@ -1,43 +1,77 @@
-"""What each data source is, in words. The files say what the numbers are; this says what they mean.
+"""What every collected dataset is, who provides it, and what to know before drawing a conclusion from it.
 
-The data workspace (handlers/warehouse.py) reads every file by its shape, so a source works there as soon as it is
-collected. Its entry here is what tells the AI and the console's Data page the units, and what to be careful about.
-
-  kind     "panel": panels/<id>.json, and history/<id>/<item>.json if there is one.   "map": maps/<id>/<date>.json
-  fields   field name in the file -> what it is, with its unit
+Read by /public/catalog and by the data chat. A new source needs an entry here: a test checks.
+`kind` says how it is stored: a "panel" has a file per source and a year per item, a "map" has a file per day.
 """
+from handlers.ingest.maps import LAYERS
+
+_HOURLY = "Lists hold one mean per hour beginning at startAt (UTC); null is a gap."
+_FIELD = {
+    "date": "the day of the map, UTC",
+    "values": "one list for the whole map, row by row from the north, each row west to east; null is land or no data. ",
+    "west": "longitude of the centre of the first cell",
+    "north": "latitude of the centre of the first cell",
+    "step": "degrees between neighbouring cells",
+    "width": "cells in a row",
+    "height": "rows",
+}
+
+
+def _map(layer_id, measures, url, caveats, value):
+    layer = next(layer for layer in LAYERS if layer.ID == layer_id)
+    return {"id": layer.ID, "title": layer.title, "kind": "map", "measures": measures, "provider": layer.source,
+            "url": url, "caveats": f"Normal is {layer.baseline}. {caveats}",
+            "fields": {**_FIELD, "values": _FIELD["values"] + value}}
+
+
 CATALOG = [
     {
-        "id": "tide-gauges", "kind": "panel", "title": "Tide gauges",
-        "measures": "Water level at 12 tide gauges in Oregon and Washington, hour by hour, against the predicted tide.",
-        "provider": "NOAA CO-OPS", "url": "https://tidesandcurrents.noaa.gov",
-        "caveats": "Heights are metres above mean sea level at each station. Hours are averaged from preliminary "
-                   "6-minute readings, which NOAA may still revise. The predicted tide leaves out weather, so the "
-                   "anomaly is mostly storm surge, plus the season and long-term sea level rise. It is not a "
-                   "comparison with a normal year.",
-        "fields": {"observed": "measured water level, m above mean sea level",
-                   "predicted": "predicted tide, m above mean sea level",
-                   "anomaly": "observed minus predicted, m",
-                   "state": "OR or WA"},
+        "id": "tide-gauges", "title": "Coastal water level", "kind": "panel",
+        "measures": "Observed water level, predicted tide and the difference between them at 12 tide gauges",
+        "provider": "NOAA CO-OPS", "url": "https://tidesandcurrents.noaa.gov/",
+        "caveats": "Preliminary readings, which NOAA may revise. Heights are above each station's mean sea level. The "
+                   "difference is measured against the predicted tide, not against a seasonal or long-term average, so "
+                   "it includes weather, season and sea level rise.",
+        "fields": {"observed": f"water level, metres above mean sea level. {_HOURLY}",
+                   "predicted": f"predicted tide, metres above mean sea level. {_HOURLY}",
+                   "anomaly": f"observed minus predicted, metres. {_HOURLY}"},
     },
     {
-        "id": "chaba-surface-temperature", "kind": "panel", "title": "Cha'Ba mooring",
-        "measures": "Hourly water temperature near the surface at the Cha'Ba mooring off La Push, Washington.",
-        "provider": "University of Washington Applied Physics Laboratory, through NANOOS", "url": "https://www.nanoos.org",
-        "caveats": "From the shallowest sensor with good data, at 1.0 or 1.5 m. The mooring has long gaps when it is "
-                   "out of the water or a sensor fails.",
-        "fields": {"temperature": "water temperature, degrees C", "depth": "depth of the sensor, m"},
+        "id": "buoys", "title": "Offshore buoys", "kind": "panel",
+        "measures": "Water temperature and significant wave height at 16 buoys off Washington, Oregon and northern California",
+        "provider": "NOAA National Data Buoy Center and CDIP, through NOAA CoastWatch", "url": "https://www.ndbc.noaa.gov/",
+        "caveats": "Actual readings, not differences from normal. Not every buoy reports both: a list that is all null "
+                   "means that instrument sent nothing. Check newestDataAt, because buoys go silent for months.",
+        "fields": {"temperature": f"water temperature near the surface, degrees C. {_HOURLY}",
+                   "waveHeight": f"significant wave height (mean of the highest third of waves), metres. {_HOURLY}"},
     },
     {
-        "id": "gliders", "kind": "panel", "title": "Underwater gliders",
-        "measures": "Temperature from the surface down along three glider lines: La Push, Washington Shelf and "
-                    "Trinidad Head, averaged over 12 hours.",
-        "provider": "IOOS Glider Data Assembly Center", "url": "https://gliders.ioos.us",
-        "caveats": "Each line shows its own newest 90 days, which can end months ago when no glider is in the water. "
-                   "A glider moves, so a change along time is also a change of place. Most of this data has not "
-                   "been quality checked.",
-        "fields": {"temperature": "water temperature, degrees C",
-                   "depth": "top of the depth step, m below the surface",
-                   "depthStep": "thickness of one depth step, m"},
+        "id": "chaba-surface-temperature", "title": "Cha'Ba mooring", "kind": "panel",
+        "measures": "Water temperature near the surface at the Cha'Ba mooring off La Push, Washington",
+        "provider": "University of Washington Applied Physics Laboratory and NANOOS", "url": "https://nwem.apl.uw.edu/erddap",
+        "caveats": "Actual readings, not differences from normal. From the shallowest sensor with good data, within 2 "
+                   "metres of the surface. The mooring can stop reporting for weeks: check newestDataAt.",
+        "fields": {"temperature": f"water temperature, degrees C. {_HOURLY}"},
     },
+    {
+        "id": "gliders", "title": "Underwater gliders", "kind": "panel",
+        "measures": "Water temperature by depth along three glider lines: La Push, Washington Shelf and Trinidad Head",
+        "provider": "IOOS Glider Data Assembly Center", "url": "https://gliders.ioos.us/",
+        "caveats": "Actual readings, not differences from normal. Gliders are out of the water for weeks or months "
+                   "between deployments, so time is counted back from each line's own newest data. The glider moves, so a "
+                   "change between columns can be a change of place as well as time.",
+        "fields": {"columns": "one entry per 12 hours of dives, oldest first: at (UTC, the middle of the 12 hours), lat "
+                              "and lon (mean position), and temperature, a list in degrees C by depth",
+                   "depthStep": "metres per entry of a column's temperature list, starting at the surface"},
+    },
+    _map("sst-anomaly", "How much warmer or cooler than normal the sea surface is",
+         "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41anom1day.html",
+         "The normal is 12 recent years, not a 30-year climate normal. Blended from satellites and gauges, so cloudy days "
+         "are filled in. Thinned from a 0.01 to a 0.05 degree grid. The newest map is a few days old, and recent days are revised.",
+         "Degrees C above normal"),
+    _map("ssh-anomaly", "How much higher or lower than normal the sea surface stands",
+         "https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsshDaily.html",
+         "The normal is one long-term mean, so the ordinary seasonal rise and fall is included. Satellite passes are days "
+         "apart, and readings close to shore are the least certain. Some days are missing. Recent days are revised.",
+         "Metres above normal"),
 ]

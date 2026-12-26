@@ -3,6 +3,7 @@
 NOAA's own hourly product is only published after a month is verified, so the hours here are averaged from the
 6-minute preliminary readings. Heights are metres above mean sea level (NOAA's MSL datum for each station).
 """
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -11,8 +12,9 @@ from handlers.ingest.timebins import hour_of, hourly, iso, parse
 
 ID = "tide-gauges"
 API = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
-DAYS = 30  # one request can cover at most a month of 6-minute readings
-HOURS = DAYS * 24
+PANEL_DAYS = 30
+REQUEST_DAYS = 30  # one request can cover at most a month of 6-minute readings
+AT_ONCE = 4  # requests, so a year of every gauge fits in one run
 SAMPLES_PER_HOUR = 10
 
 # The gauges on or near the open coast, south to north, from NOAA's station list. The Columbia River and inner
@@ -45,21 +47,32 @@ def _series(station, product, first, last, get_json, **extra):
              "end_date": last.strftime("%Y%m%d %H:%M"), "datum": "MSL", "units": "metric", "time_zone": "gmt",
              "format": "json", "application": "coastal_dashboard", **extra}
     answer, raw = get_json(f"{API}?{urlencode(query)}")
-    rows = answer.get("data") or answer.get("predictions")
-    if not rows:
-        raise fetch.SourceError(f"{product}: {answer.get('error', {}).get('message', 'no data')}".strip())
-    return rows, raw
+    return answer.get("data") or answer.get("predictions") or [], raw, answer.get("error", {}).get("message", "no data")
 
 
-def collect(now, keep_raw, get_json=fetch.get_json):
+def collect(now, keep_raw, days=None, get_json=fetch.get_json):
     """Yields (item id, a function that builds the item), so one bad station does not stop the others."""
-    start = hour_of(now) - timedelta(hours=HOURS - 1)
+    hours = (days or PANEL_DAYS) * 24
+    start = hour_of(now) - timedelta(hours=hours - 1)
+    months = [start + timedelta(days=n) for n in range(0, days or PANEL_DAYS, REQUEST_DAYS)]
+
+    def everything(station_id, product, **extra):
+        def month(first):
+            last = min(now, first + timedelta(days=REQUEST_DAYS, minutes=-6))
+            return first, *_series(station_id, product, first, last, get_json, **extra)
+
+        rows = []
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            for first, some, raw, said in pool.map(month, months):
+                keep_raw(f"{station_id}/{product}-{first:%Y%m%d}.json", raw)
+                rows += some
+        if not rows:  # a month without readings is a gap, but none at all is trouble
+            raise fetch.SourceError(f"{product}: {said}")
+        return rows
 
     def build(station_id, name, state, lat, lon):
-        rows, raw = _series(station_id, "water_level", start, now, get_json)
-        keep_raw(f"{station_id}/water_level.json", raw)
-        tide, raw = _series(station_id, "predictions", start, now, get_json, interval="6")
-        keep_raw(f"{station_id}/predictions.json", raw)
+        rows = everything(station_id, "water_level")
+        tide = everything(station_id, "predictions", interval="6")
 
         readings = [(parse(row["t"]), None if _failed_checks(row.get("f")) else fetch.number(row["v"])) for row in rows]
         good = [reading for reading in readings if reading[1] is not None]
@@ -77,9 +90,9 @@ def collect(now, keep_raw, get_json=fetch.get_json):
             "latest": {"observed": round(latest, 3), "predicted": predicted,
                        "anomaly": None if predicted is None else round(latest - predicted, 3)},
             "startAt": iso(start),
-            "observed": hourly(good, start, HOURS, 3, half),
-            "predicted": hourly(tides.items(), start, HOURS, 3, half),
-            "anomaly": hourly(gaps, start, HOURS, 3, half),
+            "observed": hourly(good, start, hours, 3, half),
+            "predicted": hourly(tides.items(), start, hours, 3, half),
+            "anomaly": hourly(gaps, start, hours, 3, half),
         }
 
     for station in STATIONS:

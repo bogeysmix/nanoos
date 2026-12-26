@@ -804,6 +804,248 @@
         }
       }
     },
+    "/public/cameras": {
+      "get": {
+        "operationId": "cameras",
+        "summary": "Beach cameras, each with a link to its own page.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/catalog": {
+      "get": {
+        "operationId": "catalog",
+        "summary": "Every dataset: what it measures, who provides it, and what to know before using it.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/history/buoys/{item}": {
+      "get": {
+        "operationId": "buoy_history",
+        "summary": "Up to a year of one buoy.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Buoy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/history/chaba-surface-temperature/{item}": {
+      "get": {
+        "operationId": "mooring_history",
+        "summary": "Up to a year of one mooring.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mooring"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/history/gliders/{item}": {
+      "get": {
+        "operationId": "glider_history",
+        "summary": "Up to a year of one glider line, counted back from its newest dive.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GliderLine"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/history/tide-gauges/{item}": {
+      "get": {
+        "operationId": "tide_gauge_history",
+        "summary": "Up to a year of one tide gauge.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TideGauge"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/maps": {
+      "get": {
+        "operationId": "list_maps",
+        "summary": "The map layers and the days each one has, for the past year.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapLayerList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/maps/{layer}/{date}": {
+      "get": {
+        "operationId": "map_field",
+        "summary": "One day of one map layer.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "layer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapField"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/buoys": {
+      "get": {
+        "operationId": "buoys",
+        "summary": "Water temperature and wave height at each offshore buoy, for the past 30 days.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuoyPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/chaba-surface-temperature": {
       "get": {
         "operationId": "chaba_surface_temperature",
@@ -1010,6 +1252,274 @@
           "entries"
         ],
         "title": "AuditList",
+        "type": "object"
+      },
+      "Buoy": {
+        "description": "Degrees C and metres. Lists hold one mean per hour from `startAt`; null is a gap, and some buoys lack one.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/BuoyLatest"
+          },
+          "startAt": {
+            "title": "Startat",
+            "type": "string"
+          },
+          "temperature": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temperature",
+            "type": "array"
+          },
+          "waveHeight": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Waveheight",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "state",
+          "latest",
+          "startAt",
+          "temperature",
+          "waveHeight"
+        ],
+        "title": "Buoy",
+        "type": "object"
+      },
+      "BuoyLatest": {
+        "description": "Null when that instrument has been silent for hours while the other still reports.",
+        "properties": {
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "waveHeight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waveheight"
+          }
+        },
+        "required": [
+          "temperature",
+          "waveHeight"
+        ],
+        "title": "BuoyLatest",
+        "type": "object"
+      },
+      "BuoyPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Buoy"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "BuoyPanel",
+        "type": "object"
+      },
+      "Camera": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "credit": {
+            "title": "Credit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "lat",
+          "lon",
+          "url",
+          "credit"
+        ],
+        "title": "Camera",
+        "type": "object"
+      },
+      "CameraList": {
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/Camera"
+            },
+            "title": "Cameras",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cameras"
+        ],
+        "title": "CameraList",
+        "type": "object"
+      },
+      "Catalog": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogEntry"
+            },
+            "title": "Datasets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "datasets"
+        ],
+        "title": "Catalog",
+        "type": "object"
+      },
+      "CatalogEntry": {
+        "description": "What a dataset is and what to watch out for, for people and for tools that read the data.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "panel",
+              "map"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "measures": {
+            "title": "Measures",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "caveats": {
+            "title": "Caveats",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "measures",
+          "provider",
+          "url",
+          "caveats",
+          "fields"
+        ],
+        "title": "CatalogEntry",
         "type": "object"
       },
       "DashboardChoice": {
@@ -1680,6 +2190,140 @@
           "queries"
         ],
         "title": "LiveDashboard",
+        "type": "object"
+      },
+      "MapField": {
+        "description": "One day of one layer. `values` run west to east, row by row from the north; null is land or no data.\n\n`west` and `north` are the centre of the first cell, and `step` is degrees from one cell to the next.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "west": {
+            "title": "West",
+            "type": "number"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          },
+          "step": {
+            "title": "Step",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "unit",
+          "west",
+          "north",
+          "step",
+          "width",
+          "height",
+          "values"
+        ],
+        "title": "MapField",
+        "type": "object"
+      },
+      "MapLayer": {
+        "description": "`baseline` says what \"normal\" is. `dates` are the days there is a map for, oldest first.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "baseline": {
+            "title": "Baseline",
+            "type": "string"
+          },
+          "newestDataAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newestdataat"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "unit",
+          "source",
+          "baseline",
+          "newestDataAt",
+          "dates"
+        ],
+        "title": "MapLayer",
+        "type": "object"
+      },
+      "MapLayerList": {
+        "properties": {
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/MapLayer"
+            },
+            "title": "Layers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layers"
+        ],
+        "title": "MapLayerList",
         "type": "object"
       },
       "Me": {

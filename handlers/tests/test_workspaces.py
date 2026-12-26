@@ -36,7 +36,8 @@ def ask(call, made):
 
 def finish(store, workspace, dashboard=None):
     """What the analyst does at the end of a turn."""
-    turn = store.query("turns", workspace["workspaceId"])[-1]
+    last = store.get("workspaces", workspace["workspaceId"])["lastTurnId"]
+    turn = store.get("turns", workspace["workspaceId"], last)
     dashboard = dashboard and {**dashboard, "turnId": turn["turnId"]}
     store.put("turns", {**turn, "status": "done", "answer": "High.", "dashboard": dashboard})
     if dashboard:

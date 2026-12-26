@@ -1,5 +1,6 @@
-"""The interview: an AI agent asks the person who leads the dashboard what success looks like, and which public
-features would get there (handlers/interview_brief.py has its goal, its topics and what it is told).
+"""The interview: an AI agent asks the person who leads the dashboard what success looks like, how the first public
+version should change to get there, and where more data comes from (handlers/interview_brief.py has its goal, its
+topics and what it is told).
 
 THE RULES. Each is held by handlers/tests/test_interviews.py.
 1. AN ANSWER IS NEVER LOST. It is stored before the model is asked anything. When the model does not answer,

@@ -67,13 +67,25 @@ def panel_key(source):
     return f"panels/{source}.json"
 
 
-def read_panel(files, source):
-    body = files.read(panel_key(source))
+def history_key(source, item_id):
+    return f"history/{source}/{item_id}.json"
+
+
+def read_json(files, key):
+    body = files.read(key)
     return None if body is None else json.loads(body)
 
 
+def write_json(files, key, value):
+    files.write(key, json.dumps(value, separators=(",", ":")).encode(), "application/json")
+
+
+def read_panel(files, source):
+    return read_json(files, panel_key(source))
+
+
 def write_panel(files, source, panel):
-    files.write(panel_key(source), json.dumps(panel, separators=(",", ":")).encode(), "application/json")
+    write_json(files, panel_key(source), panel)
 
 
 def write_raw(files, source, day, name, body):

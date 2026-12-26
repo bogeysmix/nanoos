@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link, useParams } from 'react-router';
 import { api, Button, ErrorNote, Loadable, useFetch, type InterviewView } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
+import { PublicSite } from './PublicSite';
 import { Written } from './Written';
 
 const ANSWER_LETTERS = 4000; // the API's own limit (handlers/common/models.py)
@@ -82,7 +83,10 @@ function Conversation({ path, first }: { path: string; first: InterviewView }) {
   return (
     <>
       <header className="interview-head">
-        <Link to="/interview">All interviews</Link>
+        <div className="interview-links">
+          <Link to="/interview">All interviews</Link>
+          <PublicSite>Open the public site</PublicSite>
+        </div>
         <h1>{mine ? 'Your interview' : `Interview with ${interview.personName}`}</h1>
         <div className="steps" role="img" aria-label={`${covered} of ${interview.topics.length} topics covered`}>
           {interview.topics.map((topic) => <span key={topic.key} className={topic.covered ? 'done' : ''} />)}
