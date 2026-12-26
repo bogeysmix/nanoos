@@ -8,6 +8,7 @@
   maps/<layer>/<date>.json  one day of one map layer
   log/warnings/<month>.json every coastal warning seen that month
   zones/<code>.json         where a forecast zone lies
+  photos*/, photo-settings/ pictures from the cameras: see handlers/photos/shelf.py
 """
 import base64
 import gzip
@@ -28,7 +29,7 @@ class LocalFiles:
     def __init__(self, root=LOCAL):
         self.root = Path(root)
 
-    def write(self, key, body, content_type):
+    def write(self, key, body, content_type, cache=None):
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
@@ -37,9 +38,16 @@ class LocalFiles:
         path = self.root / key
         return path.read_bytes() if path.is_file() else None
 
+    def delete(self, key):
+        (self.root / key).unlink(missing_ok=True)
+
     def list(self, prefix):
         """Every key that begins with `prefix`, in order."""
         return [entry["key"] for entry in self.entries(prefix)]
+
+    def folders(self, prefix):
+        """The names of the folders right inside `prefix`, in order. Only folders with files in them."""
+        return sorted({key[len(prefix):].split("/")[0] for key in self.list(prefix) if "/" in key[len(prefix):]})
 
     def entries(self, prefix):
         """The same, with the size of each file and when it was written."""
@@ -59,8 +67,12 @@ class S3Files:
 
         self._s3, self._bucket = boto3.client("s3", config=Config(signature_version="s3v4")), bucket
 
-    def write(self, key, body, content_type):
-        self._s3.put_object(Bucket=self._bucket, Key=key, Body=body, ContentType=content_type)
+    def write(self, key, body, content_type, cache=None):
+        """`cache`: how long a browser may keep the file, for the few that are served straight from here."""
+        self._s3.put_object(Bucket=self._bucket, Key=key, Body=body, ContentType=content_type, **({"CacheControl": cache} if cache else {}))
+
+    def delete(self, key):
+        self._s3.delete_object(Bucket=self._bucket, Key=key)
 
     def read(self, key):
         try:
@@ -70,6 +82,10 @@ class S3Files:
 
     def list(self, prefix):
         return [entry["key"] for entry in self.entries(prefix)]
+
+    def folders(self, prefix):
+        pages = self._s3.get_paginator("list_objects_v2").paginate(Bucket=self._bucket, Prefix=prefix, Delimiter="/")
+        return sorted(found["Prefix"][len(prefix):-1] for page in pages for found in page.get("CommonPrefixes", []))
 
     def entries(self, prefix):
         pages = self._s3.get_paginator("list_objects_v2").paginate(Bucket=self._bucket, Prefix=prefix)

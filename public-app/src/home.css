@@ -188,6 +188,15 @@
 .section-grid { stroke: #fff; opacity: 0.35; }
 .section-aim { fill: none; stroke: #fff; stroke-width: 2; }
 
+@media (pointer: coarse) {
+  .switch button { min-height: 44px; }
+  .zoom button { width: 44px; height: 44px; }
+  .strip input { height: 44px; }
+  .layers label { min-height: 44px; }
+  .timeline-dates input { min-height: 44px; }
+  .panel details summary { min-height: 44px; padding-block: 0.6rem; }
+}
+
 @media (max-width: 860px) {
   .now, .pair { grid-template-columns: minmax(0, 1fr); }
   .strip-grid { grid-template-columns: 8.75rem minmax(0, 1fr); gap: 0 0.5rem; }
@@ -213,12 +222,28 @@
   .now .switch { order: 3; align-self: flex-start; margin: 1.25rem var(--gutter) 0; }
   .now-facts { order: 2; margin: 0; padding: 1.75rem var(--gutter) 0; }
   .mark small { display: none; }
-  .layers label { min-height: 40px; }
   .readout { font-size: 0.75rem; }
   .pair figure { padding: 0.9rem 0.6rem; }
   .coast-bar { gap: 1rem; }
   .coast-bar .switch { width: 100%; }
   .coast-bar .switch button { flex: 1; padding-inline: 0.4rem; }
+}
+/* A tablet held upright has room for more side by side than a phone. */
+@media (min-width: 640px) and (max-width: 860px) {
+  .now-facts { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 2rem; }
+  .strip-grid { grid-template-columns: 12rem minmax(0, 1fr); }
+  .strip-names button { font-size: 0.8125rem; }
+  .timeline-dates { width: auto; }
+  .coast-bar .switch { width: auto; }
+  .coast-bar .switch button { padding-inline: 1rem; white-space: nowrap; }
+}
+/* A phone held sideways: the areas and periods share a row and scroll away, because every line of the window counts. */
+@media (max-height: 500px) and (max-width: 1000px) {
+  .where-when, .where-when:has(.areas) { position: relative; top: 0; display: flex; flex-wrap: nowrap; gap: 0.75rem; }
+  .areas, .periods { flex: 1 1 auto; }
+  .areas { margin: 0; }
+  .areas a, .periods button { padding-inline: 0.5rem; font-size: 0.875rem; }
+  .coast-stage { height: calc(100svh - 1.5rem); }
 }
 
 /* ---------- A public link: one dashboard, filling the window ---------- */

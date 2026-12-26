@@ -33,8 +33,9 @@ if ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1 || ! new_enough "$VENV/
   "$PYTHON" -m venv --clear "$VENV"
   rm -f "$STAMP"
 fi
-# Reinstall whenever requirements.txt or requirements-runtime.txt changes.
-if [[ ! -f "$STAMP" || "$ROOT/requirements.txt" -nt "$STAMP" || "$ROOT/requirements-runtime.txt" -nt "$STAMP" ]]; then
+# Reinstall whenever one of the requirements files changes.
+if [[ ! -f "$STAMP" || "$ROOT/requirements.txt" -nt "$STAMP" || "$ROOT/requirements-runtime.txt" -nt "$STAMP" \
+      || "$ROOT/requirements-photos.txt" -nt "$STAMP" ]]; then
   "$VENV/bin/python" -m pip install --quiet --upgrade pip >&2
   "$VENV/bin/python" -m pip install --quiet -r "$ROOT/requirements.txt" >&2
   touch "$STAMP"

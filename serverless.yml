@@ -26,6 +26,13 @@ custom:
 package:
   artifact: lambdas-artifact.zip
 
+# The video package only the photo collector needs (requirements-photos.txt).
+layers:
+  photoTools:
+    package:
+      artifact: photo-layer.zip
+    compatibleArchitectures: [arm64]
+
 provider:
   name: aws
   region: us-east-1
@@ -54,6 +61,7 @@ provider:
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
+    WEBCOOS_TOKEN_NAME: /nanoos/${sls:stage}/webcoos-token # where the token is kept, not the token (handlers/photos/past.py)
   httpApi:
     cors:
       allowedOrigins: ${self:custom.stageConfig.corsOrigins}
@@ -95,6 +103,13 @@ provider:
         - Effect: Allow
           Action: [s3:ListBucket]
           Resource: [!GetAtt DataBucket.Arn]
+        # Hiding a photo moves it out of the folders that the public site serves. Nothing else can be deleted.
+        - Effect: Allow
+          Action: [s3:DeleteObject]
+          Resource: [!Sub "${DataBucket.Arn}/photos/*", !Sub "${DataBucket.Arn}/photos-small/*", !Sub "${DataBucket.Arn}/photos-hidden/*"]
+        - Effect: Allow
+          Action: [ssm:GetParameter, ssm:PutParameter]
+          Resource: [!Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nanoos/${sls:stage}/webcoos-token"]
         - Effect: Allow
           Action: [lambda:InvokeFunction]
           Resource: [!Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:nanoos-${sls:stage}-analyst"]
@@ -159,6 +174,18 @@ functions:
       - schedule: { rate: "cron(8/20 * * * ? *)", input: { source: buoys, live: true } }
       - schedule: { rate: "cron(2/10 * * * ? *)", input: { source: warnings } }
       - schedule: { rate: "cron(15 1/3 * * ? *)", input: { source: weather-forecast } }
+
+  # Keeps a photo from every camera each hour (handlers/photos/collect.py). Every hour of the day, because whether it is
+  # light is worked out for each camera. The daily run asks NOAA for every picture it still has, to fill gaps.
+  photos:
+    handler: handlers/photos/collect.handler
+    timeout: 900
+    memorySize: 1769 # one whole processor: reading video is work
+    layers: [!Ref PhotoToolsLambdaLayer]
+    events:
+      - schedule: { rate: "cron(5 * * * ? *)", input: { job: hour } }
+      - schedule: { rate: "cron(35 3 * * ? *)", input: { job: hour, hoursBack: 84 } }
+      - schedule: { rate: "cron(10/15 * * * ? *)", input: { job: past } }
 
 resources:
   Conditions:
@@ -451,6 +478,21 @@ resources:
           Rules:
             - { Id: raw-is-rarely-read, Prefix: raw/, Status: Enabled, Transitions: [{ StorageClass: STANDARD_IA, TransitionInDays: 30 }] }
 
+    DataBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref DataBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal: { Service: cloudfront.amazonaws.com }
+              Action: s3:GetObject
+              Resource: [!Sub "${DataBucket.Arn}/photos/*", !Sub "${DataBucket.Arn}/photos-small/*"]
+              Condition:
+                StringEquals:
+                  "AWS:SourceArn": !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${PublicDistribution}
+
     # ---------- Told when something is wrong ----------
     IngestFailingAlarm:
       Type: AWS::CloudWatch::Alarm
@@ -466,6 +508,22 @@ resources:
         EvaluationPeriods: 1
         # Three: Lambda tries a failed run twice more, so this is a run that never succeeded.
         Threshold: 3
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions: [!Ref AlertsTopic]
+    PhotosFailingAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: nanoos-${sls:stage}-photos-failing
+        AlarmDescription: No camera could be read, or the photo collector broke. NOAA deletes its pictures after three days. Read the photos logs for the newest "Traceback".
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - { Name: FunctionName, Value: !Ref PhotosLambdaFunction }
+        Statistic: Sum
+        Period: 3600
+        EvaluationPeriods: 1
+        Threshold: 3 # a failed run is tried twice more
         ComparisonOperator: GreaterThanOrEqualToThreshold
         TreatMissingData: notBreaching
         AlarmActions: [!Ref AlertsTopic]
@@ -644,11 +702,22 @@ resources:
               DomainName: !GetAtt PublicBucket.RegionalDomainName
               OriginAccessControlId: !Ref WebOriginAccessControl
               S3OriginConfig: { OriginAccessIdentity: "" }
+            - Id: photos
+              DomainName: !GetAtt DataBucket.RegionalDomainName
+              OriginAccessControlId: !Ref WebOriginAccessControl
+              S3OriginConfig: { OriginAccessIdentity: "" }
             - Id: api
               DomainName: !Select [2, !Split ["/", !GetAtt PublicApiUrl.FunctionUrl]]
               OriginAccessControlId: !Ref PublicApiAccessControl
               CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
           CacheBehaviors:
+            # Both folders of photos, straight from the data bucket. DataBucketPolicy lets CloudFront read those and no other.
+            - PathPattern: /photos*
+              TargetOriginId: photos
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD]
+              CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
+              ResponseHeadersPolicyId: e61eb60c-9c35-4d20-a928-2b84e02af89c # AWS managed: CORS-and-SecurityHeadersPolicy. The console shows them too
             - PathPattern: /public/*
               TargetOriginId: api
               ViewerProtocolPolicy: https-only

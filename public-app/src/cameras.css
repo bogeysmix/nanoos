@@ -53,4 +53,9 @@
   .cams-rail button { grid-template-columns: minmax(0, 1fr); min-height: 52px; }
   .cams-rail .cams-thumb { display: none !important; }
 }
+/* A tablet held upright: the cameras in two columns, without the line that joins them. */
+@media (min-width: 640px) and (max-width: 860px) {
+  .cams-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 1.5rem; }
+  .cams-rail::before { display: none; }
+}
 @media (max-width: 480px) { .cam-near { grid-template-columns: minmax(0, 1fr); } }

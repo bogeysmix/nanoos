@@ -21,9 +21,9 @@ class Silent(SourceError):
     """The server answered, and this station has sent nothing lately. That is news about the station, not a failure."""
 
 
-def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None):
+def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None, headers=None):
     """The body, or only the `bytes_` (first, last) of it. Tries again when the server is busy or unreachable, not when it refuses the question."""
-    headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {})}
+    headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {}), **(headers or {})}
     request = urllib.request.Request(url, headers=headers)
     for wait, longer in zip((*WAITS, None), (*WAITS_WHEN_TOLD_OFF, None)):
         try:

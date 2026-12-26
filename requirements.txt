@@ -1,5 +1,6 @@
 # Everything needed to develop, test and deploy from a computer. scripts/py.sh installs it.
 -r requirements-runtime.txt
+-r requirements-photos.txt
 # boto3 ships in the Lambda runtime; it is here for scripts run by hand.
 boto3
 pytest
