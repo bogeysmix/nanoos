@@ -15,7 +15,10 @@ export function About() {
         the <a href="https://gliders.ioos.us">IOOS glider archive</a>, and the Cha’Ba mooring from the {UW.long}.
         Waves and water temperature at the buoys are from the <a href="https://www.ndbc.noaa.gov">National Data Buoy Center</a> and
         the Coastal Data Information Program, and the maps of sea temperature (made by
-        NASA’s Jet Propulsion Laboratory) and sea height from <a href="https://coastwatch.noaa.gov">NOAA CoastWatch</a>. All of it is collected once a day.
+        NASA’s Jet Propulsion Laboratory) and sea height from <a href="https://coastwatch.noaa.gov">NOAA CoastWatch</a>.
+        The temperature since 1981 is NOAA’s OISST record, the flood days are from NOAA’s high tide flooding record, and the wave forecast is from NOAA’s wave model.
+        The weather comes from the buoys, shore stations and airports, and the forecast and warnings from the <a href="https://www.weather.gov">National Weather Service</a>.
+        Buoys and weather are read every 20 minutes, warnings every 10, and the forecasts every few hours. The rest is collected once a day or less often.
         The beach cameras belong to <a href="https://webcoos.org">WebCOOS</a>, and their video comes straight from it. The buoy pictures are from NOAA’s <a href="https://www.ndbc.noaa.gov/buoycams.php">National Data Buoy Center</a>. We keep one photo an hour from each.
         The land and seafloor in the 3D coast are from the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open
         data set, which draws on NOAA’s ETOPO1 and the U.S. Geological Survey’s elevation data.

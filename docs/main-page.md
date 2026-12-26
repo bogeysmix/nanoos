@@ -84,3 +84,17 @@ is one piece and the view can fly along it. Only the blocks an area needs are lo
 `public-app/src/coast/layers.ts` asks `/public/maps` which layers exist and lists them under "Sea surface". The coast
 opens with the temperature map. Color scales end at 6 °C and 0.5 m, wide enough for the days seen so far. A layer measured in metres also lifts the sea surface, on the same scale
 as the tide gauge columns. The day shown follows the time slider.
+
+Two layers have days of their own, and bring a slider for them (`coast/LayerTime.tsx`): sea temperature by month since
+1981, and the wave forecast. The page's period does not move them. The wave forecast is a height and not a difference,
+so it has its own colors, from zero up, and does not lift the sea.
+
+## Records that go back further than the period
+
+Flood days (`panels/FloodDays.tsx`) and the sea since 1981 (`panels/SeaSince.tsx`) always show their whole record, and
+say so. Choosing a month there shows it on the map. Both are asked for only when they are about to be scrolled to
+(`Later.tsx`).
+
+- A flood day is one on which the water at the gauge passed NOAA's level. Never write that a street flooded.
+- "Normal" since 1981 is 1971 to 2000, and for the daily map 2003 to 2014. Never compare the two.
+- The wave forecast is shaded after seven days, because it is much less certain from there.

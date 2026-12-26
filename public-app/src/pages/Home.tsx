@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useParams, useSearchParams } from 'react-router';
-import { api, Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type ForecastPanel, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel, type WarningPanel, type WeatherPanel as Weather } from '@nanoos/shared';
+import { api, Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type ForecastPanel, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel, type WarningPanel, type WaveForecastPanel, type WeatherPanel as Weather } from '@nanoos/shared';
 import { coastNow, coastOver, crossings, earlierThan, DAY, indexAt, middle, overMap, peakAlong, timeAt, UPPER, warming, type Standing } from '../analysis';
 import { AREAS, inside, offered, type Area, type Box } from '../coast/areas';
 import { dateFor, mapPath, useMapLayers } from '../coast/layers';
 import { BuoyPair } from '../panels/BuoyPair';
 import { CameraLinks } from '../panels/CameraLinks';
-import { CoastView } from '../coast/CoastView';
+import { CoastView, type Surface } from '../coast/CoastView';
 import { MeasureBar } from '../coast/MeasureBar';
 import { levelColor } from '../colors';
 import { CoastStrip } from '../charts/CoastStrip';
 import { Timeline } from '../charts/Timeline';
 import { comparedTo, dayNumber, gliderPaths, lengthOf, mooringPath, noonOf, panelPath, past, PRESETS, presetsFor, sameSeason, type Period } from '../period';
 import { once, useEvery, useForPeriod, usePeriod } from '../usePeriod';
+import { Later } from '../Later';
+import { FloodDays } from '../panels/FloodDays';
+import { SeaSince } from '../panels/SeaSince';
 import { GaugePanel } from '../panels/GaugePanel';
 import { GliderLines, type LineChoice } from '../panels/GliderLines';
 import { MooringYear } from '../panels/MooringYear';
@@ -49,11 +52,13 @@ function Conditions({ area }: { area: Area }) {
   const water = useForPeriod(period, (p) => Promise.all(gliderPaths(p).map((path) => once<GliderPanel>(path))).then(joined));
   const chaba = useForPeriod(period, (p) => once<MooringPanel>(mooringPath(p)));
   // The weather is refreshed while the page is open. An API without any leaves out everything about it.
-  const hasWeather = !!catalog.data?.datasets.find((d) => d.id === 'weather')?.firstDataAt;
+  const has = (id: string) => !!catalog.data?.datasets.find((d) => d.id === id)?.firstDataAt;
+  const hasWeather = has('weather');
   const turn = useEvery(10);
   const weather = useForPeriod(period, (p) => (!hasWeather ? Promise.resolve(null) : (turn ? api.get<Weather> : once<Weather>)(panelPath('weather', p))), `${hasWeather} ${period.to === today && turn}`);
   const forecast = useNow<ForecastPanel>('/public/panels/weather-forecast', hasWeather, turn);
   const warnings = useNow<WarningPanel>('/public/panels/warnings', hasWeather, turn);
+  const waves = useNow<WaveForecastPanel>('/public/panels/wave-forecast', has('wave-forecast'), 0);
   const cameras = useFetch<CameraList>('/public/cameras');
   const sections = useFetch<Sections>('/public/sections');
   const layers = useMapLayers();
@@ -131,6 +136,14 @@ function Conditions({ area }: { area: Area }) {
   }), [lines, picked, against]);
   const shown = useMemo(() => choices.map(({ line, later }) => ({ line, crossing: later })), [choices]);
   const toGlider = useCallback((id: string) => { setLine(id); goTo('gliders'); }, []);
+  // The temperature map is what the coast opens with, when there is one.
+  const [surfaceShown, setSurface] = useState<Surface>({ layer: 'sst-anomaly' });
+  const months = layers.find((l) => l.id === 'sst-anomaly-monthly');
+  const toMonth = useCallback((date: string) => {
+    if (!months?.dates.includes(date)) return;
+    setSurface({ layer: months.id, date });
+    goTo('coast');
+  }, [months]);
   const [buoyChosen, setBuoy] = useState<string | null>(null);
   const toBuoy = useCallback((id: string) => { setBuoy(id); goTo('buoys'); }, []);
 
@@ -206,7 +219,7 @@ function Conditions({ area }: { area: Area }) {
             {weatherLive && windiest && <>Strongest wind now: <b>{units.formatWind(windiest.gust)}</b> at {windiest.station.name}</>}
           </MeasureBar>
         )}
-        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers}
+        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceShown} onSurface={setSurface}
           onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: setStation } : null} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
         {clock && rows.length > 0 && (measure && measured.length ? (
           <CoastStrip rows={rows} clock={clock} color={measure.color} format={(v) => measure.format(units, v)} hourIndex={step} last={last} onHour={setStep}
@@ -224,6 +237,8 @@ function Conditions({ area }: { area: Area }) {
           </Panel>
         )}
         {gauge && <GaugePanel gauges={gauges} gauge={gauge} hourIndex={hourIndex} when={when} today={today} onSelect={setGauge} />}
+        {has('flood-days') && gauges.length > 0 && <Panel id="floods" title="High tide flooding"><Later><FloodDays area={area} gauge={gaugeChosen ?? undefined} /></Later></Panel>}
+        {has('sst-since-1981') && <Panel id="since-1981" title="How warm the sea has been since 1981"><Later><SeaSince area={area} onMonth={months && toMonth} /></Later></Panel>}
         {(!water.data || lines.length > 0) && (
           <Panel id="gliders" title="Under the surface">
             <Loadable loading={water.loading} error={water.error}>
@@ -233,7 +248,7 @@ function Conditions({ area }: { area: Area }) {
         )}
         {buoysHere.length > 0 && (
           <Panel id="buoys" title="Waves and water temperature at the buoys">
-            <BuoyPair buoys={buoysHere} when={inWords(buoys.period)} live={buoys.period.to === today} chosen={buoyChosen} onChoose={setBuoy} />
+            <BuoyPair buoys={buoysHere} forecast={waves} when={inWords(buoys.period)} live={buoys.period.to === today} chosen={buoyChosen} onChoose={setBuoy} />
           </Panel>
         )}
         {(mooring || (area === AREAS[0] && !chaba.data)) && (

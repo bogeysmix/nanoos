@@ -164,3 +164,11 @@ test('a forecast day is put together with its night', async () => {
   const found = days({ periods: [half('Tonight', false, 5, 9), half('Saturday', true, 10, 4), half('Saturday Night', false, 6, 7)] });
   assert.deepEqual(found.map((d) => [d.name, d.high, d.low, d.wind]), [['Tonight', null, 5, 9], ['Saturday', 10, 6, 7]]);
 });
+
+test('a month is ranked among the same months of other years', async () => {
+  const { rankOf } = await load();
+  const months = Array.from({ length: 12 }, (_, i) => [{ month: `${2015 + i}-11`, anomaly: 99 }, { month: `${2015 + i}-12`, anomaly: i }]).flat();
+  assert.deepEqual(rankOf(months, months.at(-1)), { place: 1, of: 12 });
+  assert.deepEqual(rankOf(months, months[1]), { place: 12, of: 12 });
+  assert.equal(rankOf(months.slice(-6), months.at(-1)), null);
+});

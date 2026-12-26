@@ -202,3 +202,9 @@ export function valueAround(item: Listed, values: (number | null)[], time: numbe
   for (let k = 0; k <= (daily(item) ? 0 : 3); k++) if (values[i - k] != null) return values[i - k]!;
   return null;
 }
+
+/** Where a month stands among the same months of other years, the warmest first. null: too few years to say. */
+export function rankOf(months: { month: string; anomaly: number }[], one: { month: string; anomaly: number }): { place: number; of: number } | null {
+  const same = months.filter((m) => m.month.slice(5) === one.month.slice(5));
+  return same.length < 10 ? null : { place: same.filter((m) => m.anomaly > one.anomaly).length + 1, of: same.length };
+}
