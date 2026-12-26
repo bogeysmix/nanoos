@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from handlers import analyst, workspaces
+from handlers import analyst, dashboards, workspaces
 from handlers.ingest.files import LocalFiles, write_panel
 
 ME, OTHER = "u-admin", "u-admin-2"
@@ -19,7 +19,8 @@ def begun(monkeypatch, tmp_path):
     turns, files = [], LocalFiles(tmp_path)
     write_panel(files, "gauges", {"items": [{"id": "a", "name": "Alpha"}]})
     monkeypatch.setattr(analyst, "begin", lambda _store, workspace, turn: turns.append((workspace, turn)))
-    monkeypatch.setattr(workspaces, "get_files", lambda: files)
+    for module in (dashboards, workspaces):
+        monkeypatch.setattr(module, "get_files", lambda: files)
     return turns
 
 

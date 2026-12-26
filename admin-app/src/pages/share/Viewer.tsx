@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router';
-import { Button, CoBrand, Loadable, SITE_NAME, formatDateTime, useFetch, type WorkspaceList } from '@nanoos/shared';
+import { Button, CoBrand, Loadable, SITE_NAME, useFetch, type WorkspaceList } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
+import { WorkspaceCard } from '../workspace/Card';
 
 // It brings the frame a dashboard runs in, so it is loaded when one is opened.
 const SharedWorkspace = lazy(() => import('./SharedWorkspace').then((page) => ({ default: page.SharedWorkspace })));
@@ -30,19 +31,12 @@ export function Viewer() {
 function SharedList() {
   const { data, loading, error } = useFetch<WorkspaceList>('/admin/workspaces');
   return (
-    <main className="page">
+    <main className="ws shared-list">
       <h1>Shared with you</h1>
       <Loadable loading={loading} error={error}>
         {data?.workspaces.length ? (
-          <ul className="shared-cards">
-            {data.workspaces.map((row) => (
-              <li key={row.workspaceId}>
-                <Link to={`/workspace/${row.workspaceId}`}>
-                  <h2>{row.title}</h2>
-                  <p className="muted">By {row.personName}. Changed {formatDateTime(row.updatedAt)}.</p>
-                </Link>
-              </li>
-            ))}
+          <ul className="ws-cards">
+            {data.workspaces.map((row) => <li key={row.workspaceId}><WorkspaceCard row={row} to={`/workspace/${row.workspaceId}`} by /></li>)}
           </ul>
         ) : (
           <p className="prose">Nothing has been shared with you yet. When somebody shares a workspace, it appears here.</p>

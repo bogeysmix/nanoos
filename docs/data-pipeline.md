@@ -29,7 +29,7 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 
 | Source | Server | What we keep | Worth knowing |
 |---|---|---|---|
-| `tide-gauges` | NOAA CO-OPS | 23 gauges from Washington to San Diego, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so hours are averaged from 6-minute preliminary readings |
+| `tide-gauges` | NOAA CO-OPS | 23 gauges from Washington to San Diego, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so the newest weeks are averaged from 6-minute preliminary readings. Older hours come from NOAA's checked record, and where it has a gap so do we: a faulty sensor read over a metre high at San Francisco in spring 2024 |
 | `chaba-surface-temperature` | UW (`nwem.apl.uw.edu`, dataset `chaba_ctd_nrt`) | A year of hourly surface temperature | The 1.0 m sensor has no good readings. The 1.5 m sensor does, up to 2026-11-17. Years before 2025 come from two older datasets |
 | `gliders` | IOOS (`gliders.ioos.us`) | Each line's newest 90 days, temperature by depth every 12 hours | NANOOS's copy of these is months behind. Deployments are found by their description, never by a fixed name. Scripps does not say which line its gliders fly, so its four California lines are found by where a glider went. Its gliders that run along the shore between lines are not collected |
 | `buoys` | NOAA CoastWatch's copy of NDBC (`cwwcNDBCMet`) | 31 buoys, 30 days, hourly: water temperature and wave height | St Georges and Stonewall Bank send no water temperature, Oregon offshore's stopped 2026-09-23, and Cape Mendocino has been silent since 2026-11-08 |
