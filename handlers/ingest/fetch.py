@@ -16,9 +16,9 @@ class SourceError(Exception):
     """The data server could not be read, or said something we do not understand."""
 
 
-def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None):
+def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None, headers=None):
     """The body, or only the `bytes_` (first, last) of it. Tries again when the server is busy or unreachable, not when it refuses the question."""
-    headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {})}
+    headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {}), **(headers or {})}
     request = urllib.request.Request(url, headers=headers)
     for wait in (*WAITS, None):
         try:

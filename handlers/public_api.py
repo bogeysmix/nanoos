@@ -8,11 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from handlers.common.http import HttpError, Router
-from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, FloodPanel, GliderLine, GliderPanel, MapField,
-                                    MapLayerList, Mooring, MooringPanel, ReadingList, SeaPanel, SectionList,
+from handlers.common.models import (Buoy, BuoyPanel, CameraList, CameraMonths, Catalog, ComparisonList, FloodPanel, GliderLine, GliderPanel, MapField,
+                                    MapLayerList, MonthOfPhotos, Mooring, MooringPanel, ReadingList, SeaPanel, SectionList,
                                     SharedDashboard, TideGauge, TideGaugePanel, WaveForecastPanel)
-from handlers import dashboards
-from handlers.cameras import CAMERAS
+from handlers import camera_photos, dashboards
 from handlers.ingest import history, maps, oisst, waves
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import coverage_key, get_files, history_key, panel_key, read_json
@@ -187,8 +186,26 @@ def map_field(_principal, _store, params, _body, query):
 
 @router.route("GET", "/public/cameras", returns=CameraList)
 def cameras(_principal, _store, _params, _body, _query):
-    """Beach cameras, each with its live video stream and a link to its own page."""
-    return {"cameras": CAMERAS}
+    """Beach cameras with their live video, buoy cameras, and the newest photo we keep from each."""
+    return {"cameras": camera_photos.listed(get_files())}
+
+
+@router.route("GET", "/public/cameras/{camera}/months", returns=CameraMonths)
+def camera_months(_principal, _store, params, _body, _query):
+    """The months a camera has photos from."""
+    return camera_photos.months(get_files(), params["camera"])
+
+
+@router.route("GET", "/public/cameras/{camera}/photos/{month}", returns=MonthOfPhotos)
+def camera_month(_principal, _store, params, _body, _query):
+    """Every photo from one camera in one month, such as 2026-12, oldest first."""
+    return {"photos": camera_photos.month(get_files(), params["camera"], params["month"])}
+
+
+@router.route("GET", "/public/comparisons", returns=ComparisonList)
+def comparisons(_principal, _store, _params, _body, _query):
+    """Pairs of photos an admin has chosen to show."""
+    return {"comparisons": camera_photos.comparisons(get_files())}
 
 
 @router.route("GET", "/public/catalog", returns=Catalog)

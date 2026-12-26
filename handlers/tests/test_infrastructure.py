@@ -81,7 +81,7 @@ def test_one_visitor_cannot_flood_the_public_api_or_get_past_the_kept_answers(se
     resources = service["resources"]["Resources"]
     site = resources["PublicDistribution"]["Properties"]["DistributionConfig"]
     assert site["WebACLId"] == {"GetAtt": "PublicFirewall.Arn"}
-    assert [rule["PathPattern"] for rule in site["CacheBehaviors"]] == ["/public/*"]
+    assert [rule["PathPattern"] for rule in site["CacheBehaviors"]] == ["/photos*", "/public/*"]
     asked = resources["PublicApiCachePolicy"]["Properties"]["CachePolicyConfig"]["ParametersInCacheKeyAndForwardedToOrigin"]
     assert asked["QueryStringsConfig"]["QueryStringBehavior"] == "whitelist" and asked["EnableAcceptEncodingGzip"] is True
     assert "CustomErrorResponses" not in site  # they would answer the API's "not found" with a page
@@ -97,6 +97,20 @@ def test_collected_data_outlives_the_stack(service):
     bucket = service["resources"]["Resources"]["DataBucket"]
     assert bucket["DeletionPolicy"] == bucket["UpdateReplacePolicy"] == "${self:custom.stageConfig.retainPolicy}"
     assert service["provider"]["environment"]["DATA_BUCKET"] == {"Ref": "DataBucket"}
+
+
+def test_only_the_two_folders_of_public_photos_can_be_read_from_the_data_bucket(service):
+    statement, = service["resources"]["Resources"]["DataBucketPolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    assert statement["Resource"] == [{"Sub": "${DataBucket.Arn}/photos/*"}, {"Sub": "${DataBucket.Arn}/photos-small/*"}]
+    assert statement["Action"] == "s3:GetObject"
+    assert statement["Condition"]["StringEquals"]["AWS:SourceArn"]["Sub"].endswith("distribution/${PublicDistribution}")
+    leave = [s for s in service["provider"]["iam"]["role"]["statements"] if "s3:DeleteObject" in s["Action"]]
+    assert len(leave) == 1 and all("/photos" in resource["Sub"] for resource in leave[0]["Resource"])
+
+
+def test_photos_are_collected_every_hour_and_gaps_filled_before_noaa_deletes_them(service):
+    inputs = [event["schedule"]["input"] for event in service["functions"]["photos"]["events"]]
+    assert {"job": "hour"} in inputs and {"job": "past"} in inputs and any(i.get("hoursBack", 0) >= 72 for i in inputs)
 
 
 def test_nobody_can_sign_themselves_up(service):
