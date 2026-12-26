@@ -11,6 +11,9 @@ TIMEOUT_SECONDS = 150  # the sea height server can think for over a minute befor
 WAITS = (2, 8)  # seconds before the second and third try
 WAITS_WHEN_TOLD_OFF = (30, 90)  # NOAA's tide server answers 403 for a while after many quick requests
 USER_AGENT = "coastal-dashboard-ingest"
+# Servers that could not be reached in this run. Now and then a server does not answer one of our machines while it answers
+# the others. Asking it again for each of 58 buoys used up the 15 minutes; giving up lets the retry have its turn.
+unreachable = set()
 
 
 class SourceError(Exception):
@@ -25,6 +28,8 @@ def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None, heade
     """The body, or only the `bytes_` (first, last) of it. Tries again when the server is busy or unreachable, not when it refuses the question."""
     headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {}), **(headers or {})}
     request = urllib.request.Request(url, headers=headers)
+    if request.host in unreachable:
+        raise SourceError(f"Did not ask {url}: {request.host} could not be reached a moment ago")
     for wait, longer in zip((*WAITS, None), (*WAITS_WHEN_TOLD_OFF, None)):
         try:
             with opener(request, timeout=TIMEOUT_SECONDS) as answer:
@@ -37,6 +42,7 @@ def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None, heade
                 wait = longer
         except OSError as err:  # refused, reset, timed out, bad certificate
             if wait is None:
+                unreachable.add(request.host)
                 raise SourceError(f"Could not reach {url}: {err}") from err
         sleep(wait)
 
