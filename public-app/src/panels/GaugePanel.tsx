@@ -68,7 +68,7 @@ export function GaugePanel({ gauges, gauge, hourIndex, when, today, place }: { g
         </figure>
         <p className="source">
           <b>Newest reading {hour(gauge.newestDataAt)} Pacific.</b> <a href={`https://tidesandcurrents.noaa.gov/stationhome.html?id=${gauge.id}`}>NOAA station {gauge.id}</a>, preliminary
-          6-minute readings averaged by the hour, collected once a day. The prediction covers the tide only, so wind, air pressure,
+          6-minute readings averaged by the hour, collected every 6 hours. The prediction covers the tide only, so wind, air pressure,
           waves, warm water, a river in flood and long-term sea level rise all show up as difference.{byDay && ' Over a period this long the days run on UTC, from 4 PM Pacific (5 PM in summer) the day before.'}
         </p>
         <div className="table-wrap">

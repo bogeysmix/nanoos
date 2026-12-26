@@ -157,31 +157,32 @@ functions:
     timeout: 840
     memorySize: 2048 # a month of coast-wide temperature maps takes about 800 MB
 
-  # Pulls the public data in once a day, a source at a time so one failing leaves the others alone.
-  # Early morning on the west coast. Each run fetches its whole window again, so a missed day heals itself.
+  # Pulls the public data in every six hours, a source at a time so one failing leaves the others alone.
+  # Each run fetches its whole window again, so a missed one heals itself.
   ingest:
     handler: handlers/ingest/run.handler
     timeout: 900
     memorySize: 2048
     events:
-      - schedule: { rate: "cron(0 13 * * ? *)", input: { source: tide-gauges } }
-      - schedule: { rate: "cron(10 13 * * ? *)", input: { source: chaba-surface-temperature } }
-      - schedule: { rate: "cron(20 13 * * ? *)", input: { source: gliders } }
-      - schedule: { rate: "cron(30 13 * * ? *)", input: { source: buoys } }
-      - schedule: { rate: "cron(40 13 * * ? *)", input: { source: sst-anomaly } }
-      - schedule: { rate: "cron(50 13 * * ? *)", input: { source: ssh-anomaly } }
-      - schedule: { rate: "cron(0 14 * * ? *)", input: { source: sst-anomaly-monthly } }
+      - schedule: { rate: "cron(0 1/6 * * ? *)", input: { source: tide-gauges } }
+      - schedule: { rate: "cron(10 1/6 * * ? *)", input: { source: chaba-surface-temperature } }
+      - schedule: { rate: "cron(20 1/6 * * ? *)", input: { source: gliders } }
+      - schedule: { rate: "cron(40 1/6 * * ? *)", input: { source: sst-anomaly } }
+      - schedule: { rate: "cron(50 1/6 * * ? *)", input: { source: ssh-anomaly } }
+      - schedule: { rate: "cron(0 2/6 * * ? *)", input: { source: sst-anomaly-monthly } }
       - schedule: { rate: "cron(10 14 ? * MON *)", input: { source: flood-days } } # NOAA adds to it once a month
       - schedule: { rate: "cron(30 14 ? * MON *)", input: { source: upwelling } } # NOAA adds to it every few weeks
       - schedule: { rate: "cron(40 14 ? * MON *)", input: { source: chlorophyll-anomaly-monthly } } # and once a month to this
-      - schedule: { rate: "cron(50 14 * * ? *)", input: { source: toxic-algae } }
+      - schedule: { rate: "cron(50 2/6 * * ? *)", input: { source: toxic-algae } }
       # The model starts at 00, 06, 12 and 18 UTC and takes about five hours to finish.
       - schedule: { rate: "cron(40 5,11,17,23 * * ? *)", input: { source: wave-forecast } }
       - schedule: { rate: "cron(45 5,11,17,23 * * ? *)", input: { source: wave-height-forecast } }
-      - schedule: { rate: "cron(20 14 * * ? *)", input: { source: weather } }
       # What changes by the hour. These read a few hours, update the panel and take seconds.
       - schedule: { rate: "cron(5/20 * * * ? *)", input: { source: weather, live: true } }
       - schedule: { rate: "cron(8/20 * * * ? *)", input: { source: buoys, live: true } }
+      # And once a day the same two are read again over days, to add them to the history.
+      - schedule: { rate: "cron(30 13 * * ? *)", input: { source: buoys } }
+      - schedule: { rate: "cron(20 14 * * ? *)", input: { source: weather } }
       - schedule: { rate: "cron(2/10 * * * ? *)", input: { source: warnings } }
       - schedule: { rate: "cron(15 1/3 * * ? *)", input: { source: weather-forecast } }
 

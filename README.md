@@ -1,7 +1,7 @@
 # NANOOS coastal ocean dashboard
 
 A public dashboard of ocean conditions along the Pacific coast, from Washington to California, and the console that runs it.
-The public site opens on a 3D view of the coast, drawn from data collected every day. How the page is put together is in [docs/main-page.md](docs/main-page.md).
+The public site opens on a 3D view of the coast, drawn from data collected around the clock. How the page is put together is in [docs/main-page.md](docs/main-page.md).
 
 | Folder | What it is |
 |---|---|
@@ -11,7 +11,7 @@ The public site opens on a 3D view of the coast, drawn from data collected every
 | `handlers/` | The API: Python Lambdas. `public_api.py` is open and read-only, `admin_api.py` needs a sign-in. |
 | `handlers/inventory.py` | The admin console's inventory of the data, and its file browser. |
 | `handlers/network.py` | The admin console's network of the data: providers, sources, stations and what uses them. |
-| `handlers/ingest/` | The data pipeline: pulls public ocean data in every day. [How it works](docs/data-pipeline.md). |
+| `handlers/ingest/` | The data pipeline: pulls public ocean data in, most of it every six hours. [How it works](docs/data-pipeline.md). |
 | `serverless.yml`, `stage-config.js` | The whole AWS stack, and everything that differs between stages. |
 | `scripts/`, `.circleci/` | Deploys and the pipeline. |
 | `docs/` | [Architecture](docs/adr/0001-architecture.md), [brand](docs/brand.md) and the generated API description. |

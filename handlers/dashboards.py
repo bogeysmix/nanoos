@@ -20,7 +20,7 @@ from handlers.warehouse import QueryError, Warehouse
 
 CELLS_AT_MOST = 300_000  # in a whole dashboard: a Lambda may answer with 6 MB
 SHARED = "shared/{}.json"  # in the data bucket, one for each workspace with a link. The analyst cannot read this folder.
-KEPT_FOR = timedelta(hours=1)  # the data itself is collected once a day
+KEPT_FOR = timedelta(hours=1)  # most of the data is collected every six hours
 KEPT_WHEN_BROKEN = timedelta(minutes=5)
 
 _warehouse = None
