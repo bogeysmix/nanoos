@@ -195,11 +195,26 @@
 .cameras a { display: block; min-height: 44px; padding: 0.8rem 1rem; background: var(--surface); border-radius: 6px; font-weight: 600; }
 .cameras small { display: block; font-weight: 400; color: var(--ink-soft); }
 .panels { gap: clamp(3rem, 6vw, 5rem); max-width: 78rem; }
-.panel { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); scroll-margin-top: 5.5rem; }
-.panel h2 { font-size: clamp(1.4rem, 2.4vw, 1.85rem); font-weight: 700; }
-.panel h3 { font-size: 1.0625rem; font-weight: 650; }
+/* What stays at the top: where and when, and under it the place and the parts of the page. */
+:root { --stuck: 64px; --menu: 60px; }
+.page-menu { position: sticky; top: var(--stuck); z-index: 4; display: flex; align-items: center; gap: 0.5rem 2rem; min-height: var(--menu); padding: 0 var(--gutter); background: #fff; border-bottom: 1px solid var(--line); }
+.page-menu label { flex: none; display: flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; font-weight: 600; }
+.page-menu select { font: 600 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1px solid #8da1af; border-radius: 4px; padding: 0 0.6rem; min-height: 44px; width: 15rem; max-width: 100%; }
+.page-menu nav { position: relative; display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: auto; }
+.page-menu a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 0.9rem; border-radius: 4px; color: var(--ink); text-decoration: none; font: 600 1rem/1.2 var(--display); }
+.page-menu a:hover { background: var(--ground); }
+.page-menu a[aria-current] { background: var(--nanoos-navy); color: #fff; }
+.page-menu a:focus-visible { outline-offset: -3px; }
+.group { display: grid; gap: clamp(2.5rem, 4vw, 3.5rem); grid-template-columns: minmax(0, 1fr); scroll-margin-top: calc(var(--stuck) + var(--menu) + 1.5rem); }
+.group > h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); font-weight: 720; letter-spacing: -0.01em; margin-bottom: -1rem; }
+.group + .group { border-top: 1px solid #c3d0d8; padding-top: clamp(2.5rem, 5vw, 4rem); }
+.whose { display: grid; font-size: 0.875rem; color: var(--ink-soft); min-width: 13rem; }
+.whose b { color: var(--ink); font: 650 1.125rem/1.35 var(--display); }
+.panel { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); scroll-margin-top: calc(var(--stuck) + var(--menu) + 1.25rem); }
+.panel h3 { font-size: clamp(1.3rem, 2vw, 1.55rem); font-weight: 700; }
+.panel h4 { margin: 0; font-size: 1.0625rem; font-weight: 650; }
 .lede { max-width: 42rem; }
-.picker { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: end; }
+.picker { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; align-items: start; }
 .picker label { display: grid; gap: 0.3rem; font-size: 0.875rem; font-weight: 600; }
 .picker select { font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1px solid #8da1af; border-radius: 4px; padding: 0 0.6rem; min-height: 44px; max-width: 100%; }
 .reading { font: 500 1.125rem/1.35 var(--display); display: block; }
@@ -211,7 +226,6 @@
 .solo { margin: 0; background: var(--surface); border-radius: 6px; padding: 1.1rem; }
 .solo figure { margin: 0; display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
 .solo figcaption p { color: var(--ink-soft); font-size: 0.9375rem; }
-.pair-wide { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 .week { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .week li { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 4.6rem 3.9rem 5rem; gap: 0.6rem; align-items: center; min-height: 2.35rem; padding: 0.3rem 0; border-top: 1px solid #e3eaee; }
 .week li > :nth-child(n + 3) { text-align: right; }
@@ -284,6 +298,12 @@
   .week li > :nth-child(4) { grid-row: 2; grid-column: 3; }
   .week li > :nth-child(2) { grid-column: 1 / 3; }
   .timeline { order: 1; }
+  :root { --stuck: 52px; }
+  .page-menu { gap: 0.6rem; }
+  .page-menu label span { position: absolute; clip-path: inset(50%); }
+  .page-menu select { width: 8.75rem; text-overflow: ellipsis; }
+  .page-menu nav { margin: 0 calc(-1 * var(--gutter)) 0 0; padding-right: var(--gutter); }
+  .page-menu a { padding: 0 0.7rem; }
   .timeline-dates { width: 100%; }
   .timeline-dates label { flex: 1; min-width: 0; display: grid; gap: 0.2rem; }
   .timeline-dates input { width: 100%; min-width: 0; min-height: 44px; }
@@ -301,6 +321,7 @@
 }
 /* A tablet held upright has room for more side by side than a phone. */
 @media (min-width: 640px) and (max-width: 860px) {
+  :root { --stuck: 42px; }
   .now-facts { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 2rem; }
   .strip-grid { grid-template-columns: 12rem minmax(0, 1fr); }
   .strip-names button { font-size: 0.8125rem; }
@@ -310,6 +331,7 @@
 }
 /* A phone held sideways: the areas and periods share a row and scroll away, because every line of the window counts. */
 @media (max-height: 500px) and (max-width: 1000px) {
+  :root { --stuck: 0px; }
   .where-when, .where-when:has(.areas) { position: relative; top: 0; display: flex; flex-wrap: nowrap; gap: 0.75rem; }
   .areas, .periods { flex: 1 1 auto; }
   .areas { margin: 0; }

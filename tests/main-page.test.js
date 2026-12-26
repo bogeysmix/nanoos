@@ -172,3 +172,18 @@ test('a month is ranked among the same months of other years', async () => {
   assert.deepEqual(rankOf(months, months[1]), { place: 12, of: 12 });
   assert.equal(rankOf(months.slice(-6), months.at(-1)), null);
 });
+
+test('one place finds its instruments: itself, or the nearest with something to say', async () => {
+  const { nearestTo, placesOf, kmBetween } = await import('../public-app/src/place.ts');
+  const at = (id, lat, more) => ({ id, name: id, state: 'WA', lat, lon: -124, ...more });
+  const place = at('a', 45);
+  const all = [at('b', 45.1, { silent: true }), at('c', 46), at('d', 48)];
+  assert.equal(nearestTo(place, all).id, 'b');
+  assert.equal(nearestTo(place, all, (s) => !s.silent).id, 'c');
+  assert.equal(nearestTo(place, [at('b', 45.1, { silent: true })], (s) => !s.silent).id, 'b'); // better an old reading than none
+  assert.equal(nearestTo(at('d', 45), all).id, 'd');
+  assert.equal(nearestTo(undefined, all), undefined);
+  assert.ok(Math.abs(kmBetween(at('x', 45), at('y', 46)) - 111.2) < 0.1);
+  const groups = placesOf([{ label: 'shore', items: [at('a', 45), at('c', 46)] }, { label: 'sea', items: [at('e', 45.01)] }]);
+  assert.deepEqual(groups.map((g) => g.items.map((s) => s.id)), [['c', 'a']]); // one that stands with another is listed once
+});

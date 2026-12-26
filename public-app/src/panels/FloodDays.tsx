@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react';
 import { Loadable, useFetch, type FloodPanel } from '@nanoos/shared';
 import { inside, type Area } from '../coast/areas';
 import { BarChart } from '../charts/BarChart';
+import { nearestTo, type Spot } from '../place';
 import { day, dayAndYear, monthAndYear, useUnits } from '../units';
+import { Whose } from './Whose';
 
 const LEVELS = [{ id: 'minor', name: 'Minor', color: '#8fbdd3' }, { id: 'moderate', name: 'Moderate', color: '#1f7bab' }, { id: 'major', name: 'Major', color: '#0c324e' }] as const;
 const at = (date: string) => `${date}T20:00:00Z`;
 
-/** Days on which the tide reached a flood level, year by year. `gauge` is the one chosen elsewhere on the page. */
-export function FloodDays({ area, gauge }: { area: Area; gauge: string | undefined }) {
+/** Days on which the tide reached a flood level, year by year. */
+export function FloodDays({ area, place }: { area: Area; place: Spot }) {
   const units = useUnits();
   const flood = useFetch<FloodPanel>('/public/panels/flood-days');
-  const [chosen, setChosen] = useState<string | null>(null);
-  useEffect(() => setChosen(null), [gauge]);
-  const here = (flood.data?.items ?? []).filter((g) => inside(area, g)).sort((a, b) => b.lat - a.lat);
-  // Without a choice, the gauge the page is on, or the one that floods most this year.
-  const item = here.find((g) => g.id === (chosen ?? gauge)) ?? [...here].sort((a, b) => b.latest.daysThisYear - a.latest.daysThisYear)[0];
+  const here = (flood.data?.items ?? []).filter((g) => inside(area, g));
+  const item = nearestTo(place, here);
   return (
     <Loadable loading={flood.loading} error={flood.error}>
       {!item ? <p className="empty">NOAA has no flood levels for the gauges here.</p> : (() => {
@@ -30,11 +28,7 @@ export function FloodDays({ area, gauge }: { area: Area; gauge: string | undefin
         return (
           <>
             <div className="picker">
-              <label>Tide gauge
-                <select value={item.id} onChange={(e) => setChosen(e.target.value)}>
-                  {here.map((g) => <option key={g.id} value={g.id}>{g.name}, {g.state}</option>)}
-                </select>
-              </label>
+              <Whose kind="Tide gauge" item={item} place={place} />
               <p className="reading">
                 <b>{newest.minor} flood {newest.minor === 1 ? 'day' : 'days'}</b> in {newest.year}, up to {day(until)}
                 <span>
@@ -45,7 +39,7 @@ export function FloodDays({ area, gauge }: { area: Area; gauge: string | undefin
             </div>
             <div className="pair pair-wide">
               <figure>
-                <figcaption><h3>Flood days in each year since {years[0]!.year}</h3><p>Days when the water at the gauge passed the level at which low ground begins to flood. This chart always shows the whole record.</p></figcaption>
+                <figcaption><h4>Flood days in each year since {years[0]!.year}</h4><p>Days when the water at the gauge passed the level at which low ground begins to flood. This chart always shows the whole record.</p></figcaption>
                 <BarChart label={`Flood days a year at ${item.name}`} height={260}
                   legend={LEVELS.filter((l, i) => !i || years.some((y) => y[l.id] > 0))}
                   bars={years.map((y) => ({
@@ -57,7 +51,7 @@ export function FloodDays({ area, gauge }: { area: Area; gauge: string | undefin
                   yTicks={Array.from({ length: 12 }, (_, i) => i * step)} include={[4]} formatTick={String} />
               </figure>
               <figure>
-                <figcaption><h3>The latest floods</h3><p>The highest water of each day, from mean sea level.{item.levels.minor !== null && ` Minor flooding begins at ${units.formatLevel(item.levels.minor)}.`}</p></figcaption>
+                <figcaption><h4>The latest floods</h4><p>The highest water of each day, from mean sea level.{item.levels.minor !== null && ` Minor flooding begins at ${units.formatLevel(item.levels.minor)}.`}</p></figcaption>
                 {!item.floods.length ? <p className="empty">None on record.</p> : (
                   <ol className="floods">
                     {item.floods.slice(-7).reverse().map((f) => <li key={f.date}><b>{dayAndYear(at(f.date))}</b><span>{LEVELS.find((l) => l.id === f.level)!.name}</span><span>{units.formatLevel(f.height)}</span></li>)}

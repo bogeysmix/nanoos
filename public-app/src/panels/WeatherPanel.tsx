@@ -1,25 +1,26 @@
-import type { ForecastPanel, WeatherStation } from '@nanoos/shared';
+import type { WeatherStation } from '@nanoos/shared';
 import { average, daily, HOUR, highest, timeAt } from '../analysis';
 import { LineChart } from '../charts/LineChart';
 import { MeasureSwitch } from '../coast/MeasureBar';
-import { dateMarks, day, dayAndYear, hour, useUnits, weekday } from '../units';
-import { compass, days, measures, nearest, type Measure } from '../weather';
+import { dateMarks, day, dayAndYear, hour, useUnits } from '../units';
+import type { Spot } from '../place';
+import { compass, measures, type Measure } from '../weather';
+import { Whose } from './Whose';
 
 interface Props {
   stations: WeatherStation[];
   station: WeatherStation;
-  forecast: ForecastPanel | null;
+  place: Spot;
   measure: Measure;
   /** The period, in words, and whether it ends now. */
   when: string;
   live: boolean;
   /** The moment on the slider, while the slider is about the weather. */
   time: number | undefined;
-  onChoose: (id: string) => void;
   onMeasure: (measure: Measure | null) => void;
 }
 
-export function WeatherPanel({ stations, station, forecast, measure, when, live, time, onChoose, onMeasure }: Props) {
+export function WeatherPanel({ stations, station, place, measure, when, live, time, onMeasure }: Props) {
   const units = useUnits();
   const sorted = [...stations].sort((a, b) => b.lat - a.lat);
   const byDay = daily(station);
@@ -41,17 +42,12 @@ export function WeatherPanel({ stations, station, forecast, measure, when, live,
     measure.key !== 'visibility' && latest.visibility !== null && `visibility ${units.formatVisibility(latest.visibility)}`,
   ].filter(Boolean).join(', ');
   const now = latest[measure.key];
-  const near = live && forecast ? nearest(forecast.items, station) : undefined;
 
   return (
     <>
       <MeasureSwitch chosen={measure} onChoose={onMeasure} label="What the weather charts show" />
       <div className="picker">
-        <label>Weather station
-          <select value={station.id} onChange={(e) => onChoose(e.target.value)}>
-            {sorted.map((s) => <option key={s.id} value={s.id}>{s.name}, {s.state}</option>)}
-          </select>
-        </label>
+        <Whose kind="Weather station" item={station} place={place} />
         <p className="reading">
           {live ? (
             <>
@@ -66,10 +62,10 @@ export function WeatherPanel({ stations, station, forecast, measure, when, live,
           )}
         </p>
       </div>
-      <div className={near ? 'pair pair-wide' : 'solo'}>
+      <div className="solo">
         <figure>
           <figcaption>
-            <h3>{measure.name} {when}</h3>
+            <h4>{measure.name} {when}</h4>
             <p>{measure.about}{peak && ` The strongest was ${units.formatWind(peak.value)}, on ${day(peak.at)}.`}</p>
           </figcaption>
           {!known.length ? <p className="empty">{station.name} has no {measure.name.toLowerCase()} readings {when}.</p> : (
@@ -81,22 +77,6 @@ export function WeatherPanel({ stations, station, forecast, measure, when, live,
               formatTick={(v) => (measure.key === 'pressure' ? String(v) : measure.format(units, v))} formatValue={(v) => (wind ? units.formatWindFully(v) : measure.format(units, v))} formatTime={byDay ? day : hour} />
           )}
         </figure>
-        {near && (
-          <figure>
-            <figcaption><h3>The week ahead at {near.name}</h3><p>The National Weather Service’s forecast for the land beside the nearest tide gauge.</p></figcaption>
-            <ol className="week">
-              {days(near).slice(0, 7).map((d) => (
-                <li key={d.at}>
-                  <b>{d.high === null ? 'Tonight' : weekday(d.at)}</b>
-                  <span>{d.summary}</span>
-                  <span>{[d.high, d.low].filter((t) => t !== null).map((t) => `${Math.round(units.temperature(t))}°`).join(' / ')}</span>
-                  <span>{d.wind !== null && units.formatWind(d.wind)}</span>
-                  <span>{d.rain !== null && `${Math.round(d.rain)}% rain`}</span>
-                </li>
-              ))}
-            </ol>
-          </figure>
-        )}
       </div>
       <details>
         <summary>All {stations.length} stations as a table</summary>
