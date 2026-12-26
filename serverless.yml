@@ -58,6 +58,8 @@ provider:
     LINKS_TABLE: !Ref LinksTable
     USAGE_TABLE: !Ref UsageTable
     TODOS_TABLE: !Ref TodosTable
+    WAVES_TABLE: !Ref WavesTable
+    SLOTS_TABLE: !Ref SlotsTable
     PUBLICATIONS_TABLE: !Ref PublicationsTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
@@ -97,6 +99,8 @@ provider:
             - !GetAtt LinksTable.Arn
             - !GetAtt UsageTable.Arn
             - !GetAtt TodosTable.Arn
+            - !GetAtt WavesTable.Arn
+            - !GetAtt SlotsTable.Arn
             - !GetAtt PublicationsTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
@@ -105,10 +109,11 @@ provider:
         - Effect: Allow
           Action: [s3:ListBucket]
           Resource: [!GetAtt DataBucket.Arn]
-        # Hiding a photo moves it out of the folders that the public site serves. Nothing else can be deleted.
+        # Hiding a photo moves it out of the folders that the public site serves, and a recorded wave session can be
+        # removed. Nothing else can be deleted.
         - Effect: Allow
           Action: [s3:DeleteObject]
-          Resource: [!Sub "${DataBucket.Arn}/photos/*", !Sub "${DataBucket.Arn}/photos-small/*", !Sub "${DataBucket.Arn}/photos-hidden/*"]
+          Resource: [!Sub "${DataBucket.Arn}/photos/*", !Sub "${DataBucket.Arn}/photos-small/*", !Sub "${DataBucket.Arn}/photos-hidden/*", !Sub "${DataBucket.Arn}/waves/*", !Sub "${DataBucket.Arn}/wave-video/*"]
         - Effect: Allow
           Action: [ssm:GetParameter, ssm:PutParameter]
           Resource: [!Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nanoos/${sls:stage}/webcoos-token"]
@@ -423,6 +428,36 @@ resources:
         KeySchema:
           - { AttributeName: todoId, KeyType: HASH }
 
+    # Recorded wave tracking (handlers/wave_sessions.py). The readings and videos are in the data bucket.
+    # SlotsTable has one row a camera: the session running there now.
+    WavesTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Waves-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: sessionId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: sessionId, KeyType: HASH }
+
+    SlotsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Slots-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: camera, AttributeType: S }
+        KeySchema:
+          - { AttributeName: camera, KeyType: HASH }
+
     # What is added to the hall of fame, and what was taken down (handlers/publications.py).
     PublicationsTable:
       Type: AWS::DynamoDB::Table
@@ -497,6 +532,15 @@ resources:
         LifecycleConfiguration:
           Rules:
             - { Id: raw-is-rarely-read, Prefix: raw/, Status: Enabled, Transitions: [{ StorageClass: STANDARD_IA, TransitionInDays: 30 }] }
+            # About a quarter of a gigabyte for each half hour. The numbers traced from it, in waves/, are kept.
+            - { Id: wave-video-is-large, Prefix: wave-video/, Status: Enabled, ExpirationInDays: 30 }
+        # The console plays recorded video straight from the bucket, at addresses signed for a few hours.
+        CorsConfiguration:
+          CorsRules:
+            - AllowedMethods: [GET]
+              AllowedOrigins: ${self:custom.stageConfig.corsOrigins}
+              AllowedHeaders: ["*"]
+              MaxAge: 3600
 
     DataBucketPolicy:
       Type: AWS::S3::BucketPolicy
@@ -738,6 +782,16 @@ resources:
               AllowedMethods: [GET, HEAD]
               CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
               ResponseHeadersPolicyId: e61eb60c-9c35-4d20-a928-2b84e02af89c # AWS managed: CORS-and-SecurityHeadersPolicy. The console shows them too
+            # Visitors send in the waves they traced. A POST has to bring the hash of its own body, in the header
+            # x-amz-content-sha256, or AWS refuses it (shared/src/api.ts, postSigned). Nothing here is kept at the edge.
+            - PathPattern: /public/wave-sessions*
+              TargetOriginId: api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE] # CloudFront offers no smaller set with POST in it
+              Compress: false
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # AWS managed: CachingDisabled
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AWS managed: AllViewerExceptHostHeader
+              ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # AWS managed: SecurityHeadersPolicy
             - PathPattern: /public/*
               TargetOriginId: api
               ViewerProtocolPolicy: https-only

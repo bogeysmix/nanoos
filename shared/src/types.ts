@@ -11,3 +11,4 @@ export type { FileFolder, FileLink, FolderEntry, Inventory, InventoryItem, Inven
 export type { Network, NetworkLink, NetworkNode } from './api-types';
 export type { FeatureRequest, FeatureRequestList } from './api-types';
 export type { NewPublication, Publication, PublicationDraft, PublicationWall } from './api-types';
+export type { BeatAnswer, RunningSession, RunningSessions, SentReadings, TracedWave, WaveBeat, WaveSample, WaveSessionList, WaveSessionRow, WaveSessionView } from './api-types';

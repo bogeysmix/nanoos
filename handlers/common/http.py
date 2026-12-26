@@ -13,7 +13,7 @@ from handlers.common.auth import principal_from_event
 from handlers.common.models import friendly_error
 from handlers.common.store import get_store
 
-Route = namedtuple("Route", "method pattern regex roles fn body returns")
+Route = namedtuple("Route", "method pattern regex roles fn body returns cache")
 
 
 class HttpError(Exception):
@@ -58,19 +58,20 @@ class Router:
         self._guard = guard  # optional check run for every matched route: guard(principal, store)
         self._cache = cache  # the cache-control header of a good answer
 
-    def route(self, method, pattern, roles=(), body=None, returns=None):
+    def route(self, method, pattern, roles=(), body=None, returns=None, cache=None):
         """Register a handler.
 
         roles   - who may call it. Required, except on a public router, where it is refused.
         body    - model the request body must match (handlers/common/models.py). Without one, the body is ignored.
         returns - model the response is passed through. Fields not on it never leave the API.
+        cache   - the cache-control header of a good answer, where it differs from the router's.
         """
         if bool(roles) == self.public:
             raise ValueError(f"{method} {pattern}: a public router takes no roles, and any other route must name them.")
         regex = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", pattern) + "$")
 
         def decorator(fn):
-            self._routes.append(Route(method, pattern, regex, tuple(roles), fn, body, returns))
+            self._routes.append(Route(method, pattern, regex, tuple(roles), fn, body, returns, cache or self._cache))
             return fn
 
         return decorator
@@ -115,7 +116,7 @@ class Router:
                 result = route.fn(principal, active_store, match.groupdict(), body, query)
                 if route.returns:
                     result = route.returns.model_validate(result).model_dump(mode="json")
-                return _compressed(response(200, result, self._cache), event)
+                return _compressed(response(200, result, route.cache), event)
             raise HttpError(404, "Not found.")
         except HttpError as err:
             return response(err.status, {"error": err.message})

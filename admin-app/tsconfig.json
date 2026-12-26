@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "frame", "../shared/src"]
+  "include": ["src", "frame", "../shared/src", "../public-app/src/cameras/hls.d.ts"]
 }

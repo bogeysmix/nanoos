@@ -29,6 +29,8 @@ TABLES = {
     "links": ("linkId", None),
     "usage": ("userId", "usageId"),
     "todos": ("todoId", None),
+    "waves": ("sessionId", None),
+    "slots": ("camera", None),
     "publications": ("publicationId", None),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
@@ -110,10 +112,10 @@ class FixtureStore:
         return item
 
     def replace(self, table, item, seen):
-        """Like put, but only over the revision the caller read. Raises Conflict otherwise."""
+        """Like put, but only over the revision the caller read, None for no row yet. Raises Conflict otherwise."""
         with self._lock:
             at = self._find(table, {name: item[name] for name in TABLES[table] if name})
-            if at is None or self.data[table][at]["revision"] != seen:
+            if (None if at is None else self.data[table][at]["revision"]) != seen:
                 raise Conflict
             return self.put(table, item)
 
@@ -163,12 +165,13 @@ class DynamoStore:
         return item
 
     def replace(self, table, item, seen):
-        """Like put, but only over the revision the caller read. Raises Conflict otherwise."""
+        """Like put, but only over the revision the caller read, None for no row yet. Raises Conflict otherwise."""
         validate_stored(table, item)
         handle = self._table(table)
+        only_if = ({"ConditionExpression": "attribute_not_exists(revision)"} if seen is None else
+                   {"ConditionExpression": "revision = :seen", "ExpressionAttributeValues": {":seen": seen}})
         try:
-            handle.put_item(Item=to_dynamo(item), ConditionExpression="revision = :seen",
-                            ExpressionAttributeValues={":seen": seen})
+            handle.put_item(Item=to_dynamo(item), **only_if)
         except handle.meta.client.exceptions.ConditionalCheckFailedException:
             raise Conflict from None
         return item

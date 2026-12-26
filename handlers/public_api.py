@@ -2,17 +2,19 @@
 
 They come in through the public site's CloudFront, which signs each request (README, "How the APIs are protected").
 
-Only GET routes belong here, and only data that may be shown to everyone.
+Only GET routes belong here, and only data that may be shown to everyone. The one exception is POST
+/public/wave-sessions/{camera}, where visitors send in the waves their browser traced: handlers/wave_sessions.py has its rules.
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from handlers.common.http import HttpError, Router
-from handlers.common.models import (Buoy, BuoyPanel, CameraList, CameraMonths, Catalog, ComparisonList, FloodPanel,
+from handlers.common.models import (BeatAnswer, Buoy, BuoyPanel, CameraList, CameraMonths, Catalog, ComparisonList, FloodPanel,
                                     ForecastPanel, GliderLine, GliderPanel, MapField, MapLayerList, MonthOfPhotos, Mooring,
-                                    MooringPanel, PlanktonPanel, ReadingList, SeaPanel, SectionList, SharedDashboard,
-                                    TideGauge, TideGaugePanel, UpwellingPanel, WarningPanel, WaveForecastPanel, WeatherPanel, WeatherStation)
-from handlers import camera_photos, dashboards
+                                    MooringPanel, PlanktonPanel, ReadingList, RunningSessions, SeaPanel, SectionList, SharedDashboard,
+                                    TideGauge, TideGaugePanel, UpwellingPanel, WarningPanel, WaveBeat, WaveForecastPanel,
+                                    WeatherPanel, WeatherStation)
+from handlers import camera_photos, dashboards, wave_sessions
 from handlers.ingest import chlorophyll, history, maps, oisst, waves
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import coverage_key, get_files, history_key, panel_key, read_json
@@ -246,6 +248,19 @@ def camera_month(_principal, _store, params, _body, _query):
 def comparisons(_principal, _store, _params, _body, _query):
     """Pairs of photos an admin has chosen to show."""
     return {"comparisons": camera_photos.comparisons(get_files())}
+
+
+# ---------- Recording waves together ----------
+@router.route("GET", "/public/wave-sessions", returns=RunningSessions, cache="no-store")
+def running_wave_sessions(_principal, store, _params, _body, _query):
+    """The cameras where waves are being recorded right now."""
+    return {"sessions": wave_sessions.running(store)}
+
+
+@router.route("POST", "/public/wave-sessions/{camera}", body=WaveBeat, returns=BeatAnswer, cache="no-store")
+def wave_beat(_principal, store, params, body, _query):
+    """Start a session, or stay with the one that runs. One browser's readings are kept at a time; the answer says whose."""
+    return wave_sessions.beat(store, params["camera"], body)
 
 
 @router.route("GET", "/public/catalog", returns=Catalog)

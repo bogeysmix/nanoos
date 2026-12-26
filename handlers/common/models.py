@@ -220,6 +220,126 @@ class Todo(Model):
     doneBy: str | None = None
 
 
+# ---------- Recorded wave tracking (handlers/wave_sessions.py) ----------
+class WaveSummary(Model):
+    """Heights in metres, speeds in metres a second, times in seconds. All but `waves` are None until there is enough to say."""
+
+    waves: int = Field(0, ge=0, le=5000)
+    height: float | None = Field(None, ge=0, le=30)
+    speed: float | None = Field(None, ge=0, le=30)
+    between: float | None = Field(None, ge=0, le=600)
+    white: float | None = Field(None, ge=0, le=1)
+
+
+class WaveSession(Model):
+    """Up to half an hour of traced waves at one camera, sent in by whoever is on that camera's page."""
+
+    sessionId: str
+    camera: str
+    cameraName: str
+    startedAt: str
+    endsAt: str
+    savedAt: str  # when readings last arrived. A session is over once this is old, or at endsAt
+    helpers: int = 1  # how many browsers have sent readings, one after the other
+    summary: WaveSummary = WaveSummary()
+    filmed: bool = False  # whether its video is being kept
+
+
+class WaveSlot(Model):
+    """What goes on at one camera right now. One row a camera."""
+
+    camera: str
+    revision: int
+    sessionId: str
+    startedAt: str
+    endsAt: str
+    lead: str  # the random word of the browser whose readings count
+    helpers: int = 1
+    beatAt: str
+    messages: int = 0
+    filmed: bool = False
+    filmedTo: str | None = None  # the time in the newest piece of video that was kept
+    day: str  # with `films`: how many sessions were filmed at this camera that day
+    films: int = 0
+
+
+class TracedWave(Model):
+    id: str
+    second: float  # of the session
+    height: float | None = None
+    speed: float | None = None
+
+
+class WaveSample(Model):
+    second: float
+    crests: int
+    white: float | None = None
+    between: float | None = None
+
+
+class WaveSessionRow(WaveSession):
+    helpers: int
+    summary: WaveSummary
+    filmed: bool
+    running: bool
+    seconds: float
+
+
+class WaveSessionList(Model):
+    sessions: list[WaveSessionRow]
+
+
+class WaveSessionView(Model):
+    session: WaveSessionRow
+    waves: list[TracedWave]
+    samples: list[WaveSample]
+    playlist: str | None  # an HLS playlist of the kept video, with addresses that work for a few hours
+    videoSeconds: float
+
+
+class RunningSession(Model):
+    camera: str
+    startedAt: str
+    endsAt: str
+
+
+class RunningSessions(Model):
+    sessions: list[RunningSession]
+
+
+class SentWave(Request):
+    id: int = Field(ge=0, le=1_000_000)
+    ago: float = Field(ge=0, le=120)  # seconds before this message
+    height: float | None = Field(None, ge=0, le=30)
+    speed: float | None = Field(None, ge=0, le=30)
+
+
+class SentSample(Request):
+    ago: float = Field(ge=0, le=120)
+    crests: int = Field(ge=0, le=200)
+    white: float | None = Field(None, ge=0, le=1)
+    between: float | None = Field(None, ge=0, le=600)
+
+
+class SentReadings(Request):
+    summary: WaveSummary
+    waves: list[SentWave] = Field(max_length=300)
+    samples: list[SentSample] = Field(max_length=30)
+
+
+class WaveBeat(Request):
+    """What a browser on a camera's page says every few seconds."""
+
+    who: str = Field(pattern=r"^[0-9a-f]{32}$")  # made up by the browser for this visit. It says nothing about the person
+    start: bool = False
+    readings: SentReadings | None = None
+
+
+class BeatAnswer(Model):
+    session: RunningSession | None
+    lead: bool
+
+
 class Publication(Model):
     """One tile in the hall of fame (handlers/publications.py)."""
 
@@ -1209,10 +1329,11 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink,
               NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick, Publication, PublicationWall, PublicationLink,
-              PublicationDraft, NewPublication, PublicationPatch)
+              PublicationDraft, NewPublication, PublicationPatch,
+              WaveSessionRow, WaveSessionList, WaveSessionView, RunningSession, RunningSessions, WaveBeat, SentReadings, BeatAnswer)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
-          "usage": Usage, "todos": Todo, "publications": Publication}
+          "usage": Usage, "todos": Todo, "publications": Publication, "waves": WaveSession, "slots": WaveSlot}
 
 
 def validate_stored(table, item):

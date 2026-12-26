@@ -205,7 +205,7 @@ people it was written with. Admins only.
 | Who may call it | Anyone, but only through the public site's own address | Somebody signed in, whose account is active and whose role allows it |
 | How that is checked | CloudFront signs each request, and AWS refuses any request without that signature | API Gateway checks the Cognito token, then the API checks the person on every request |
 | Against flooding | Answers are kept at the edge for a minute, and AWS WAF refuses an address that makes over 2,000 requests in 5 minutes | 50 requests a second for everybody together |
-| What it can do | Read | Read and write, and ask the models |
+| What it can do | Read. Visitors may also send in numbers from traced waves, within limits (`handlers/wave_sessions.py`) | Read and write, and ask the models |
 
 A secret in the public pages would protect nothing, because everybody who opens them could read it. So the signature is
 made in CloudFront, where no visitor sees it. AWS WAF costs about $7 a month, plus $0.60 for each million requests. All of this

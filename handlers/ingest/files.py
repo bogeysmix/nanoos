@@ -8,6 +8,7 @@
   maps/<layer>/<date>.json  one day of one map layer
   log/warnings/<month>.json every coastal warning seen that month
   zones/<code>.json         where a forecast zone lies
+  waves/, wave-video/       recorded wave tracking: see handlers/wave_sessions.py
   photos*/, photo-settings/ pictures from the cameras: see handlers/photos/shelf.py
 """
 import base64
@@ -19,6 +20,7 @@ from pathlib import Path
 
 LOCAL = Path(__file__).resolve().parent.parent.parent / ".data"
 LINK_SECONDS = 300
+DEV_API = f"http://localhost:{os.environ.get('DEV_API_PORT', '8797')}"  # scripts/dev_api.py
 
 
 def _entry(key, size, modified):
@@ -58,8 +60,10 @@ class LocalFiles:
         return [_entry(key, stat.st_size, datetime.fromtimestamp(stat.st_mtime, timezone.utc))
                 for key, stat in sorted(found) if key.startswith(prefix)]
 
-    def link(self, key):
-        """Where a browser can download the file."""
+    def link(self, key, seconds=LINK_SECONDS, inline=False):
+        """Where a browser can download the file, or show it when `inline`."""
+        if inline:
+            return f"{DEV_API}/dev/files/{key}"
         return "data:application/octet-stream;base64," + base64.b64encode(self.read(key)).decode()
 
 
@@ -95,10 +99,11 @@ class S3Files:
         return sorted((_entry(item["Key"], item["Size"], item["LastModified"])
                        for page in pages for item in page.get("Contents", [])), key=lambda entry: entry["key"])
 
-    def link(self, key):
+    def link(self, key, seconds=LINK_SECONDS, inline=False):
         name = key.rsplit("/", 1)[-1].replace('"', "")
-        return self._s3.generate_presigned_url("get_object", ExpiresIn=LINK_SECONDS, Params={
-            "Bucket": self._bucket, "Key": key, "ResponseContentDisposition": f'attachment; filename="{name}"'})
+        return self._s3.generate_presigned_url("get_object", ExpiresIn=seconds, Params={
+            "Bucket": self._bucket, "Key": key,
+            "ResponseContentDisposition": "inline" if inline else f'attachment; filename="{name}"'})
 
 
 _files = None
