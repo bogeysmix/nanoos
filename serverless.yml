@@ -110,6 +110,19 @@ resources:
         # Nobody can sign themselves up. Admins are made with scripts/seed-root-user.sh.
         AdminCreateUserConfig:
           AllowAdminCreateUserOnly: true
+          # What a new admin is emailed. Amazon's own wording gives a password and does not say what it is for.
+          InviteMessageTemplate:
+            EmailSubject: Your sign-in for the coastal ocean dashboard
+            EmailMessage: !Sub
+              - >-
+                You have been invited to the admin console of the Washington and Oregon Coastal Ocean Dashboard,
+                a draft site in development.<br><br>
+                Sign in at: <a href="${Url}">${Url}</a><br>
+                Email: {username}<br>
+                Temporary password: {####}<br><br>
+                The password works for 7 days, and you choose your own the first time you sign in.
+                If you were asked to do the interview, choose Interview in the menu.
+              - Url: !If [HasDomains, "https://${self:custom.stageConfig.adminHost}", !Sub "https://${AdminDistribution.DomainName}"]
         Policies:
           PasswordPolicy:
             MinimumLength: 12
