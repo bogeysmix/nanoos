@@ -12,7 +12,7 @@ export function useFootage(cameras: Camera[]): Record<string, Footage> {
     const all = () => {
       if (document.hidden) return;
       for (const camera of cameras) {
-        look(camera.stream, AbortSignal.any([stop.signal, AbortSignal.timeout(15_000)]))
+        look(camera.stream!, AbortSignal.any([stop.signal, AbortSignal.timeout(15_000)]))
           .catch((): Footage => ({ status: 'down', at: null }))
           .then((footage) => { if (!stop.signal.aborted) set((f) => ({ ...f, [camera.id]: footage })); });
       }

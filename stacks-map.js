@@ -50,10 +50,10 @@ const MOVABLE_TYPES = [
 // PreTokenLogGroup, PreTokenLambdaVersion... The permissions in serverless.yml follow suit.
 const SIGN_IN_TRIGGER_PREFIXES = ['PreToken'];
 
-// 3. THE SCHEDULED INGEST FUNCTION STAYS IN THE ROOT STACK, for the same reason. Its schedule rules are in
-//    the root stack and point at the function, and the function's permission points back at the rules. If the
+// 3. THE SCHEDULED FUNCTIONS STAY IN THE ROOT STACK, for the same reason. Their schedule rules are in
+//    the root stack and point at a function, and the function's permission points back at the rules. If a
 //    function and its permission shared a nested stack, the two stacks would each need the other first.
-const SCHEDULED_PREFIXES = ['Ingest'];
+const SCHEDULED_PREFIXES = ['Ingest', 'Photos'];
 
 // 4. WHAT LETS CLOUDFRONT CALL THE PUBLIC API STAYS IN THE ROOT STACK. The distribution points at the function's
 //    address and these permissions point back at the distribution. Next to the function, in its nested stack, that

@@ -73,7 +73,7 @@ test('the triggers this file protects are the ones the user pool really calls', 
 test('every function with a schedule stays in the main stack, next to its schedule rules', () => {
   const functions = yml.match(/^functions:\n([\s\S]*?)^resources:/m)[1].split(/^ {2}(?=\w+:\s*$)/m);
   const scheduled = functions.filter((text) => /- schedule:/.test(text)).map((text) => text.match(/^(\w+):/)[1]);
-  assert.deepStrictEqual(scheduled, ['ingest']);
+  assert.deepStrictEqual(scheduled, ['ingest', 'photos']);
   for (const name of scheduled) {
     const logicalId = `${name[0].toUpperCase()}${name.slice(1)}`;
     for (const [type, suffix] of [['AWS::Lambda::Function', 'LambdaFunction'],

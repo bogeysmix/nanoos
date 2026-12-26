@@ -48,9 +48,29 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 
 What each field means, for people and for the data chat, is in `handlers/ingest/catalog.py` and at `/public/catalog`.
 
-The beach cameras (`handlers/cameras.py`, `/public/cameras`) are a fixed list. The site plays each camera's
-public stream straight from WebCOOS, with credit, and nothing passes through or is stored by us. The archive of
-one-minute photos needs a WebCOOS account and token.
+## Photos from the cameras
+
+`handlers/photos/` keeps one photo an hour, by daylight, from every camera in `handlers/cameras.py`: NANOOS's beach
+cameras, and the cameras on NOAA's buoys from Washington to California. It is a Lambda of its own, `photos`, and runs at
+five past every hour. The live video on the site still comes straight from WebCOOS.
+
+| Folder in the data bucket | What is in it |
+|---|---|
+| `photos/<camera>/<year-month>/<time>.jpg` | The whole picture. The public site serves it at the same address |
+| `photos-small/...webp` | A small copy, served the same way |
+| `photos-hidden/...` | Photos an admin has hidden. Hiding moves the files, so the public address stops working |
+| `photo-settings/*.json` | Choices made in the console, how each camera is doing, and how far the past photos are |
+
+- **NOAA takes a picture down after about three days.** So a daily run asks for every picture it still has, which fills
+  gaps. What we miss for longer than that is gone: nobody else offers older ones that we know of.
+- **A beach camera that is down still answers with old video.** Only video under 20 minutes old gives a photo.
+- **Dark pictures are not kept**, and at night nobody is asked.
+- **Past beach photos** come from WebCOOS, which has kept one a minute since March 2025 at the earliest. They need a personal
+  token from webcoos.org. An admin enters it through `/admin/camera-token`, and it is kept encrypted in AWS Systems Manager as
+  `/nanoos/<stage>/webcoos-token`. `/admin/past-photos` then starts the work, which goes on every fifteen minutes until done.
+- About 20 MB a day: 7 GB a year, or about 17 cents a month for each year kept.
+
+The video package it needs is in a Lambda layer (`requirements-photos.txt`), so the APIs stay small.
 
 **Not collected: total water level and flooding.** The USGS and NOAA forecast covers the Gulf and Atlantic coasts only.
 
@@ -110,6 +130,7 @@ only, and it only reads. A download link lasts five minutes.
 ```
 npm run ingest                     # every source, into .data/ on your computer
 npm run ingest -- gliders          # one source
+npm run photos                     # the buoy photos NOAA still has, and one from each beach camera
 npm run ingest -- --backfill       # the past five years of everything: hours, and gigabytes of maps
 aws lambda invoke --function-name nanoos-prod-ingest --invocation-type Event \
   --cli-binary-format raw-in-base64-out --payload '{"source":"gliders"}' /dev/null
