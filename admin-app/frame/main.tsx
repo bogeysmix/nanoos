@@ -4,6 +4,7 @@
 // workspace/Frame.tsx sets the sandbox), so it cannot read the console's page, its storage or the sign-in, and its
 // content policy lets it reach no network. All it can do is draw, and tell the page "shown" or "broken".
 import * as React from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
 import { createRoot } from 'react-dom/client';
 import * as d3 from 'd3';
 import * as recharts from 'recharts';
@@ -21,6 +22,8 @@ interface Show {
 }
 
 const MODULES: Record<string, unknown> = { react: React, kit, recharts, d3 };
+// flint.tsx and coast3d.tsx are built apart and draw with this same React: two would not understand each other.
+Object.assign(globalThis, { FrameReact: React, FrameJsx: jsxRuntime });
 let showing = 0;
 const tell = (message: { kind: 'ready' | 'shown' | 'broken'; problem?: string }) =>
   parent.postMessage({ ...message, id: showing }, '*'); // it says nothing worth hiding, and a frame with no origin cannot name one

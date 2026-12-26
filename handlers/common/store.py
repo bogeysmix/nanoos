@@ -26,6 +26,7 @@ TABLES = {
     "runs": ("source", "startedAt"),
     "workspaces": ("workspaceId", None),
     "turns": ("workspaceId", "turnId"),
+    "usage": ("userId", "usageId"),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 
