@@ -187,3 +187,18 @@ test('one place finds its instruments: itself, or the nearest with something to 
   const groups = placesOf([{ label: 'shore', items: [at('a', 45), at('c', 46)] }, { label: 'sea', items: [at('e', 45.01)] }]);
   assert.deepEqual(groups.map((g) => g.items.map((s) => s.id)), [['c', 'a']]); // one that stands with another is listed once
 });
+
+test('a warning card holds every area, by the hours they share, and knows the place', async () => {
+  const { cardOf, grouped, middles } = await import('../public-app/src/weather.ts');
+  const box = { west: -128, east: -122, south: 40, north: 49 };
+  const zone = (id, south, north) => ({ id, name: id, west: -125, east: -124, south, north, lat: (south + north) / 2, lon: -124.5 });
+  const warn = (id, areas, zones, startsAt, endsAt) => ({ id, name: 'Gale Warning', severity: 'Moderate', areas, zones, startsAt, endsAt });
+  const [a, b] = ['2026-10-31T06:00:00Z', '2026-11-02T00:00:00Z'];
+  const [group] = grouped([warn(1, 'North; Middle', [zone('n', 46, 47), zone('m', 44, 45)], a, b), warn(2, 'South', [zone('s', 41, 42)], a, b), warn(3, 'South', [zone('s', 41, 42)], b, '2026-11-03T00:00:00Z')], box, NOW);
+  const card = cardOf(group, { lat: 41.5, lon: -124.2 });
+  assert.deepEqual(card.windows.map((w) => w.areas), [['North', 'Middle', 'South'], ['South']]);
+  assert.deepEqual([card.areas, card.here.length], [3, 2]);
+  assert.equal(cardOf(group, { lat: 48.5, lon: -124.2 }).here.length, 0);
+  assert.equal(cardOf({ ...group, warnings: [warn(4, 'Somewhere', [], a, b)] }, { lat: 48, lon: -124 }).here.length, 1); // nobody could place it
+  assert.deepEqual(middles(group).map((z) => z.id), ['n', 'm', 's']);
+});

@@ -94,6 +94,14 @@ way to write it and a line color there.
 - **Warnings are never said to be absent unless the list is under 30 minutes old.** When it is older, the page gives
   its time. The page asks again every ten minutes while it is looked at.
 
+- **A warning is never left out.** Each kind is one card (`cardOf` in `weather.ts`), those at the chosen place first,
+  and its areas are listed by the hours they share. Only the outer edges of a zone are known, so the page says "at or near" the place,
+  and a warning that nobody could place counts as near. On the map a mark stands in the middle of each zone.
+
+## Playing
+
+Whatever plays uses `Player.tsx`, which has the button and the speeds. One speed holds for the whole site and is kept in the browser.
+
 ## The seafloor
 
 `coast/seafloor*.png` hold heights, not pictures: three blocks from north to south that share their edges, so the coast

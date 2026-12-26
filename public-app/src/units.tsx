@@ -111,6 +111,16 @@ const longHour = pacific({ month: 'short', day: 'numeric', year: 'numeric', hour
 export const hour = (at: number | string) => (thisYear(at) ? shortHour(at) : longHour(at));
 export const weekday = pacific({ weekday: 'long' });
 export const clock = pacific({ hour: 'numeric', minute: '2-digit' });
+const clockHour = pacific({ hour: 'numeric' });
+const shortWeekday = pacific({ weekday: 'short' });
+const roundClock = (at: number) => (new Date(at).getUTCMinutes() ? clock(at) : clockHour(at));
+/** "Until Sat 3 PM", "Sat 4 AM to 10 AM". Days a week or more away get their date. */
+export function hoursBetween(from: string, to: string, now: number): string {
+  const [start, end] = [Date.parse(from), Date.parse(to)];
+  const at = (t: number) => `${Math.abs(t - now) < 6 * 86_400_000 ? shortWeekday(t) : day(t)} ${roundClock(t)}`;
+  if (start <= now) return `Until ${at(end)}`;
+  return `${at(start)} to ${day(start) === day(end) ? roundClock(end) : at(end)}`;
+}
 /** Two dates of one year name it once. */
 const two = (word: string) => (from: number | string, to: number | string) => `${year(from) === year(to) ? shortDay(from) : day(from)} ${word} ${day(to)}`;
 export const between = two('and');
