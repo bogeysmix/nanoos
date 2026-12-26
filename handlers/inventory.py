@@ -25,6 +25,7 @@ ROWS_AT_ONCE = 200
 OPEN_AT_MOST = 50_000_000  # bytes, as stored
 JSON_AT_MOST = 16_000_000  # bytes, unpacked: a Lambda may answer with 6 MB, and this packs down to well under it
 TEXT_SHOWN = 100_000
+# The folders that hold ocean data. The bucket also keeps pictures of dashboards, which are not data and are not shown.
 ABOUT = {
     "raw/": "Exactly what each data server sent us, compressed. The dated folders are the day we downloaded a file, "
             "not the days it describes: a year of history fetched in one go sits under a single date.",
@@ -38,10 +39,10 @@ _spans = {}      # (key, modified) -> what a history file covers, so a file is o
 
 
 def _entries(files):
-    """Every file we hold."""
+    """Every file of data we hold."""
     global _listing
     if not _listing or _listing[1] is not files or time.monotonic() - _listing[0] > FRESH_SECONDS:
-        _listing = (time.monotonic(), files, files.entries(""))
+        _listing = (time.monotonic(), files, [entry for folder in sorted(ABOUT) for entry in files.entries(folder)])
     return _listing[2]
 
 
@@ -160,7 +161,7 @@ def list_folder(_principal, _store, _params, _body, query):
 # ---------- Files ----------
 def _file(files, key):
     """The entry for exactly this file. Asking the listing means nothing outside it can be opened."""
-    entry = next((entry for entry in files.entries(key) if entry["key"] == key), None) if key else None
+    entry = next((entry for entry in files.entries(key) if entry["key"] == key), None) if (key or "").startswith(tuple(ABOUT)) else None
     if not entry:
         raise HttpError(404, "There is no such file.")
     return entry

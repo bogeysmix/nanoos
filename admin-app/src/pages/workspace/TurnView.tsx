@@ -13,7 +13,7 @@ export function TurnView({ turn, model, onAdd }: { turn: Turn; model: string; on
     <li className="ws-turn">
       {turn.kind === 'repair'
         ? <p className="ws-repair">The dashboard did not display, so the AI was asked to fix it.</p>
-        : <p className="ws-question"><span className="visually-hidden">Question: </span>{turn.question}</p>}
+        : <p className="ws-question"><span className="visually-hidden">Question: </span>{turn.about && <small>About {turn.about.title}</small>}{turn.question}</p>}
       {(steps.length > 0 || busy) && <Work turn={turn} steps={steps} busy={busy} />}
       {turn.answer && <Answer text={turn.answer} />}
       {turn.problem && <p className="notice notice-danger" role="alert">{turn.problem}</p>}

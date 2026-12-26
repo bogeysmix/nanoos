@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { api, ApiError, Button, ErrorNote, formatDateTime, Loadable, useFetch, type DashboardData, type Turn, type WorkspaceList, type WorkspaceView } from '@nanoos/shared';
+import { api, ApiError, Button, ErrorNote, formatDateTime, Loadable, useFetch, type DashboardData, type PickedPart, type Turn, type WorkspaceList, type WorkspaceView } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
 import { ShareButton } from '../share/ShareButton';
-import { Frame } from './Frame';
+import { Frame, type FramePart } from './Frame';
+import { keepPicture, readPicture } from './pictures';
 import { running, TurnView } from './TurnView';
 
 const QUESTION_LETTERS = 6000; // the API's own limits (handlers/common/models.py)
@@ -86,8 +87,16 @@ function Open({ first, models, onChanged }: { first: WorkspaceView; models: Mode
     setModel(id);
     localStorage.setItem(MODEL_KEY, id);
   };
-  const ask = useCallback((text: string, kind: 'question' | 'repair' = 'question') =>
-    change(() => api.post<WorkspaceView>(`${path}/turns`, { text, model, kind })), [change, path, model]);
+  const ask = useCallback((text: string, kind: 'question' | 'repair' = 'question', about: PickedPart | null = null) =>
+    change(() => api.post<WorkspaceView>(`${path}/turns`, { text, model, kind, about })), [change, path, model]);
+
+  // The part of the dashboard the next question is about. It stays until it is let go or the dashboard changes.
+  const [parts, setParts] = useState<FramePart[]>([]);
+  const [part, setPart] = useState<FramePart | null>(null);
+  const pick = useCallback((picked: FramePart | null) => {
+    setPart(picked);
+    if (picked) setSide('chat');
+  }, []);
 
   // A dashboard that breaks in front of the person who just asked for it is sent back once to be fixed.
   const fresh = useRef<string | null>(null);
@@ -103,7 +112,11 @@ function Open({ first, models, onChanged }: { first: WorkspaceView; models: Mode
   const version = space.dashboard?.turnId;
   const seen = useRef(version);
   useEffect(() => {
-    if (version && version !== seen.current) setSide('dashboard');
+    if (version !== seen.current) {
+      if (version) setSide('dashboard');
+      setPart(null);
+      setParts([]);
+    }
     seen.current = version;
   }, [version]);
 
@@ -119,11 +132,13 @@ function Open({ first, models, onChanged }: { first: WorkspaceView; models: Mode
         <button type="button" aria-pressed={side === 'chat'} onClick={() => setSide('chat')}>Chat</button>
         <button type="button" aria-pressed={side === 'dashboard'} onClick={() => setSide('dashboard')}>Dashboard</button>
       </div>
-      <Board space={space} mine={mine} busy={busy} change={change} path={path} onBroken={onBroken} onAsk={(text) => { setSide('chat'); ask(text); }} />
+      <Board space={space} mine={mine} busy={busy} change={change} path={path} onBroken={onBroken} onAsk={(text) => { setSide('chat'); ask(text); }}
+        part={part} onPick={pick} onParts={setParts} />
       <section className="ws-chat" aria-label="Chat">
         <Talk space={space} models={models} mine={mine} onAsk={ask} />
         {error && <ErrorNote>{error}</ErrorNote>}
-        {mine ? <Composer busy={busy} models={models} model={model} onModel={choose} onAsk={ask}
+        {mine ? <Composer busy={busy} models={models} model={model} onModel={choose} parts={parts} part={part} onPick={pick}
+          onAsk={(text) => ask(text, 'question', part && { kind: part.kind, title: part.title, text: part.text })}
           onStop={() => change(async () => { await api.post(`${path}/turns/${last!.turnId}/stop`); return api.get<WorkspaceView>(path); })} />
           : <p className="notice">{space.personName} made this workspace, so only they can ask in it.</p>}
       </section>
@@ -132,9 +147,10 @@ function Open({ first, models, onChanged }: { first: WorkspaceView; models: Mode
 }
 
 // ---------- The middle: the dashboard ----------
-function Board({ space, mine, busy, change, path, onBroken, onAsk }: {
+function Board({ space, mine, busy, change, path, onBroken, onAsk, part, onPick, onParts }: {
   space: WorkspaceView; mine: boolean; busy: boolean; path: string; change: (work: () => Promise<WorkspaceView>) => Promise<boolean>;
   onBroken: (problem: string) => void; onAsk: (text: string) => void;
+  part: FramePart | null; onPick: (part: FramePart) => void; onParts: (parts: FramePart[]) => void;
 }) {
   const { dashboard } = space;
   const [data, setData] = useState<DashboardData | null>(null);
@@ -195,18 +211,34 @@ function Board({ space, mine, busy, change, path, onBroken, onAsk }: {
       {problem && <ErrorNote>{problem}</ErrorNote>}
       {failed && failed.length > 0 && <ErrorNote>Some of the data could not be read: {failed.map(([name, result]) => `${name} (${result.problem})`).join(', ')}</ErrorNote>}
       {!dashboard && <Blank onAsk={mine ? onAsk : undefined} busy={busy} />}
-      {dashboard && data && data.turnId === dashboard.turnId && <Shown key={dashboard.turnId} dashboard={dashboard} data={data} onBroken={onBroken} />}
+      {dashboard && data && data.turnId === dashboard.turnId && <Shown key={dashboard.turnId} dashboard={dashboard} data={data} onBroken={onBroken}
+        workspaceId={space.workspaceId} mine={mine} part={part} onPick={(picked) => { setFull(false); onPick(picked); }} onParts={onParts} />}
       {dashboard && !problem && data?.turnId !== dashboard.turnId && <p className="empty ws-wait">Reading the newest data…</p>}
     </section>
   );
 }
 
-function Shown({ dashboard, data, onBroken }: { dashboard: NonNullable<WorkspaceView['dashboard']>; data: DashboardData; onBroken: (problem: string) => void }) {
+function Shown({ dashboard, data, onBroken, workspaceId, mine, part, onPick, onParts }: {
+  dashboard: NonNullable<WorkspaceView['dashboard']>; data: DashboardData; onBroken: (problem: string) => void; workspaceId: string;
+  mine: boolean; part: FramePart | null; onPick: (part: FramePart) => void; onParts: (parts: FramePart[]) => void;
+}) {
   const [broken, setBroken] = useState<string | null>(null);
+  // Each version is photographed once, for its card on the overview, by whoever made it and is looking at it.
+  const [unpictured, setUnpictured] = useState(false);
+  useEffect(() => {
+    if (!mine) return;
+    let current = true;
+    readPicture(workspaceId, dashboard.turnId).then((picture) => current && setUnpictured(!picture));
+    return () => {
+      current = false;
+    };
+  }, [mine, workspaceId, dashboard.turnId]);
   return (
     <>
       {broken && <ErrorNote>This dashboard could not be displayed: {broken} Ask in the chat for it to be fixed, or go back to an earlier version.</ErrorNote>}
-      <Frame dashboard={dashboard} data={data} onShown={() => setBroken(null)} onBroken={(problem) => { setBroken(problem); onBroken(problem); }} />
+      <Frame dashboard={dashboard} data={data} onShown={() => setBroken(null)} onBroken={(problem) => { setBroken(problem); onBroken(problem); }}
+        onPick={mine ? onPick : undefined} onParts={mine ? onParts : undefined} marked={part?.n ?? null}
+        onPicture={unpictured ? (picture) => { setUnpictured(false); keepPicture(workspaceId, dashboard.turnId, picture); } : undefined} />
     </>
   );
 }
@@ -258,11 +290,16 @@ function Talk({ space, models, mine, onAsk }: { space: WorkspaceView; models: Mo
   );
 }
 
-function Composer({ busy, models, model, onModel, onAsk, onStop }: {
+function Composer({ busy, models, model, onModel, onAsk, onStop, parts, part, onPick }: {
   busy: boolean; models: Models; model: string; onModel: (id: string) => void; onAsk: (text: string) => Promise<boolean>; onStop: () => void;
+  parts: FramePart[]; part: FramePart | null; onPick: (part: FramePart | null) => void;
 }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (part) box.current?.focus();
+  }, [part]);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (busy || sending || !text.trim()) return;
@@ -278,7 +315,17 @@ function Composer({ busy, models, model, onModel, onAsk, onStop }: {
   };
   return (
     <form className="ws-composer" onSubmit={submit}>
-      <textarea aria-label="Your question" rows={2} maxLength={QUESTION_LETTERS} placeholder="Ask about the data, or say what to change on the dashboard"
+      {part ? (
+        <p className="ws-about"><span>About <strong>{part.title}</strong></span>
+          <button type="button" aria-label="Ask about everything again" onClick={() => onPick(null)}>×</button></p>
+      ) : parts.length > 0 && (
+        <select className="ws-pick" aria-label="Ask about one part of the dashboard" value="" onChange={(e) => onPick(parts[Number(e.target.value)] ?? null)}>
+          <option value="" disabled>Ask about one part…</option>
+          {parts.map((p, n) => <option key={p.n} value={n}>{p.title}</option>)}
+        </select>
+      )}
+      <textarea ref={box} aria-label="Your question" rows={2} maxLength={QUESTION_LETTERS}
+        placeholder={part ? 'Ask about this part, or say what to change on it' : 'Ask about the data, or say what to change on the dashboard'}
         value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
       <div>
         <select aria-label="Model" value={model} onChange={(e) => onModel(e.target.value)}>

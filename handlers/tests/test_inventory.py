@@ -22,6 +22,7 @@ def files(tmp_path, monkeypatch):
     write_raw(held, "buoys", "2026-12-26", "b1.csv", b"time,WTMP\nUTC,degree_C\n" + b"2026-12-25T00:00:00Z,9.5\n" * 450)
     for day in ("2025-12-31", "2026-01-02"):
         write_json(held, f"maps/sst-anomaly/{day}.json", {"date": day, "values": [1]})
+    held.write("pictures/w1/t1.jpg", b"a dashboard", "image/jpeg")
     (tmp_path / "secret.json").write_text("{}")
     monkeypatch.setattr(inventory, "get_files", lambda: held)
     monkeypatch.setattr(inventory, "_listing", None)
@@ -62,7 +63,7 @@ def test_folders_are_stepped_through_one_level_at_a_time(get):
     assert "day we downloaded" in get("/admin/files", **{"in": "raw/buoys/"})[1]["about"]
     inside = get("/admin/files", **{"in": "raw/buoys/2026-12-26"})[1]["entries"]
     assert [(entry["name"], entry["label"], entry["folder"]) for entry in inside] == [("b1.csv.gz", "Buoy One", False)]
-    assert get("/admin/files", **{"in": "raw/nothing/"})[0] == 404
+    assert get("/admin/files", **{"in": "raw/nothing/"})[0] == get("/admin/files", **{"in": "pictures/"})[0] == 404
 
 
 def test_a_table_opens_a_page_at_a_time(get):
@@ -90,7 +91,7 @@ def test_a_download_is_the_file_as_we_hold_it(get):
 
 
 @pytest.mark.parametrize("path", ["/admin/files/open", "/admin/files/link"])
-@pytest.mark.parametrize("key", ["../secret.json", "raw/../../secret.json", "raw/buoys/", "raw/buoys/2026-12-26/b1", "", "/etc/passwd"])
+@pytest.mark.parametrize("key", ["../secret.json", "raw/../../secret.json", "raw/buoys/", "raw/buoys/2026-12-26/b1", "", "/etc/passwd", "pictures/w1/t1.jpg"])
 def test_nothing_but_our_own_files_can_be_opened(get, path, key):
     assert get(path, key=key)[0] == 404
 

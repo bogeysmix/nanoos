@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type MapField, type MapLayer, type MapLayerList } from '@nanoos/shared';
 import type { Units } from '../units';
+import type { Box } from './areas';
 
 /** Whatever layers there are. None is not an error: the coast is complete without them. */
 export function useMapLayers(): MapLayer[] {
@@ -26,14 +27,18 @@ export const dateFor = (layer: MapLayer, time: number) => {
   return layer.dates.filter((d) => d <= wanted).at(-1) ?? layer.dates[0]!;
 };
 
+/** Only the part around an area is asked for, with some to spare so its edge lies out of the way. */
+export const mapPath = (layer: string, date: string, box: Box) =>
+  `/public/maps/${layer}/${date}?box=${[box.west - 1, box.south - 1, box.east + 1, box.north + 1].map((n) => Math.round(n * 10) / 10).join(',')}`;
+
 /** One day of one layer. The last day stays up while the next one loads, so the time slider does not flicker. */
-export function useField(layer: MapLayer | undefined, date: string | undefined) {
+export function useField(layer: MapLayer | undefined, date: string | undefined, box: Box) {
   const cache = useRef(new Map<string, Promise<MapField>>());
   const [shown, set] = useState<{ layer: string; date: string; field: MapField } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!layer || !date) return;
-    const key = `/public/maps/${layer.id}/${date}`;
+    const key = mapPath(layer.id, date, box);
     let current = true;
     // A short wait, so dragging across a month does not ask for every day passed on the way.
     const timer = setTimeout(() => {
@@ -45,12 +50,12 @@ export function useField(layer: MapLayer | undefined, date: string | undefined) 
       );
     }, cache.current.has(key) ? 0 : 120);
     return () => { current = false; clearTimeout(timer); };
-  }, [layer, date]);
+  }, [layer, date, box]);
   return useMemo(() => (layer && shown?.layer === layer.id ? { ...shown, failed } : { layer: '', date: '', field: null, failed: !!layer && failed }), [layer, shown, failed]);
 }
 
 /** Where the color scale ends. Fixed for each kind of layer, so one day can be compared with another. */
-export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 5 : layer.unit === 'm' ? 0.5 : 1);
+export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 6 : layer.unit === 'm' ? 0.5 : 1);
 
 export function formatValue(value: number, unit: string, units: Units): string {
   if (unit === 'm') return units.formatDifference(value);

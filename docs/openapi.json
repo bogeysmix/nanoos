@@ -853,6 +853,97 @@
         }
       }
     },
+    "/admin/workspaces/{workspaceId}/pictures": {
+      "post": {
+        "operationId": "keep_picture",
+        "summary": "Keep a small picture of one version of the dashboard, for its card. The owner's page makes it.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Picture"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureOf"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/pictures/{turnId}": {
+      "get": {
+        "operationId": "read_picture",
+        "summary": "The picture of one version of the dashboard, if one was made. A viewer gets the version they can see, only.",
+        "x-roles": [
+          "admin",
+          "viewer"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Picture"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/workspaces/{workspaceId}/share": {
       "post": {
         "operationId": "share",
@@ -3027,6 +3118,80 @@
         "title": "OpenFile",
         "type": "object"
       },
+      "PickedPart": {
+        "description": "A part of the dashboard that a question is about, as the page read it off the screen.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "hero",
+              "panel",
+              "number",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "PickedPart",
+        "type": "object"
+      },
+      "Picture": {
+        "properties": {
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          }
+        },
+        "required": [
+          "picture"
+        ],
+        "title": "Picture",
+        "type": "object"
+      },
+      "PictureOf": {
+        "additionalProperties": false,
+        "properties": {
+          "turnId": {
+            "title": "Turnid",
+            "type": "string"
+          },
+          "picture": {
+            "maxLength": 200100,
+            "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$",
+            "title": "Picture",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turnId",
+          "picture"
+        ],
+        "title": "PictureOf",
+        "type": "object"
+      },
       "QueryResult": {
         "properties": {
           "columns": {
@@ -3089,6 +3254,17 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickedPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -3530,6 +3706,17 @@
             "title": "Question",
             "type": "string"
           },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickedPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -3839,6 +4026,18 @@
           "updatedAt": {
             "title": "Updatedat",
             "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
           }
         },
         "required": [
