@@ -123,3 +123,44 @@ test('finds a storm in daily values by the highest hour of the day', async () =>
   const gauge = (anomaly) => ({ anomaly });
   assert.equal(coastOver([gauge([0.2, 0.4]), gauge([null, null, 0.9, null])]).reporting, 1);
 });
+
+const station = (id, lat, values, more = {}) => ({ id, name: id, lat, lon: -124, startAt: '2026-10-01T00:00:00Z', newestDataAt: '2026-10-31T00:00:00Z', latest: { windSpeed: 5, windGust: null }, windSpeed: values, windDirection: values.map(() => 270), ...more });
+
+test('weather stations share one clock, whenever each of them went silent', async () => {
+  const { along, clockOf } = await import('../public-app/src/weather.ts');
+  const silent = station('silent', 44, [1, 2, 3, 4]);
+  const now = station('now', 45, [5, 6, 7, 8], { startAt: '2026-10-01T02:00:00Z' });
+  assert.equal(clockOf([silent, now]), now);
+  assert.deepEqual(along(now, silent, 'windSpeed'), [3, 4, null, null]);
+});
+
+test('the strip spreads its stations along the coast and keeps the chosen one', async () => {
+  const { spread } = await import('../public-app/src/weather.ts');
+  const all = [40, 41, 42, 43, 44, 45].map((lat) => station(`s${lat}`, lat, lat % 2 ? [1, null] : [1, 1]));
+  assert.deepEqual(spread(all, 'windSpeed', 3).map((s) => s.id), ['s44', 's42', 's40']);
+  assert.deepEqual(spread(all, 'windSpeed', 3, 's43').map((s) => s.id), ['s44', 's43', 's40']);
+});
+
+test('the strongest wind is never an old one', async () => {
+  const { strongest } = await import('../public-app/src/weather.ts');
+  const old = station('old', 44, [1], { newestDataAt: '2026-10-29T00:00:00Z', latest: { windSpeed: 30, windGust: 40 } });
+  assert.equal(strongest([old, station('b', 45, [1])], NOW).station.id, 'b');
+  assert.equal(strongest([old], NOW), null);
+});
+
+test('warnings are kept if they touch the area, are not over, or could not be placed', async () => {
+  const { grouped, recent } = await import('../public-app/src/weather.ts');
+  const box = { west: -128, east: -122, south: 40, north: 49 };
+  const zone = (south, north) => [{ west: -125, east: -124, south, north }];
+  const warn = (name, severity, zones, endsAt = '2026-11-02T00:00:00Z') => ({ id: name + severity, name, severity, zones, endsAt });
+  const groups = grouped([warn('Gale', 'Moderate', zone(39, 41)), warn('Flood', 'Severe', []), warn('Surf', 'Minor', zone(30, 33)), warn('Gale', 'Moderate', zone(45, 46), '2026-10-30T00:00:00Z')], box, NOW);
+  assert.deepEqual(groups.map((g) => [g.name, g.warnings.length]), [['Flood', 1], ['Gale', 1]]);
+  assert.equal(recent('2026-10-31T00:20:00Z', NOW), false);
+});
+
+test('a forecast day is put together with its night', async () => {
+  const { days } = await import('../public-app/src/weather.ts');
+  const half = (name, daytime, temperature, windHigh) => ({ name, daytime, temperature, windHigh, rainChance: null, startAt: name, summary: '' });
+  const found = days({ periods: [half('Tonight', false, 5, 9), half('Saturday', true, 10, 4), half('Saturday Night', false, 6, 7)] });
+  assert.deepEqual(found.map((d) => [d.name, d.high, d.low, d.wind]), [['Tonight', null, 5, 9], ['Saturday', 10, 6, 7]]);
+});

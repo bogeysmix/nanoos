@@ -11,7 +11,8 @@ out in the visitor's browser.
 | The period a visitor looks at, and what the API is asked for it | `public-app/src/period.ts`, `usePeriod.ts` |
 | The period along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
 | Every day on record, with a window to drag | `public-app/src/charts/Timeline.tsx` |
-| Gauge, glider and mooring panels | `public-app/src/panels/` |
+| The choice of ocean, wind, air temperature, pressure or visibility | `public-app/src/weather.ts`, `coast/MeasureBar.tsx` |
+| Gauge, glider, mooring and weather panels, and the warnings | `public-app/src/panels/` |
 | The cameras page: a map to hop from camera to camera, one big screen, saved photos, nearest instruments | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
 | Laying two photos over each other, `/cameras/compare` | `public-app/src/pages/Compare.tsx`, `shared/src/photos/` (the console uses the same parts) |
 | Feet and °F, or metric. Times are always Pacific | `public-app/src/units.tsx` |
@@ -55,6 +56,22 @@ in the address, and going to another area keeps it.
 - **A map is shown only within ten days of the moment on the slider.**
 - Playing a long period shows about 120 days of it, to keep the number of maps asked for small.
 - A new kind of map layer stays hidden until `layers.ts` has a name for it.
+
+## Weather
+
+One choice above the map sets what the map, the strip and the weather charts show. It is kept in the address as
+`?show=wind`, and "Ocean" is the page without it. `weather.ts` lists the measures: to add one, give it a color scale, a
+way to write it and a line color there.
+
+- **The weather is newer than the tide gauges**, so while it shows, the slider runs on the weather stations' own hours.
+- **Marks that would lie on each other are thinned**, the more notable reading first, and the page says how many more
+  there are to zoom in for. This goes for buoys too. Tide gauges are never thinned.
+- A wind arrow points where the wind goes. A dot means that the station gave no direction.
+- Air temperature has the colors of water temperature, so the two compare. White is fog, and low pressure is light.
+- The strip shows at most 14 stations: one from each stretch of coast, the one with the fewest gaps.
+- The buoy that floats at the Cha'Ba mooring is drawn with it, as one mark.
+- **Warnings are never said to be absent unless the list is under 30 minutes old.** When it is older, the page gives
+  its time. The page asks again every ten minutes while it is looked at.
 
 ## The seafloor
 
