@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Role = Literal["admin"]
+Role = Literal["admin", "viewer"]  # what each may do: handlers/common/auth.py
 UserStatus = Literal["active", "disabled"]
 SectionStatus = Literal["planned", "live"]
 InterviewStatus = Literal["open", "finished"]
@@ -14,6 +14,8 @@ ANSWERS_AT_MOST = 50
 ANSWER_LETTERS = 4000
 QUESTION_LETTERS = 6000
 TITLE_LETTERS = 80
+NAME_LETTERS = 80
+EMAIL = r"^[^@\s<>\"',;:()\[\]\\]+@[^@\s<>\"',;:()\[\]\\]+\.[A-Za-z]{2,}$"
 
 
 class Model(BaseModel):
@@ -36,6 +38,8 @@ class User(Model):
     role: Role
     status: UserStatus
     createdAt: str | None = None
+    invitedAt: str | None = None  # when the last invitation was sent. Accounts made by the script have none.
+    joinedAt: str | None = None  # when they first signed in
 
 
 class AuditEntry(Model):
@@ -154,6 +158,7 @@ class Workspace(Model):
     archived: bool = False
     dashboard: LiveDashboard | None = None
     lastTurnId: str | None = None
+    sharedWith: list[str] = []  # the viewers who may open it, by userId. A viewer is never sent this list.
     revision: int
     updatedAt: str
 
@@ -354,6 +359,11 @@ class UserPatch(Request):
     status: UserStatus
 
 
+class Invitation(Request):
+    name: str = Field(min_length=1, max_length=NAME_LETTERS, pattern=r"\S")
+    email: str = Field(max_length=254, pattern=EMAIL)
+
+
 class AuditList(Model):
     entries: list[AuditEntry]
 
@@ -403,6 +413,7 @@ class WorkspaceRow(Model):
     personName: str
     title: str
     archived: bool
+    sharedWith: list[str] = []
     updatedAt: str
 
 
@@ -418,6 +429,11 @@ class WorkspaceView(Workspace):
 class WorkspacePatch(Request):
     title: str | None = Field(default=None, min_length=1, max_length=TITLE_LETTERS, pattern=r"\S")
     archived: bool | None = None
+
+
+class Share(Request):
+    userId: str
+    shared: bool
 
 
 class Question(Request):
@@ -471,11 +487,11 @@ class DataCatalog(Model):
     sources: list[DataSource]
 
 
-API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, AuditList,
+API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, Invitation, AuditList,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
               MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList,
-              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Question, DashboardChoice,
+              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, Question, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,

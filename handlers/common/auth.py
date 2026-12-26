@@ -6,9 +6,11 @@ so a user cannot change it from the browser. The public site has no accounts: it
 """
 from dataclasses import dataclass
 
-ADMIN = "admin"
-ROLES = (ADMIN,)
+ADMIN = "admin"    # makes workspaces, asks the models, invites people, and reads everything in the console
+VIEWER = "viewer"  # opens the dashboards of the workspaces shared with them, and nothing else
+ROLES = (ADMIN, VIEWER)
 ADMINS = (ADMIN,)
+ANYONE_SIGNED_IN = ROLES  # a route that names this decides for itself what a viewer gets
 
 
 @dataclass(frozen=True)

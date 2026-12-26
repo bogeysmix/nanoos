@@ -3,8 +3,10 @@
 # Cognito emails the invitation (serverless.yml, InviteMessageTemplate) with a temporary password to that address.
 # With NO_EMAIL=1 the account is made and nothing is sent. To send the invitation later:
 #   aws cognito-idp admin-create-user --user-pool-id <pool> --username <email> --message-action RESEND
-# This is how every admin account is made: nobody can sign themselves up.
-# Safe to run again: if the account already exists, it makes sure its row says active admin.
+# This is how every admin account is made: nobody can sign themselves up, and whoever is invited from the console's
+# People page is a viewer. An admin makes workspaces, asks the models (AWS bills for that), invites people and reads everything.
+# Safe to run again: if the account already exists, it makes sure its row says active admin. So this also turns a
+# viewer into an admin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib/stage-stack.sh

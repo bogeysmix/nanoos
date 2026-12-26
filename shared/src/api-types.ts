@@ -208,6 +208,11 @@ export interface InterviewView {
   waiting: boolean;
 }
 
+export interface Invitation {
+  name: string;
+  email: string;
+}
+
 /** React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/). */
 export interface LiveDashboard {
   turnId: string;
@@ -314,6 +319,11 @@ export interface SectionList {
   sections: Section[];
 }
 
+export interface Share {
+  userId: string;
+  shared: boolean;
+}
+
 /** One thing the analyst did on the way to an answer, in the order it happened. */
 export interface Step {
   kind: "thinking" | "note" | "query" | "file" | "dashboard";
@@ -382,9 +392,11 @@ export interface User {
   userId: string;
   name: string;
   email?: string | null;
-  role: "admin";
+  role: "admin" | "viewer";
   status: "active" | "disabled";
   createdAt?: string | null;
+  invitedAt?: string | null;
+  joinedAt?: string | null;
 }
 
 export interface UserList {
@@ -411,6 +423,7 @@ export interface WorkspaceRow {
   personName: string;
   title: string;
   archived: boolean;
+  sharedWith?: string[];
   updatedAt: string;
 }
 
@@ -423,6 +436,7 @@ export interface WorkspaceView {
   archived?: boolean;
   dashboard?: LiveDashboard | null;
   lastTurnId?: string | null;
+  sharedWith?: string[];
   revision: number;
   updatedAt: string;
   turns: Turn[];
