@@ -5,13 +5,13 @@ import { levelColor } from '../colors';
 import { day, hour, useUnits } from '../units';
 import { useWidth } from './useWidth';
 
-interface Props { gauges: TideGauge[]; hourIndex: number; onHour: (hour: number) => void; selected: string; onSelect: (gauge: string) => void }
+interface Props { gauges: TideGauge[]; hourIndex: number; /** The newest hour with readings. */ last: number; onHour: (hour: number) => void; selected: string; onSelect: (gauge: string) => void }
 
 const ROW = 24;
 const GAP = 2;
 
 /** Thirty days of the whole coast at once: a row for each gauge, north at the top. It is also the time slider. */
-export function CoastStrip({ gauges, hourIndex, onHour, selected, onSelect }: Props) {
+export function CoastStrip({ gauges, hourIndex, last, onHour, selected, onSelect }: Props) {
   const units = useUnits();
   const [ref, width] = useWidth<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -37,17 +37,17 @@ export function CoastStrip({ gauges, hourIndex, onHour, selected, onSelect }: Pr
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(() => {
-      if (position.current >= hours - 1) setPlaying(false);
-      else onHour(Math.min(position.current + 3, hours - 1));
+      if (position.current >= last) setPlaying(false);
+      else onHour(Math.min(position.current + 3, last));
     }, 80);
     return () => clearInterval(timer);
-  }, [playing, hours, onHour]);
+  }, [playing, last, onHour]);
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     if (e.type === 'pointermove' && !e.currentTarget.hasPointerCapture(e.pointerId)) return;
     const box = e.currentTarget.getBoundingClientRect();
     setPlaying(false);
-    onHour(Math.min(Math.max(Math.round(((e.clientX - box.left) / box.width) * (hours - 1)), 0), hours - 1));
+    onHour(Math.min(Math.max(Math.round(((e.clientX - box.left) / box.width) * (hours - 1)), 0), last));
     if (e.type === 'pointerdown') {
       e.currentTarget.setPointerCapture(e.pointerId);
       const gauge = rows[Math.floor(((e.clientY - box.top) / box.height) * rows.length)];
@@ -62,13 +62,13 @@ export function CoastStrip({ gauges, hourIndex, onHour, selected, onSelect }: Pr
     <div className="strip">
       <div className="strip-controls">
         <button type="button" className="play" onClick={() => {
-          if (!playing && hourIndex >= hours - 1) onHour(0);
+          if (!playing && hourIndex >= last) onHour(0);
           setPlaying(!playing);
         }}>
           <svg viewBox="0 0 16 16" aria-hidden="true">{playing ? <path d="M3 2h4v12H3zM9 2h4v12H9z" /> : <path d="M3 1.5v13l11-6.5z" />}</svg>
           {playing ? 'Pause' : 'Play 30 days'}
         </button>
-        <p aria-live="off"><b>{hour(now)}</b> Pacific{hourIndex >= hours - 1 && ', the newest hour'}</p>
+        <p aria-live="off"><b>{hour(now)}</b> Pacific{hourIndex >= last && ', the newest hour'}</p>
       </div>
       <div className="strip-grid" style={{ '--rows': rows.length, '--row': `${ROW}px`, '--gap': `${GAP}px` } as React.CSSProperties}>
         <div className="strip-names">
@@ -84,7 +84,7 @@ export function CoastStrip({ gauges, hourIndex, onHour, selected, onSelect }: Pr
             <i className="strip-now" style={{ left }} />
           </div>
           <input type="range" min={0} max={hours - 1} value={hourIndex} aria-label="Time, over the past 30 days" aria-valuetext={`${hour(now)} Pacific`}
-            onChange={(e) => { setPlaying(false); onHour(Number(e.target.value)); }} />
+            onChange={(e) => { setPlaying(false); onHour(Math.min(Number(e.target.value), last)); }} />
           <div className="strip-dates" aria-hidden="true">
             {ticks.map((t) => <span key={t} style={{ left: `${t * 100}%` }}>{day(start + Math.round((t * 29.96 * DAY) / HOUR) * HOUR)}</span>)}
           </div>

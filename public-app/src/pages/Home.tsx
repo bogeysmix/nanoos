@@ -23,7 +23,8 @@ function Conditions() {
   const now = useMemo(() => coastNow(gauges, Date.now()), [tides.data]);
 
   const [hourChosen, setHour] = useState<number | null>(null);
-  const hourIndex = hourChosen ?? Math.max(lastHour(gauges), 0);
+  const last = Math.max(lastHour(gauges), 0);
+  const hourIndex = hourChosen ?? last;
   const [gaugeChosen, setGauge] = useState<string | null>(null);
   const highest = gauges.reduce<typeof gauges[number] | undefined>((a, b) => ((b.latest.anomaly ?? -9) > (a?.latest.anomaly ?? -9) ? b : a), undefined);
   const gauge = gauges.find((g) => g.id === gaugeChosen) ?? highest;
@@ -75,7 +76,7 @@ function Conditions() {
         </section>
         {tides.error && <div className="deck-note"><Loadable loading={false} error={tides.error}>{null}</Loadable></div>}
         <CoastView gauges={gauges} gliders={shown} mooring={mooring} hourIndex={hourIndex} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
-        {gauges.length > 0 && <CoastStrip gauges={gauges} hourIndex={hourIndex} onHour={setHour} selected={gauge?.id ?? ''} onSelect={setGauge} />}
+        {gauges.length > 0 && <CoastStrip gauges={gauges} hourIndex={hourIndex} last={last} onHour={setHour} selected={gauge?.id ?? ''} onSelect={setGauge} />}
       </div>
 
       <div className="wrap panels">
