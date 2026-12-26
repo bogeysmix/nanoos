@@ -70,13 +70,16 @@ def span(item):
         start, step = parse(item["startAt"]), timedelta(hours=item.get("stepHours") or 1)
         times = [iso(start + step * at) for at in (min((f[0] for f in found), default=None),
                                                    max((f[-1] for f in found), default=None)) if at is not None]
-        return {"since": times[0], "until": times[1], "readings": sum(map(len, found))} if times else None
+        return {"since": times[0], "until": times[1], "readings": sum(map(len, found)),
+                "fields": [name for name, value in item.items() if isinstance(value, list) and _numbers(value)]} if times else None
     rows = next((value for value in item.values() if isinstance(value, list) and value
                  and isinstance(value[0], dict) and "at" in value[0]), None)
     if not rows:
         return None
     count = sum(len(_numbers(value)) for row in rows for value in row.values() if isinstance(value, list))
-    return {"since": rows[0]["at"], "until": rows[-1]["at"], "readings": count}
+    return {"since": rows[0]["at"], "until": rows[-1]["at"], "readings": count,
+            "fields": list(dict.fromkeys(name for row in rows for name, value in row.items()
+                                         if isinstance(value, list) and _numbers(value)))}
 
 
 def _spans_of(files, entries):
@@ -96,16 +99,24 @@ def _total(entries):
 @router.route("GET", "/admin/inventory", ADMINS, returns=Inventory)
 def read_inventory(_principal, _store, _params, _body, _query):
     """How much of everything there is, and which dates it covers."""
-    files = get_files()
+    return held(get_files())
+
+
+def items_by_source(files):
+    return _items(files, _entries(files))
+
+
+def held(files):
+    """Every source with its stations, their dates and how much there is."""
     entries = _entries(files)
     items, spans, by_source = _items(files, entries), _spans_of(files, entries), {}
     for entry in entries:
         by_source.setdefault(_source_of(entry["key"]), []).append(entry)
     sources = []
-    for source, held in by_source.items():
+    for source, mine in by_source.items():
         if source is None:
             continue
-        days = sorted(entry["key"].rsplit("/", 1)[1].removesuffix(".json") for entry in held if entry["key"].startswith("maps/"))
+        days = sorted(entry["key"].rsplit("/", 1)[1].removesuffix(".json") for entry in mine if entry["key"].startswith("maps/"))
         stations = []
         for item in items.get(source, []):
             key = f"history/{source}/{item['id']}.json"
@@ -117,9 +128,9 @@ def read_inventory(_principal, _store, _params, _body, _query):
                      for key, found in spans.items() if _source_of(key) == source and key not in known]
         since = [f"{days[0]}T00:00:00Z"] if days else [s["since"] for s in stations if s.get("since")]
         until = [f"{days[-1]}T00:00:00Z"] if days else [s["until"] for s in stations if s.get("until")]
-        folders = sorted({entry["key"].split("/")[0] for entry in held})
+        folders = sorted({entry["key"].split("/")[0] for entry in mine})
         sources.append({
-            "id": source, "title": about(source)["title"], **_total(held),
+            "id": source, "title": about(source)["title"], **_total(mine),
             "since": min(since, default=None), "until": max(until, default=None),
             "mapDays": len(days), "readings": sum(s.get("readings", 0) for s in stations), "items": stations,
             "places": [f"panels/{source}.json" if folder == "panels" else f"{folder}/{source}/" for folder in folders],
