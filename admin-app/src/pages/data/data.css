@@ -1,6 +1,6 @@
 /* The Data page: what we have, and the file browser. The colors come from shared/src/styles.css. */
-.data-tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--line); }
-.data-tabs a { padding: 0.5rem 0; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--ink-soft); font-weight: 600; text-decoration: none; }
+.data-tabs { display: flex; gap: clamp(0.75rem, 4vw, 1.5rem); border-bottom: 1px solid var(--line); }
+.data-tabs a { white-space: nowrap; font-size: clamp(0.875rem, 4vw, 1rem); padding: 0.5rem 0; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--ink-soft); font-weight: 600; text-decoration: none; }
 .data-tabs a:hover { color: var(--ink); }
 .data-tabs a.active { color: var(--ink); border-color: var(--action); }
 

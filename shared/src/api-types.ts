@@ -338,6 +338,37 @@ export interface MooringPanel {
   items: Mooring[];
 }
 
+export interface Network {
+  nodes: NetworkNode[];
+  links: NetworkLink[];
+}
+
+export interface NetworkLink {
+  start: string;
+  end: string;
+  kind: "provides" | "station" | "measures" | "feeds" | "near";
+  km?: number | null;
+  same?: boolean;
+}
+
+export interface NetworkNode {
+  id: string;
+  kind: "provider" | "source" | "station" | "measure" | "dashboard" | "site";
+  name: string;
+  about?: string;
+  measures?: string[];
+  lat?: number | null;
+  lon?: number | null;
+  since?: string | null;
+  until?: string | null;
+  readings?: number;
+  mapDays?: number;
+  bytes?: number;
+  file?: string | null;
+  url?: string | null;
+  workspace?: string | null;
+}
+
 export interface OpenFile {
   key: string;
   bytes: number;

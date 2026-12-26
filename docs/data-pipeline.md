@@ -84,6 +84,11 @@ The one-year file of a glider line is counted back from its own newest dive.
 bucket: folders, files, and what is inside a file, with maps and time series drawn (`handlers/inventory.py`). Admins
 only, and it only reads. A download link lasts five minutes.
 
+`How it connects` draws all of it as a network (`handlers/network.py`): who provides each source, its stations, what
+they measure, which stations of two sources stand within 40 km of each other, and which dashboards and public pages read
+them. Every link is worked out from the collected files, the public routes and the dashboards' own queries, so a new
+source joins by itself. A new kind of measurement needs a word in `MEASURES` there, and a color in `networkScene.ts`.
+
 ## When something fails
 
 - Each station is collected separately. One that fails keeps yesterday's data and the rest update.
