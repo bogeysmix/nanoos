@@ -36,7 +36,7 @@ SHOWN_ROWS, SHOWN_CELL = 8, 60             # of a result, to the person
 TOLD_ROWS, TOLD_LETTERS = 80, 8_000        # of a result, to the model
 FILE_LETTERS = 6_000
 TURNS_REMEMBERED = 12
-FOLDERS = ("raw/", "panels/", "history/", "maps/")
+FOLDERS = ("raw/", "panels/", "history/", "years/", "daily/", "maps/")
 NAME = re.compile(r"[A-Za-z_]\w{0,40}")
 OUT_OF_ROOM = "The answer ran longer than one reply can be. Ask for a smaller step."
 REFUSED = "The model declined to answer this. Try putting it another way, or choose another model."
@@ -158,7 +158,7 @@ class Tools:
     def _file(self, ask):
         path, start = _text(ask, "path", 500), max(0, int(ask.get("start") or 0))
         if not path.startswith(FOLDERS) or ".." in path:
-            raise ToolProblem("paths start with raw/, panels/, history/ or maps/")
+            raise ToolProblem("paths start with raw/, panels/, history/, years/, daily/ or maps/")
         if path.endswith("/"):
             keys = self.files.list(path)
             deeper = sorted({path + key[len(path):].split("/")[0] + ("/" if "/" in key[len(path):] else "") for key in keys})
