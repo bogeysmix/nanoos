@@ -7,6 +7,7 @@ from handlers.common.store import FixtureStore
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import LocalFiles, write_panel
 from handlers.ingest.run import SOURCES
+from handlers.publication_list import KNOWN
 from handlers.warehouse import QueryError, Warehouse
 
 BUOY = {"id": "b1", "name": "Buoy 1", "lat": 46.1, "lon": -124.5, "newestDataAt": "2026-12-25T02:00:00Z",
@@ -107,3 +108,14 @@ def test_five_years_of_days_are_a_table_of_their_own(files, house):
         ["Buoy One", "2022-01-01", 1.5, 2.5], ["Buoy One", "2022-01-03", 4.0, 9.1]]
     table = next(t for source in house.catalog() for t in source["tables"] if t["name"] == "buoys_daily")
     assert "five years" in table["about"] and "highest hour" in table["meanings"]["waveHeightMax"]
+
+
+def test_the_hall_of_fame_can_be_asked_about_without_who_added_what(house):
+    house.store.put("publications", {"publicationId": "p1", "title": "New", "authors": ["Ann", "Bo"], "year": 2026, "kind": "article",
+                                     "url": "https://a.example", "addedBy": "Secret Name"})
+    house.store.put("publications", {**KNOWN[0], "hidden": True})
+    answer = house.query("SELECT * FROM publications ORDER BY year DESC")
+    assert answer["rows"][0][answer["columns"].index("authors")] == "Ann; Bo" and len(answer["rows"]) == len(KNOWN)
+    assert "Secret" not in str(answer) and KNOWN[0]["publicationId"] not in str(answer["rows"])
+    entry = next(source for source in house.catalog() if source["id"] == "publications")
+    assert entry["tables"][0]["meanings"]["summary"] and house.catalog()[-1]["id"] == "pipeline"

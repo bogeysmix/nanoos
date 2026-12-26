@@ -29,6 +29,7 @@ TABLES = {
     "links": ("linkId", None),
     "usage": ("userId", "usageId"),
     "todos": ("todoId", None),
+    "publications": ("publicationId", None),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 

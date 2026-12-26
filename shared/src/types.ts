@@ -6,3 +6,4 @@ export type { DashboardData, DataCatalog, DataSource, DataTable, IngestRunList, 
 export type { Buoy, BuoyPanel, Camera, CameraList, Catalog, MapField, MapLayer, MapLayerList } from './api-types';
 export type { Todo, TodoList } from './api-types';
 export type { FileFolder, FileLink, FolderEntry, Inventory, InventoryItem, InventorySource, OpenFile } from './api-types';
+export type { NewPublication, Publication, PublicationDraft, PublicationWall } from './api-types';

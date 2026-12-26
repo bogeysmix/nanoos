@@ -13,12 +13,14 @@ import { Viewer } from './pages/share/Viewer';
 
 // Loaded when they are opened, so the rest of the console stays light on a phone.
 const Workspaces = lazy(() => import('./pages/workspace/Workspaces').then((page) => ({ default: page.Workspaces })));
+const HallOfFame = lazy(() => import('./pages/fame/HallOfFame').then((page) => ({ default: page.HallOfFame })));
 const Files = lazy(() => import('./pages/data/Files').then((page) => ({ default: page.Files })));
 
 const PAGES = [
   { to: '/', name: 'Overview' },
   { to: '/workspace', name: 'Workspace' },
   { to: '/data', name: 'Data' },
+  { to: '/hall-of-fame', name: 'Hall of fame' },
   { to: '/interview', name: 'Interview' },
   { to: '/todo', name: 'To-do' },
   { to: '/people', name: 'People' },
@@ -42,6 +44,7 @@ function Console() {
           <Route path="/workspace/:workspaceId?" element={<Workspaces />} />
           <Route path="/data" element={<Data />} />
           <Route path="/data/files/*" element={<Files />} />
+          <Route path="/hall-of-fame" element={<HallOfFame />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/todo" element={<Todos />} />

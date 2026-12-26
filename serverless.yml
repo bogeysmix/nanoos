@@ -58,6 +58,7 @@ provider:
     LINKS_TABLE: !Ref LinksTable
     USAGE_TABLE: !Ref UsageTable
     TODOS_TABLE: !Ref TodosTable
+    PUBLICATIONS_TABLE: !Ref PublicationsTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -96,6 +97,7 @@ provider:
             - !GetAtt LinksTable.Arn
             - !GetAtt UsageTable.Arn
             - !GetAtt TodosTable.Arn
+            - !GetAtt PublicationsTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -412,6 +414,21 @@ resources:
           - { AttributeName: todoId, AttributeType: S }
         KeySchema:
           - { AttributeName: todoId, KeyType: HASH }
+
+    # What is added to the hall of fame, and what was taken down (handlers/publications.py).
+    PublicationsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Publications-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: publicationId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: publicationId, KeyType: HASH }
 
     # Public links: from the random word in the address to the workspace it shows (handlers/dashboards.py).
     LinksTable:

@@ -812,6 +812,151 @@
         }
       }
     },
+    "/admin/publications": {
+      "get": {
+        "operationId": "list_publications",
+        "summary": "Every publication, newest first, also the ones that were taken down.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationWall"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_publication",
+        "summary": "Put up a tile.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationWall"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPublication"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/publications/lookup": {
+      "post": {
+        "operationId": "look_up_publication",
+        "summary": "Read a link or DOI and suggest what to put on its tile. Stores nothing.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationDraft"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationLink"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/publications/{publicationId}": {
+      "patch": {
+        "operationId": "change_publication",
+        "summary": "Take a tile down, or put it back.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationWall"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationPatch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/summary": {
       "get": {
         "operationId": "summary",
@@ -4263,6 +4408,103 @@
         "title": "NewComparison",
         "type": "object"
       },
+      "NewPublication": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 400,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Authors",
+            "type": "array"
+          },
+          "year": {
+            "maximum": 2100,
+            "minimum": 1900,
+            "title": "Year",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "conference",
+              "thesis",
+              "dataset",
+              "talk",
+              "story"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "venue": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Venue",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 1000,
+            "pattern": "^https://[^\\s\\\"'<>\\\\]+$",
+            "title": "Url",
+            "type": "string"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^10\\.\\d{4,9}/\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Doi"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "pattern": "^https://[^\\s\\\"'<>\\\\]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "authors",
+          "year",
+          "kind",
+          "url"
+        ],
+        "title": "NewPublication",
+        "type": "object"
+      },
       "NewTodo": {
         "additionalProperties": false,
         "properties": {
@@ -4574,6 +4816,281 @@
           "picture"
         ],
         "title": "PictureOf",
+        "type": "object"
+      },
+      "Publication": {
+        "description": "One tile in the hall of fame (handlers/publications.py).",
+        "properties": {
+          "publicationId": {
+            "title": "Publicationid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "conference",
+              "thesis",
+              "dataset",
+              "talk",
+              "story"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "venue": {
+            "default": "",
+            "title": "Venue",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Doi"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Credit"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "addedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Addedat"
+          },
+          "addedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Addedby"
+          }
+        },
+        "required": [
+          "publicationId",
+          "title",
+          "authors",
+          "year",
+          "kind",
+          "url"
+        ],
+        "title": "Publication",
+        "type": "object"
+      },
+      "PublicationDraft": {
+        "description": "What was found at a link, for a person to check. `note` says what was not.",
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Year"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "conference",
+              "thesis",
+              "dataset",
+              "talk",
+              "story"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "venue": {
+            "title": "Venue",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Doi"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          }
+        },
+        "required": [
+          "title",
+          "authors",
+          "kind",
+          "venue",
+          "url",
+          "summary"
+        ],
+        "title": "PublicationDraft",
+        "type": "object"
+      },
+      "PublicationLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "maxLength": 1000,
+            "minLength": 4,
+            "pattern": "\\S",
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "PublicationLink",
+        "type": "object"
+      },
+      "PublicationPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hidden"
+        ],
+        "title": "PublicationPatch",
+        "type": "object"
+      },
+      "PublicationWall": {
+        "properties": {
+          "lead": {
+            "title": "Lead",
+            "type": "string"
+          },
+          "publications": {
+            "items": {
+              "$ref": "#/components/schemas/Publication"
+            },
+            "title": "Publications",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lead",
+          "publications"
+        ],
+        "title": "PublicationWall",
         "type": "object"
       },
       "QueryResult": {
