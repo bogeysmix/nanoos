@@ -3,7 +3,7 @@
 Read by /public/catalog and by the data chat. A new source needs an entry here: a test checks.
 `kind` says how it is stored: a "panel" has a file per source and a year per item, a "map" has a file per day.
 """
-from handlers.ingest import buoys, gliders, tide_gauges
+from handlers.ingest import buoys, flood_days, gliders, oisst, tide_gauges, waves
 from handlers.ingest.maps import LAYERS
 
 _HOURLY = "Lists hold one mean per hour, or per UTC day where stepHours is 24, beginning at startAt (UTC); null is a gap."
@@ -18,11 +18,12 @@ _FIELD = {
 }
 
 
-def _map(layer_id, measures, url, caveats, value):
-    layer = next(layer for layer in LAYERS if layer.ID == layer_id)
+def _map(layer_id, measures, url, caveats, value, **fields):
+    layer = next(layer for layer in (*LAYERS, oisst.MAP, waves.MAP) if layer.ID == layer_id)
+    normal = f"Normal is {layer.baseline}. " if layer.baseline else ""
     return {"id": layer.ID, "title": layer.title, "kind": "map", "measures": measures, "provider": layer.source,
-            "url": url, "caveats": f"Normal is {layer.baseline}. {caveats}",
-            "fields": {**_FIELD, "values": _FIELD["values"] + value}}
+            "url": url, "caveats": normal + caveats,
+            "fields": {**_FIELD, "values": _FIELD["values"] + value, **fields}}
 
 
 CATALOG = [
@@ -81,4 +82,57 @@ CATALOG = [
          "The normal is one long-term mean, so the ordinary seasonal rise and fall is included. Satellite passes are days "
          "apart, and readings close to shore are the least certain. Some days are missing. Recent days are revised.",
          "Metres above normal"),
+    {
+        "id": "flood-days", "title": "Coastal flood days", "kind": "panel",
+        "measures": f"Days on which the water passed NOAA's flood levels at {len(flood_days.STATIONS)} tide gauges, back "
+                    "to 1920 at the oldest",
+        "provider": "NOAA CO-OPS", "url": "https://tidesandcurrents.noaa.gov/high-tide-flooding/",
+        "caveats": "Counted at the gauge from the day's highest water. It does not include waves running up a beach, and "
+                   "does not say that a street flooded. Sea level rise makes later years flood more easily. NOAA adds "
+                   "a month once it is verified, so the newest weeks are missing. Compare daysMeasured before comparing "
+                   "years. Five gauges have no flood levels and are left out.",
+        "fields": {"levels": "height of the minor, moderate and major flood level, metres above mean sea level",
+                   "years": "one entry per calendar year: days that reached the minor, moderate and major level (a "
+                            "moderate day is also counted as minor), and daysMeasured",
+                   "floods": "every flood day: date, the highest level reached, and height, the day's highest water in "
+                             "metres above mean sea level",
+                   "outlook": "NOAA's expected number of minor flood days, low to high, for the 12 months from May of "
+                              "year to April of the next",
+                   "firstDataAt": "the first measured day",
+                   "daysThisYear": "minor flood days so far in the newest measured year"},
+    },
+    {
+        "id": "wave-forecast", "title": "Wave forecast", "kind": "panel",
+        "measures": f"Forecast waves at {len(waves.STATIONS)} buoys, hour by hour for 16 days",
+        "provider": "NOAA GFS-Wave", "url": "https://polar.ncep.noaa.gov/waves/",
+        "caveats": "A forecast, not a measurement, and much less certain after about a week. newestDataAt is when the "
+                   "forecast was issued. Only the newest forecast is kept. The model is coarse near the shore and "
+                   "among islands.",
+        "fields": {"waveHeight": "significant wave height, metres, one per hour from startAt (UTC)",
+                   "wavePeriod": "peak period of the largest wave system, seconds, one per hour",
+                   "waveDirection": "where the largest wave system comes from, degrees clockwise from north, one per hour",
+                   "issuedAt": "when the forecast begins (UTC)"},
+    },
+    _map(waves.MAP.ID, "The highest waves forecast for each day, 16 days ahead", "https://polar.ncep.noaa.gov/waves/",
+         "A forecast, not a measurement, and much less certain after about a week. Days are UTC. Its dates run into the "
+         "future. A day in the past keeps the last forecast made for it.",
+         "Metres: the highest of the day's three-hourly significant wave heights", issuedAt="when the forecast began (UTC)"),
+    _map(oisst.MAP.ID, "How much warmer or cooler than normal the sea surface was, month by month since September 1981",
+         "https://coastwatch.pfeg.noaa.gov/erddap/griddap/ncdcOisst21Agg_LonPM180.html",
+         "Its date is the first of the month. The sea has warmed since the normal was measured, so recent years "
+         "read warmer than in the daily maps, which use a later normal: do not mix the two. The newest month is the mean "
+         "so far. From October 1992 to September 1997 the server has only about half of the days.",
+         "Degrees C above normal"),
+    {
+        "id": oisst.PANEL, "title": "Sea surface temperature since 1981", "kind": "panel",
+        "measures": "Monthly mean sea surface temperature near the shore, averaged along four stretches of coast",
+        "provider": "NOAA OISST v2.1",
+        "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/ncdcOisst21Agg_LonPM180.html",
+        "caveats": f"Averages of the cells within about 120 km of the shore. Normal is {oisst.MAP.baseline}. The sea has "
+                   "warmed since then. The newest month is the mean so far: see days. From October 1992 to September "
+                   "1997 the server has only about half of the days.",
+        "fields": {"months": "one entry per month: month (as 1997-12), temperature in degrees C, anomaly in degrees C "
+                             "above normal, and days, how many daily maps went into it",
+                   "south": "southern edge of the stretch, latitude", "north": "northern edge, latitude"},
+    },
 ]

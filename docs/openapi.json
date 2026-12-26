@@ -1355,6 +1355,27 @@
         }
       }
     },
+    "/public/panels/flood-days": {
+      "get": {
+        "operationId": "flood_days",
+        "summary": "Days with coastal flooding at each tide gauge that has flood levels, for as long as it has measured.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloodPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/gliders": {
       "get": {
         "operationId": "gliders",
@@ -1376,6 +1397,27 @@
         }
       }
     },
+    "/public/panels/sst-since-1981": {
+      "get": {
+        "operationId": "sea_since_1981",
+        "summary": "Monthly sea surface temperature along four stretches of coast. ?box= does nothing here: there are only four.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeaPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/tide-gauges": {
       "get": {
         "operationId": "tide_gauges",
@@ -1390,6 +1432,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TideGaugePanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/wave-forecast": {
+      "get": {
+        "operationId": "wave_forecast",
+        "summary": "Forecast waves at each buoy, hour by hour for 16 days.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaveForecastPanel"
                 }
               }
             }
@@ -2609,6 +2672,18 @@
             "title": "Height",
             "type": "integer"
           },
+          "issuedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Issuedat"
+          },
           "values": {
             "items": {
               "anyOf": [
@@ -2639,7 +2714,7 @@
         "type": "object"
       },
       "MapLayer": {
-        "description": "`baseline` says what \"normal\" is. `dates` are the days there is a map for, oldest first.",
+        "description": "`baseline` says what \"normal\" is, and is empty where the values are not differences from one. `dates` are the\ndays there is a map for, oldest first. Where `every` is \"month\", each is the first of its month. `issuedAt` is only\nfor a forecast, whose dates run into the future.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2660,6 +2735,25 @@
           "baseline": {
             "title": "Baseline",
             "type": "string"
+          },
+          "every": {
+            "enum": [
+              "day",
+              "month"
+            ],
+            "title": "Every",
+            "type": "string"
+          },
+          "issuedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuedat"
           },
           "newestDataAt": {
             "anyOf": [
@@ -2686,6 +2780,8 @@
           "unit",
           "source",
           "baseline",
+          "every",
+          "issuedAt",
           "newestDataAt",
           "dates"
         ],
