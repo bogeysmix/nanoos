@@ -87,22 +87,25 @@ A push straight to `main` deploys too. If two merges land close together they de
 3. In the project's settings, keep **pass secrets to builds from forked pull requests off**. This repository is
    public: with that on, anyone could open a pull request that reads the AWS keys.
 
-## Putting it on a domain
+## The domain
 
-Until this is done, production runs on its own `cloudfront.net` addresses and everything works.
+| Address | What is there |
+|---|---|
+| https://pnwocean.org | The public site. `www.` and the site's `cloudfront.net` address redirect here |
+| https://admin.pnwocean.org | The admin console |
 
-1. Register the domain, or have a subdomain delegated, and make a Route 53 hosted zone for it.
-2. Make the certificate:
+The name is `ROOT_DOMAIN` in `stage-config.js`. A deploy makes the DNS records itself. Two things were made once, by hand:
+
+1. The domain, registered in Route 53, which also made its hosted zone.
+2. The certificate, in its own stack:
 
    ```
-   aws cloudformation deploy --region us-east-1 --stack-name nanoos-edge-cert-prod \
+   aws cloudformation deploy --region us-east-1 --stack-name nanoos-edge-certificate \
      --template-file infra/edge-certificate-stack.yml \
-     --parameter-overrides RootDomain=example.org Kind=prod HostedZoneId=ZONE_ID
+     --parameter-overrides RootDomain=pnwocean.org HostedZoneId=ZONE_ID
    ```
 
-3. Put the domain and the certificate's ARN (`PROD_EDGE_CERT_ARN`) at the top of `stage-config.js` and deploy.
-
-The public site is then at the domain itself and the console at `admin.` in front of it.
+   `serverless.yml` finds it by its export name. AWS renews it by itself as long as its DNS records stay.
 
 ## The interview
 

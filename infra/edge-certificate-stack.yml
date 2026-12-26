@@ -1,30 +1,27 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   NANOOS dashboard - CloudFront certificate. MUST be deployed in us-east-1 (CloudFront only reads
-  certificates from there). Made once by hand for each Kind: README, "Putting it on a domain".
+  certificates from there). Made once by hand: README, "The domain".
 Parameters:
   RootDomain: { Type: String, Description: "e.g. example.org" }
-  Kind: { Type: String, AllowedValues: [prod, preview] }
   HostedZoneId: { Type: AWS::Route53::HostedZone::Id }
-Conditions:
-  IsProd: !Equals [!Ref Kind, prod]
 Resources:
   Certificate:
     Type: AWS::CertificateManager::Certificate
     DeletionPolicy: Retain
     Properties:
-      # prod: the domain itself, www. and admin.      preview: *.preview.
-      DomainName: !If [IsProd, !Ref RootDomain, !Sub "*.preview.${RootDomain}"]
-      SubjectAlternativeNames: !If [IsProd, [!Sub "www.${RootDomain}", !Sub "admin.${RootDomain}"], !Ref "AWS::NoValue"]
+      DomainName: !Ref RootDomain
+      SubjectAlternativeNames: [!Sub "www.${RootDomain}", !Sub "admin.${RootDomain}"]
       ValidationMethod: DNS
       # Every name on the certificate needs its own entry here, or the stack waits for ever
       # for a validation record nobody creates.
-      DomainValidationOptions: !If
-        - IsProd
-        - - { DomainName: !Ref RootDomain, HostedZoneId: !Ref HostedZoneId }
-          - { DomainName: !Sub "www.${RootDomain}", HostedZoneId: !Ref HostedZoneId }
-          - { DomainName: !Sub "admin.${RootDomain}", HostedZoneId: !Ref HostedZoneId }
-        - - { DomainName: !Sub "*.preview.${RootDomain}", HostedZoneId: !Ref HostedZoneId }
+      DomainValidationOptions:
+        - { DomainName: !Ref RootDomain, HostedZoneId: !Ref HostedZoneId }
+        - { DomainName: !Sub "www.${RootDomain}", HostedZoneId: !Ref HostedZoneId }
+        - { DomainName: !Sub "admin.${RootDomain}", HostedZoneId: !Ref HostedZoneId }
 Outputs:
+  # serverless.yml reads the certificate by this name. Its ARN holds the AWS account number, so it is never
+  # written into this public repository. AWS refuses to delete this stack while production uses the export.
   CertificateArn:
     Value: !Ref Certificate
+    Export: { Name: nanoos-edge-certificate-arn }
