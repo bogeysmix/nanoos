@@ -113,7 +113,7 @@ export function LiveVideo({ src, label, on, loop, small = false, onState, video 
   }, [active, src, small, loop]);
 
   return (
-    <video muted playsInline aria-label={label || undefined} aria-hidden={!label} data-shown={shown} ref={(element) => {
+    <video muted playsInline crossOrigin="anonymous" aria-label={label || undefined} aria-hidden={!label} data-shown={shown} ref={(element) => {
       own.current = element;
       if (typeof video === 'function') video(element);
       else if (video) video.current = element;
