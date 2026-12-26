@@ -928,7 +928,7 @@
     "/public/cameras": {
       "get": {
         "operationId": "cameras",
-        "summary": "Beach cameras, each with a link to its own page.",
+        "summary": "Beach cameras, each with its live video stream and a link to its own page.",
         "x-roles": [],
         "security": [],
         "parameters": [],
@@ -1538,6 +1538,10 @@
             "title": "Url",
             "type": "string"
           },
+          "stream": {
+            "title": "Stream",
+            "type": "string"
+          },
           "credit": {
             "title": "Credit",
             "type": "string"
@@ -1550,6 +1554,7 @@
           "lat",
           "lon",
           "url",
+          "stream",
           "credit"
         ],
         "title": "Camera",
