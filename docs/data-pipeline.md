@@ -4,7 +4,7 @@ Once a day, at 13:00 UTC (5 or 6 in the morning on the west coast), one Lambda p
 
 ```
 data server -> raw file in S3 -> panel file in S3   -> /public/panels/<source>          -> public site
-                              -> history file in S3 -> /public/history/<source>/<item>
+                              -> history files in S3 -> /public/history/<source>/<item>, and any ?from=&to=
                               -> map file in S3     -> /public/maps/<layer>/<date>
                               -> latest reading and run log in DynamoDB
 ```
@@ -14,6 +14,9 @@ data server -> raw file in S3 -> panel file in S3   -> /public/panels/<source>  
 | Exactly what each server sent, compressed | S3, `raw/<source>/<date>/` | NOAA revises recent readings and deployments disappear, so this is our record |
 | What the site draws, one file per source | S3, `panels/<source>.json` | One small read per page view, however long the history |
 | The past year of each station, in the same shape as its panel item | S3, `history/<source>/<item>.json` | Read only when someone looks further back |
+| Every hour of one calendar year | S3, `years/<source>/<item>/<year>.json` | For any period of up to three months |
+| Five years, one value per UTC day | S3, `daily/<source>/<item>.json` | For longer periods. Not for gliders |
+| When a source's first stored reading is from | S3, `coverage/<source>.json` | Shown in `/public/catalog` |
 | One day of one map layer | S3, `maps/<layer>/<date>.json` | The page loads one day at a time |
 | The newest good reading per station | DynamoDB `Readings` | For a map |
 | How each run went, for 90 days | DynamoDB `Runs`, shown by `/admin/ingest-runs` | To see what failed and why |
@@ -26,8 +29,8 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 
 | Source | Server | What we keep | Worth knowing |
 |---|---|---|---|
-| `tide-gauges` | NOAA CO-OPS | 23 gauges from Washington to San Diego, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so hours are averaged from 6-minute preliminary readings |
-| `chaba-surface-temperature` | UW (`nwem.apl.uw.edu`, dataset `chaba_ctd_nrt`) | A year of hourly surface temperature | The 1.0 m sensor has no good readings. The 1.5 m sensor does, up to 2026-11-17 |
+| `tide-gauges` | NOAA CO-OPS | 23 gauges from Washington to San Diego, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so the newest weeks are averaged from 6-minute preliminary readings. Older hours come from NOAA's checked record, and where it has a gap so do we: a faulty sensor read over a metre high at San Francisco in spring 2024 |
+| `chaba-surface-temperature` | UW (`nwem.apl.uw.edu`, dataset `chaba_ctd_nrt`) | A year of hourly surface temperature | The 1.0 m sensor has no good readings. The 1.5 m sensor does, up to 2026-11-17. Years before 2025 come from two older datasets |
 | `gliders` | IOOS (`gliders.ioos.us`) | Each line's newest 90 days, temperature by depth every 12 hours | NANOOS's copy of these is months behind. Deployments are found by their description, never by a fixed name. Scripps does not say which line its gliders fly, so its four California lines are found by where a glider went. Its gliders that run along the shore between lines are not collected |
 | `buoys` | NOAA CoastWatch's copy of NDBC (`cwwcNDBCMet`) | 31 buoys, 30 days, hourly: water temperature and wave height | St Georges and Stonewall Bank send no water temperature, Oregon offshore's stopped 2026-09-23, and Cape Mendocino has been silent since 2026-11-08 |
 | `sst-anomaly` | NOAA CoastWatch (`jplMURSST41anom1day`) | A daily map, 0.05 degree cells, 32 to 50 N and 132 to 117 W | "Normal" is the 2003 to 2014 average for the day of the year. The newest map is about 3 days old |
@@ -46,16 +49,29 @@ one-minute photos needs a WebCOOS account and token.
 `?box=west,south,east,north` on a panel or a map answers with only the stations, or the cells, inside it. The areas a
 visitor can choose are the public site's business: the data does not name them.
 
-## The past year
+## Any period
 
-Each daily run lays its fresh window over the stored year, so history grows by itself. To fill the year at once, run
-each source once with `"backfill": true`. That leaves the panels alone and is safe to repeat. Maps only read the days
-they are missing. If a map backfill runs out of time it is logged as `partial`, and the automatic retry goes on from there.
+`?from=2023-01-01&to=2023-03-31` on a panel or a station's history answers with those UTC days, both included, in the
+same shape. Up to 92 days come hourly. Longer periods come as one mean per day, with `stepHours: 24` and the day's
+highest hour in `anomalyMax` and `waveHeightMax`, because a daily mean hides a storm surge. Glider lines keep dated
+columns, thinned to 750 at most.
+
+## Up to five years of history
+
+Each daily run lays its fresh window over what is stored, so history grows by itself. To fill five years at once, run
+each source with `"backfill": true`. That leaves the panels alone and is safe to repeat.
+
+- Gliders take minutes a line, so run them a line at a time: `{"source":"gliders","backfill":true,"item":"la-push"}`.
+- Five years of temperature maps take most of an hour. A run stops before the Lambda does and is logged as `partial`.
+  The automatic retry goes on from there, twice. Run it again until it is `ok`.
+
+How far back it goes depends on the provider: five years for the gauges, most buoys, both maps and the California glider
+lines. The Washington Shelf line starts in 2022, and Cha'Ba only had a sensor near the surface in some summers.
 
 To change a map layer's area, edit `LAYERS` in `maps.py` and run its backfill: days stored with another grid are
 drawn again. Until then each day still carries its own west, north, width and height.
 
-Glider history is a year counted back from each line's own newest dive.
+The one-year file of a glider line is counted back from its own newest dive.
 
 ## Looking at it
 
@@ -76,13 +92,13 @@ only, and it only reads. A download link lasts five minutes.
 ```
 npm run ingest                     # every source, into .data/ on your computer
 npm run ingest -- gliders          # one source
-npm run ingest -- --backfill       # the past year of everything
+npm run ingest -- --backfill       # the past five years of everything: hours, and gigabytes of maps
 aws lambda invoke --function-name nanoos-prod-ingest --invocation-type Event \
   --cli-binary-format raw-in-base64-out --payload '{"source":"gliders"}' /dev/null
 ```
 
 A new stage has no data until the first scheduled run, or until you run the last command once per source. Use
-`{"source":"gliders","backfill":true}` there for the past year.
+`{"source":"gliders","backfill":true}` there for the past five years.
 
 ## Adding a source
 

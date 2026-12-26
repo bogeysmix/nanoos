@@ -6,7 +6,7 @@ Read by /public/catalog and by the data chat. A new source needs an entry here: 
 from handlers.ingest import buoys, gliders, tide_gauges
 from handlers.ingest.maps import LAYERS
 
-_HOURLY = "Lists hold one mean per hour beginning at startAt (UTC); null is a gap."
+_HOURLY = "Lists hold one mean per hour, or per UTC day where stepHours is 24, beginning at startAt (UTC); null is a gap."
 _FIELD = {
     "date": "the day of the map, UTC",
     "values": "one list for the whole map, row by row from the north, each row west to east; null is land or no data. ",
@@ -36,7 +36,8 @@ CATALOG = [
                    "it includes weather, season and sea level rise.",
         "fields": {"observed": f"water level, metres above mean sea level. {_HOURLY}",
                    "predicted": f"predicted tide, metres above mean sea level. {_HOURLY}",
-                   "anomaly": f"observed minus predicted, metres. {_HOURLY}"},
+                   "anomaly": f"observed minus predicted, metres. {_HOURLY}",
+                   "anomalyMax": "only where stepHours is 24: the highest hourly anomaly of each day, metres"},
     },
     {
         "id": "buoys", "title": "Offshore buoys", "kind": "panel",
@@ -46,14 +47,16 @@ CATALOG = [
         "caveats": "Actual readings, not differences from normal. Not every buoy reports both: a list that is all null "
                    "means that instrument sent nothing. Check newestDataAt, because buoys go silent for months.",
         "fields": {"temperature": f"water temperature near the surface, degrees C. {_HOURLY}",
-                   "waveHeight": f"significant wave height (mean of the highest third of waves), metres. {_HOURLY}"},
+                   "waveHeight": f"significant wave height (mean of the highest third of waves), metres. {_HOURLY}",
+                   "waveHeightMax": "only where stepHours is 24: the highest hourly waveHeight of each day, metres"},
     },
     {
         "id": "chaba-surface-temperature", "title": "Cha'Ba mooring", "kind": "panel",
         "measures": "Water temperature near the surface at the Cha'Ba mooring off La Push, Washington",
         "provider": "University of Washington Applied Physics Laboratory and NANOOS", "url": "https://nwem.apl.uw.edu/erddap",
         "caveats": "Actual readings, not differences from normal. From the shallowest sensor with good data, within 2 "
-                   "metres of the surface. The mooring can stop reporting for weeks: check newestDataAt.",
+                   "metres of the surface. The mooring can stop reporting for weeks: check newestDataAt. "
+                   "Only some deployments had a sensor near the surface, so earlier years have readings for some summers only.",
         "fields": {"temperature": f"water temperature, degrees C. {_HOURLY}"},
     },
     {

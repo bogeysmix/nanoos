@@ -3,6 +3,8 @@
   raw/<source>/<date>/...   exactly what the data server sent, compressed
   panels/<source>.json      what the public site draws, replaced by each run
   history/<source>/<item>.json   the past year of one station, in the same shape as its panel item
+  years/<source>/<item>/<year>.json, daily/<source>/<item>.json   up to five years of it: see history.py
+  coverage/<source>.json    when a source's first stored reading is from
   maps/<layer>/<date>.json  one day of one map layer
 """
 import base64
@@ -95,6 +97,18 @@ def panel_key(source):
 
 def history_key(source, item_id):
     return f"history/{source}/{item_id}.json"
+
+
+def year_key(source, item_id, year):
+    return f"years/{source}/{item_id}/{year}.json"
+
+
+def daily_key(source, item_id):
+    return f"daily/{source}/{item_id}.json"
+
+
+def coverage_key(source):
+    return f"coverage/{source}.json"
 
 
 def read_json(files, key):
