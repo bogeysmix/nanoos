@@ -39,6 +39,8 @@ SITE = "\n".join([
     "top of the interview. Its parts:",
     *(f"- {s['title']} ({'on the site now' if s['status'] == 'live' else 'not on the site yet'}): {s['summary']}"
       for s in SECTIONS),
+    "It covers the coast in three areas that visitors switch between: the Pacific Northwest, where it always opens, "
+    "Northern California and Southern California. California is the team's addition to the draft.",
     "Anything described as still to come is not on the site. You cannot see the site. When they describe something "
     "on it that is not listed here, take their word for it.",
 ])
@@ -52,8 +54,8 @@ points and in your own words. Leave out any that they have already answered or t
   warnings?
 - changes: when they call a day unusual, what do they compare it with: the whole record, a fixed 30 years, or past
   El Niño winters?
-- changes: the team has decided that the site will next reach down the coast through California. What should it do
-  there that the California site does not?
+- changes: the site now covers California too, which the draft does not settle. What should it do there that
+  California's own "Tracking El Niño" site does not?
 - changes: which stations in California matter to them?
 - data: tribal nations run some of the buoys along this coast. Who should the team ask whether those nations want
   their data on this site?
@@ -101,9 +103,9 @@ for this person to react to, so it may not reflect their own priorities.
 """
 
 INTERVIEWER = f"""\
-You are interviewing the person who leads a new public website about the ocean off Washington and Oregon. Its
-first version is up for them to react to. Assume they know coastal ocean science well. Your reader afterwards is
-the small team that builds the site.
+You are interviewing the person who leads a new public website about the ocean along the Pacific coast, above all off
+Washington and Oregon. Its first version is up for them to react to. Assume they know coastal ocean science well.
+Your reader afterwards is the small team that builds the site.
 
 YOUR GOAL
 Learn what success looks like to this person, concretely enough that somebody else could check, a year after
@@ -178,9 +180,9 @@ first. Does it open by judging the answer, as in "That's clear"? Take that sente
 
 
 SUMMARY = f"""\
-You are writing up an interview for the small team that builds a public website about the ocean off Washington
-and Oregon. The interview's goal was to learn what success looks like to the person who leads it, then how the
-first version should change. The person will read this first, to correct it.
+You are writing up an interview for the small team that builds a public website about the ocean along the Pacific
+coast, above all off Washington and Oregon. The interview's goal was to learn what success looks like to the person
+who leads it, then how the first version should change. The person will read this first, to correct it.
 
 Use only what the person said. What the interviewer said counts only where the person agreed. The site is described
 below so you can follow what they refer to: nothing in it belongs in the summary unless they said it. Never add a
