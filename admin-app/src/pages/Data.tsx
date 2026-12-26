@@ -1,19 +1,26 @@
 import { useState } from 'react';
-import { api, Button, Empty, ErrorNote, formatDateTime, Loadable, useAction, useFetch, type DataCatalog, type DataSource, type DataTable, type IngestRunList, type QueryResult } from '@nanoos/shared';
+import { api, Button, Empty, ErrorNote, formatDateTime, Loadable, useAction, useFetch, type DataCatalog, type DataSource, type DataTable, type IngestRunList, type Inventory as Held, type QueryResult } from '@nanoos/shared';
+import { DataTabs } from './data/DataTabs';
+import { Inventory } from './data/Inventory';
 import { Rows } from './workspace/Rows';
 
 const SHOWN = 50;
 
 export function Data() {
+  const held = useFetch<Held>('/admin/inventory');
   const { data, loading, error } = useFetch<DataCatalog>('/admin/data');
   const runs = useFetch<IngestRunList>('/admin/ingest-runs');
   return (
     <main className="page">
       <h1>Data</h1>
-      <p className="muted">Everything the pipeline has collected. The AI in the workspace reads these same tables. Times are UTC in the tables.</p>
+      <DataTabs />
+      <Loadable loading={held.loading} error={held.error}>{held.data && <Inventory held={held.data} />}</Loadable>
+      <div>
+        <h2>Tables</h2>
+        <p className="muted">The same data as the AI in the workspace reads it. Times are UTC.</p>
+      </div>
       <Loadable loading={loading} error={error}>
         {data?.sources.map((source) => <Source key={source.id} source={source} run={runs.data?.runs.find((run) => run.source === source.id)} />)}
-        {data && data.sources.every((source) => source.id === 'pipeline') && <Empty>Nothing has been collected yet. The first collection runs overnight.</Empty>}
       </Loadable>
     </main>
   );
@@ -24,7 +31,7 @@ function Source({ source, run }: { source: DataSource; run?: IngestRunList['runs
   return (
     <section className="card">
       <div>
-        <h2>{source.title}</h2>
+        <h3>{source.title}</h3>
         <p>{source.measures}</p>
       </div>
       <p className="muted">

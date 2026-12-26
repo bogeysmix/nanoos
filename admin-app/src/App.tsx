@@ -10,8 +10,9 @@ import { Interviews } from './pages/Interviews';
 import { People } from './pages/People';
 import { Viewer } from './pages/share/Viewer';
 
-// Loaded when it is opened, so the rest of the console stays light on a phone.
+// Loaded when they are opened, so the rest of the console stays light on a phone.
 const Workspaces = lazy(() => import('./pages/workspace/Workspaces').then((page) => ({ default: page.Workspaces })));
+const Files = lazy(() => import('./pages/data/Files').then((page) => ({ default: page.Files })));
 
 export function App() {
   const { me } = useAuth();
@@ -43,6 +44,7 @@ function Console() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/workspace/:workspaceId?" element={<Workspaces />} />
           <Route path="/data" element={<Data />} />
+          <Route path="/data/files/*" element={<Files />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/people" element={<People />} />

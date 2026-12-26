@@ -550,6 +550,69 @@ class DataCatalog(Model):
     sources: list[DataSource]
 
 
+# ---------- The inventory and the file browser (handlers/inventory.py) ----------
+class InventoryItem(Model):
+    id: str
+    name: str
+    key: str | None  # its history file
+    since: str | None = None
+    until: str | None = None
+    readings: int = 0
+
+
+class InventorySource(Model):
+    id: str
+    title: str
+    files: int
+    bytes: int
+    since: str | None
+    until: str | None
+    mapDays: int
+    readings: int
+    items: list[InventoryItem]
+    places: list[str]  # its folders, and its panel file
+
+
+class Inventory(Model):
+    files: int
+    bytes: int
+    sources: list[InventorySource]
+
+
+class FolderEntry(Model):
+    name: str
+    key: str  # a folder's ends with /
+    label: str | None  # what the name stands for, when the name alone does not say
+    folder: bool
+    files: int
+    bytes: int
+    modified: str
+
+
+class FileFolder(Model):
+    key: str
+    about: str
+    entries: list[FolderEntry]
+
+
+class OpenFile(Model):
+    key: str
+    bytes: int
+    modified: str
+    kind: Literal["table", "json", "text", "none"]
+    columns: list[str] = []
+    rows: list[list[str]] = []
+    first: int = 0
+    total: int = 0
+    value: Any = None  # what a JSON file holds
+    text: str = ""
+    cut: bool = False
+
+
+class FileLink(Model):
+    url: str
+
+
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, Invitation, AuditList,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
@@ -557,7 +620,7 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
-              DataCatalog)
+              DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
           "usage": Usage}
