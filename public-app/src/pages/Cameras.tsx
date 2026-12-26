@@ -9,6 +9,9 @@ import { nearby, type Reading } from '../cameras/nearby';
 import { Panorama } from '../cameras/Panorama';
 import { light } from '../cameras/sun';
 import { useFootage } from '../cameras/useFootage';
+import { WaveReadings } from '../cameras/waves/WaveReadings';
+import { useWaves } from '../cameras/waves/useWaves';
+import { VIEWS } from '../cameras/waves/views';
 import { clock, day, dayAndYear, hour, UnitsProvider, UnitsSwitch, useUnits } from '../units';
 import '../home.css';
 import '../cameras.css';
@@ -133,14 +136,19 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
   const [tries, setTries] = useState(0);
   const [old, setOld] = useState<Photo | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const view = VIEWS[camera.id];
+  const [tracing, setTracing] = useState(true);
   const buoy = camera.kind === 'buoy';
   const down = footage?.status === 'down';
   const sky = light(camera.lat, camera.lon, now);
+  const filming = !!view && !!footage && !down && !old && state === 'playing';
+  const { overlay, seen } = useWaves(video, view, filming && tracing, { height: units.formatWave, speed: units.formatWind });
   const shown = old ?? (buoy ? camera.photo ?? null : null);
   const style = move && !calm() ? { '--dx': move.hop.dx, '--dy': move.hop.dy } as CSSProperties : undefined;
   return (
     <figure className="cam">
-      <div className="cam-screen" data-arriving={!!style} data-kind={camera.kind} style={style}>
+      <div ref={screen} className="cam-screen" data-arriving={!!style} data-kind={camera.kind} style={style}>
         <div className="cam-arrive">
           {buoy && shown && <Panorama key={shown.url} src={shown.url} label={`All the way round the buoy at ${camera.name}, ${photoTime(shown.at)}`} still={calm()} />}
           {!buoy && shown && <img className="cam-still" src={photoUrl(shown.url)} crossOrigin="anonymous" alt={`${camera.name}, ${photoTime(shown.at)}`} />}
@@ -148,7 +156,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
             <>
               {camera.photo && !down && state !== 'playing' && <img className="cam-still" src={photoUrl(camera.photo.url)} crossOrigin="anonymous" alt="" />}
               {footage && !down && (
-                <LiveVideo key={tries} src={camera.stream!} label={`Video from ${camera.name}`} on={playing} loop={footage.status !== 'live'} onState={setState} video={video} />
+                <LiveVideo key={tries} src={camera.stream!} label={`Video from ${camera.name}`} on={playing} loop={footage.status !== 'live'} keep={!!view && tracing} onState={setState} video={video} />
               )}
               {footage && !down && !playing && <button type="button" className="cam-play" onClick={() => setPlaying(true)}><Triangle />Play the video</button>}
               {(!footage || (!down && playing && state === 'loading')) && <p className="cam-note" data-quiet={!!camera.photo}>Connecting…</p>}
@@ -167,11 +175,15 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
             </>
           )}
         </div>
+        {filming && tracing && <canvas ref={overlay} className="cam-waves" aria-hidden="true" />}
         {shown && <span className="cam-time">{photoTimeShort(shown.at)}</span>}
         {!shown && footage && !down && state === 'playing' && (
           <>
             <span className="cam-time" data-live={footage.status === 'live'}>{footage.status === 'live' ? 'Live' : `Last video, ${day(footage.at!)}, ${clock(footage.at!)}`}</span>
-            <button type="button" className="cam-full" onClick={() => fill(video.current)}>Full screen</button>
+            <div className="cam-tools">
+              {view && <button type="button" aria-pressed={tracing} onClick={() => setTracing(!tracing)}>Trace the waves</button>}
+              <button type="button" onClick={() => fill(screen.current, video.current)}>Full screen</button>
+            </div>
           </>
         )}
         {move && move.hop.km >= 1 && <span className="cam-hop" aria-hidden="true">{units.formatDistance(move.hop.km)} {move.hop.way}</span>}
@@ -179,6 +191,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
       <figcaption>
         <h2>{camera.name}</h2>
         <p>{buoy ? `Buoy off ${STATES[camera.state] ?? camera.state}. ` : `${STATES[camera.state] ?? camera.state}. `}{sky.light ? `It is light there until ${clock(sky.until)} Pacific.` : `It is dark there until ${clock(sky.until)} Pacific.`}</p>
+        {view && filming && tracing && <WaveReadings seen={seen} view={view} live={footage.status === 'live'} filmed={footage.at!} camera={camera.id} />}
         <Nearby near={nearbyReadings} />
         <Earlier camera={camera} shown={old} onShow={setOld} />
         <p className="cams-credit">
@@ -269,9 +282,10 @@ function useNow() {
   return now;
 }
 
-/** iPhones only let a video fill the screen through their own call. */
-function fill(video: (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null) {
-  if (video?.requestFullscreen) video.requestFullscreen().catch(() => {});
+/** The traced waves are drawn over the video, so the whole screen is filled, not the video alone. iPhones only let a video. */
+function fill(screen: HTMLElement | null, video: (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null) {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (screen?.requestFullscreen) screen.requestFullscreen().catch(() => {});
   else video?.webkitEnterFullscreen?.();
 }
 

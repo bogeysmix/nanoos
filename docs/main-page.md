@@ -16,6 +16,7 @@ out in the visitor's browser.
 | Gauge, glider, mooring and weather panels, and the warnings | `public-app/src/panels/` |
 | The cameras page: a map to hop from camera to camera, one big screen, saved photos, nearest instruments | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
 | Laying two photos over each other, `/cameras/compare` | `public-app/src/pages/Compare.tsx`, `shared/src/photos/` (the console uses the same parts) |
+| Tracing the waves in a beach camera's video | `public-app/src/cameras/waves/` |
 | Feet and °F, or metric. Times are always Pacific | `public-app/src/units.tsx` |
 
 ## Rules it keeps
@@ -107,6 +108,26 @@ Whatever plays uses `Player.tsx`, which has the button and the speeds. One speed
 `coast/seafloor*.png` hold heights, not pictures: three blocks from north to south that share their edges, so the coast
 is one piece and the view can fly along it. Only the blocks an area needs are loaded before it is drawn.
 `scripts/build_seafloor.py` makes them from open data and is only needed again to change the ground covered.
+
+## Tracing the waves
+
+On four beach cameras the page follows breaking waves through the video, in the visitor's browser: nothing is sent
+anywhere and it costs nothing to run. `track.ts` does the work on small grey pictures, eight a second, and the tests feed
+it a made-up sea with known waves. `views.ts` says, for each camera, where the water and the horizon are.
+
+- **Measured:** the fronts in view, the time between breaking waves at fixed spots, the share of the surf that is white.
+- **Estimated:** height. A thing that reaches from level ground to the horizon is as tall as the camera stands high, at
+  any zoom, so `height = camera height * rows of the front / rows below the horizon`. It is read in the first second a
+  spot breaks, before foam is left behind. The camera heights are worked out from people on the beach, not surveyed, so
+  the page gives a range and says "estimate". Never drop that word before the numbers are checked against instruments.
+- **Speed is rougher still.** It is how far a front moves over the water, square to its own line. It needs the lens's
+  zoom, which was chosen so that waves come in as fast as theory says waves of their height should (`views.ts`).
+- **Findings from papers name the paper** (`insights.ts`) and where it measured. Applying them to these beaches is this
+  site's doing, so never word it as if the authors had said something about these cameras.
+- **No heights or speeds without a horizon.** Newport has none in its picture. Elsewhere it is looked for every five seconds, and
+  heights stop while fog hides it or the camera has been turned.
+- **Not every wave breaks**, so the time between breaking waves is longer than a buoy's wave period.
+- A new camera needs an entry in `views.ts`. Ocean Shores was out of focus and Siuslaw looks at the river, so neither has one.
 
 ## Map layers
 

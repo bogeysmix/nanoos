@@ -14,12 +14,14 @@ interface Props {
   loop: boolean;
   /** A small picture takes the smallest version of the video. */
   small?: boolean;
+  /** Go on when scrolled off the screen: its waves are being traced, and the readings are further down. */
+  keep?: boolean;
   onState?: (state: Playing) => void;
   video?: Ref<HTMLVideoElement>;
 }
 
-/** One camera's stream, without sound. It stops loading when it is off the screen or the tab is in the background. */
-export function LiveVideo({ src, label, on, loop, small = false, onState, video }: Props) {
+/** One camera's stream, without sound. It stops loading when it is off the screen (unless kept) or the tab is in the background. */
+export function LiveVideo({ src, label, on, loop, small = false, keep = false, onState, video }: Props) {
   const own = useRef<HTMLVideoElement>(null);
   const tell = useRef(onState);
   tell.current = onState;
@@ -38,7 +40,7 @@ export function LiveVideo({ src, label, on, loop, small = false, onState, video 
     };
   }, []);
 
-  const active = on && seen && front;
+  const active = on && (seen || keep) && front;
   useEffect(() => {
     const player = own.current!;
     const say = (state: Playing) => {
@@ -113,7 +115,7 @@ export function LiveVideo({ src, label, on, loop, small = false, onState, video 
   }, [active, src, small, loop]);
 
   return (
-    <video muted playsInline aria-label={label || undefined} aria-hidden={!label} data-shown={shown} ref={(element) => {
+    <video muted playsInline crossOrigin="anonymous" aria-label={label || undefined} aria-hidden={!label} data-shown={shown} ref={(element) => {
       own.current = element;
       if (typeof video === 'function') video(element);
       else if (video) video.current = element;
