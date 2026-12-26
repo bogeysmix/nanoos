@@ -4,7 +4,7 @@ export function About() {
   return (
     <div className="wrap prose">
       <h1>About this dashboard</h1>
-      <p>It shows coastal ocean conditions for Washington and Oregon in plain language, with a chart or map for each and a note on where the data comes from. More is being added.</p>
+      <p>It shows ocean conditions along the Pacific coast in plain language, with a chart or map for each and a note on where the data comes from. More is being added.</p>
       <p>
         <a href={NANOOS.url}>{NANOOS.short}</a> is the {NANOOS.long}, the Pacific Northwest part of the U.S. Integrated Ocean
         Observing System. The dashboard is being built with the <a href={UW.url}>{UW.long}</a>.

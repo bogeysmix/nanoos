@@ -5,8 +5,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { MapField } from '@nanoos/shared';
 import type { Crossing, Placed } from '../analysis';
 import { differenceColor, levelColor, temperatureColor } from '../colors';
-import { BOUNDS, FLOOR, LAND, LEVEL, STRETCH_GLSL, toLat, toLon, toX, toY, toZ } from './geo';
-import seafloorUrl from './seafloor.png';
+import { AREAS, type Area } from './areas';
+import { BLOCKS, CENTER, DEGREE, FLOOR, LAND, LEVEL, SQUEEZE, STRETCH_GLSL, toLat, toLon, toX, toY, toZ } from './geo';
 
 THREE.ColorManagement.enabled = false; // the colors here are the same sRGB values the page uses
 
@@ -15,17 +15,21 @@ export type Project = (lon: number, lat: number, y: number) => { x: number; y: n
 export interface Column { id: string; lon: number; lat: number; value: number | null }
 
 const vec = (lon: number, lat: number, y = 0) => new THREE.Vector3(toX(lon), y, toZ(lat));
-const west = toX(BOUNDS.west), east = toX(BOUNDS.east), north = toZ(BOUNDS.north), south = toZ(BOUNDS.south);
 
 const glsl = `
   uniform sampler2D heights;
+  uniform vec4 bounds; // west, east, north, south
   varying vec2 at;
+  varying vec2 place;
+  vec3 placed(float y) {
+    return vec3((place.x - (${CENTER.lon.toFixed(4)})) * ${(DEGREE * SQUEEZE).toFixed(6)}, y, (${CENTER.lat.toFixed(4)} - place.y) * ${DEGREE.toFixed(6)});
+  }
   float high(vec2 p) { return texture2D(heights, p).r; }
 `;
 
-async function loadHeights() {
+async function loadHeights(url: string) {
   const image = new Image();
-  image.src = seafloorUrl;
+  image.src = url;
   await image.decode();
   const canvas = document.createElement('canvas');
   const { width, height } = image;
@@ -46,6 +50,14 @@ async function loadHeights() {
   return { width, height, metres, texture };
 }
 type Heights = Awaited<ReturnType<typeof loadHeights>>;
+/** One block of ground once it is on the screen. */
+interface Block {
+  heights: Heights;
+  /** Which part of the map layer lies over this block. */
+  window: { value: THREE.Vector4 };
+  /** The water's cut face where the next block goes, hidden once that one is there. */
+  seams: { with: number; faces: THREE.Object3D[] }[];
+}
 
 // What a held key does, as [sideways, forward, zoom]. With Shift the arrows turn instead of move.
 const KEYS: Record<string, [number, number, number]> = {
@@ -63,17 +75,19 @@ export class CoastScene {
   private vessels = new Map<string, THREE.Mesh>();
   private view: View = 'sea';
   private frame = 0;
-  private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null;
+  private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number; last: number; lift: number } | null = null;
   private moved = false;
   private grown = 0;
   private born = 0;
-  private heights: Heights | null = null;
+  private blocks = new Map<number, Block>();
+  private loads = new Map<number, Promise<void>>();
+  private field: MapField | null = null;
+  private area = AREAS[0]!;
   private lastColumns: Column[] = [];
   private groups = { gauges: new THREE.Group(), gliders: new THREE.Group(), mooring: new THREE.Group() };
   private sea = {
     field: { value: null as THREE.Texture | null },
     ramp: { value: null as THREE.Texture | null },
-    window: { value: new THREE.Vector4(0, 0, 1, 1) },
     limit: { value: 1 },
     lift: { value: 0 },
     on: { value: 0 },
@@ -245,35 +259,73 @@ export class CoastScene {
   private stay() {
     const { target } = this.controls;
     const kept = target.clone();
-    kept.x = Math.min(Math.max(kept.x, west - 1.5), east + 1.5);
-    kept.z = Math.min(Math.max(kept.z, north - 1), south + 1);
+    const { west, east, north, south } = this.area.box;
+    kept.x = Math.min(Math.max(kept.x, toX(west) - 1.5), toX(east) + 1.5);
+    kept.z = Math.min(Math.max(kept.z, toZ(north) - 1), toZ(south) + 1);
     if (kept.equals(target)) return;
     this.camera.position.add(kept).sub(target);
     target.copy(kept);
   }
 
+  /** The area to open with, before anything is drawn. */
+  start(area: Area) {
+    this.area = area;
+  }
+
+  /** The ground this area needs. The columns rise once it is there. */
   async load() {
-    const heights = await loadHeights();
-    if (this.disposed) return heights.texture.dispose();
-    this.heights = heights;
-    this.ground(heights);
-    this.born = performance.now();
+    await Promise.all(this.area.blocks.map((block) => this.lay(block)));
+    if (this.disposed) return;
+    this.born ||= performance.now();
     this.draw();
   }
 
-  private ground({ width, height, metres, texture }: Heights) {
-    const uniforms = { ...this.sea, heights: { value: texture }, texel: { value: new THREE.Vector2(1 / width, 1 / height) } };
+  /** Go to another part of the coast. The camera flies there while whatever ground is missing arrives. */
+  async setArea(area: Area) {
+    if (area === this.area) return;
+    this.area = area;
+    this.held.clear();
+    this.grown = 0;
+    this.born = 0;
+    this.setView(this.view);
+    const flying = this.flight;
+    await this.load();
+    // The columns wait for the camera.
+    if (this.area === area && flying && this.flight === flying) this.born = Math.max(this.born, flying.start + flying.last * 0.7);
+  }
+
+  /** Load one block of ground, once. */
+  lay(block: number): Promise<void> {
+    const load = this.loads.get(block) ?? loadHeights(BLOCKS[block]!.url).then((heights) => {
+      if (this.disposed) return heights.texture.dispose();
+      this.ground(block, heights);
+      this.draw();
+    });
+    this.loads.set(block, load);
+    load.catch(() => this.loads.delete(block)); // so that it can be tried again
+    return load;
+  }
+
+  private ground(index: number, heights: Heights) {
+    const { width, height, metres, texture } = heights;
+    const bounds = BLOCKS[index]!;
+    const west = toX(bounds.west), east = toX(bounds.east), north = toZ(bounds.north), south = toZ(bounds.south);
+    const block: Block = { heights, window: { value: new THREE.Vector4(0, 0, 1, 1) }, seams: [] };
+    const uniforms = {
+      ...this.sea, window: block.window, heights: { value: texture }, texel: { value: new THREE.Vector2(1 / width, 1 / height) },
+      bounds: { value: new THREE.Vector4(bounds.west, bounds.east, bounds.north, bounds.south) },
+    };
     // Row 0 of the grid is the north edge, and so is v = 0 here.
-    const grid = new THREE.PlaneGeometry(1, 1, 239, 479);
+    const grid = new THREE.PlaneGeometry(1, 1, Math.floor(width / 2) - 1, Math.floor(height / 2) - 1);
     const seafloor = new THREE.ShaderMaterial({
       uniforms,
       vertexShader: `${glsl}
         void main() {
           at = vec2(uv.x, 1.0 - uv.y);
+          place = vec2(mix(bounds.x, bounds.y, at.x), mix(bounds.z, bounds.w, at.y));
           float h = high(at);
           float y = h < 0.0 ? -${STRETCH_GLSL} : h / 1000.0 * ${LAND.toFixed(3)};
-          vec3 place = vec3(mix(${west.toFixed(4)}, ${east.toFixed(4)}, at.x), y, mix(${north.toFixed(4)}, ${south.toFixed(4)}, at.y));
-          gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * vec4(placed(y), 1.0);
         }`,
       fragmentShader: `${glsl}
         uniform vec2 texel;
@@ -308,44 +360,51 @@ export class CoastScene {
 
     // The cut faces of the block: rock below the seafloor, and water between it and the surface.
     const rock: number[] = [];
-    const water: number[] = [];
-    const edge = (count: number, place: (i: number) => [number, number, number]) => {
+    // Water, and the line along the top of it, kept apart by the block that will touch it there. -1: none will.
+    const water = new Map<number, { faces: number[]; line: number[] }>();
+    const touching = (lon: number, side: 'north' | 'south') =>
+      BLOCKS.findIndex((other) => other[side === 'north' ? 'south' : 'north'] === bounds[side] && lon >= other.west && lon <= other.east);
+    const edge = (count: number, place: (i: number) => [number, number, number], side?: 'north' | 'south') => {
       for (let i = 0; i + 1 < count; i++) {
         const [ax, az, ah] = place(i);
         const [bx, bz, bh] = place(i + 1);
         const [ay, by] = [toY(ah), toY(bh)];
         rock.push(ax, ay, az, ax, FLOOR, az, bx, by, bz, bx, by, bz, ax, FLOOR, az, bx, FLOOR, bz);
-        if (ay < 0 || by < 0) water.push(ax, 0, az, ax, Math.min(ay, 0), az, bx, 0, bz, bx, 0, bz, ax, Math.min(ay, 0), az, bx, Math.min(by, 0), bz);
+        const next = side ? touching(toLon((ax + bx) / 2), side) : -1;
+        const part = water.get(next) ?? { faces: [], line: [] };
+        water.set(next, part);
+        part.line.push(ax, 0, az, bx, 0, bz);
+        if (ay < 0 || by < 0) part.faces.push(ax, 0, az, ax, Math.min(ay, 0), az, bx, 0, bz, bx, 0, bz, ax, Math.min(ay, 0), az, bx, Math.min(by, 0), bz);
       }
     };
     const row = (r: number) => (i: number): [number, number, number] => [west + ((east - west) * i) / (width - 1), r ? south : north, metres[r * width + i]!];
     const side = (c: number) => (i: number): [number, number, number] => [c ? east : west, north + ((south - north) * i) / (height - 1), metres[i * width + c]!];
-    edge(width, row(0));
-    edge(width, row(height - 1));
+    edge(width, row(0), 'north');
+    edge(width, row(height - 1), 'south');
     edge(height, side(0));
     edge(height, side(width - 1));
-    const faces = (points: number[], material: THREE.Material) => {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-      const mesh = new THREE.Mesh(geometry, material);
-      this.scene.add(mesh);
-      return mesh;
-    };
-    faces(rock, new THREE.MeshBasicMaterial({ color: '#0b2234', side: THREE.DoubleSide }));
-    faces(water, new THREE.MeshBasicMaterial({ color: '#3d9cc0', transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })).renderOrder = 3;
+    const points = (at: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    this.scene.add(new THREE.Mesh(points(rock), new THREE.MeshBasicMaterial({ color: '#0b2234', side: THREE.DoubleSide })));
+    for (const [next, part] of water) {
+      const face = new THREE.Mesh(points(part.faces), new THREE.MeshBasicMaterial({ color: '#3d9cc0', transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+      face.renderOrder = 3;
+      const rim = new THREE.LineSegments(points(part.line), new THREE.LineBasicMaterial({ color: '#8fc6dc', transparent: true, opacity: 0.55 }));
+      this.scene.add(face, rim);
+      if (next >= 0) block.seams.push({ with: next, faces: [face, rim] });
+    }
 
     // The sea surface: a faint pane with a grid of degrees, or a map layer laid over it. A layer of heights also
     // lifts the surface, on the same scale as the tide gauge columns.
-    const surface = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 124, 180), new THREE.ShaderMaterial({
+    const surface = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 124, Math.round((bounds.north - bounds.south) * 20)), new THREE.ShaderMaterial({
       uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `${glsl}
         uniform sampler2D field; uniform vec4 window; uniform float lift;
         void main() {
           at = vec2(uv.x, 1.0 - uv.y);
+          place = vec2(mix(bounds.x, bounds.y, at.x), mix(bounds.z, bounds.w, at.y));
           float y = 0.0;
           if (lift > 0.0) { vec4 f = texture2D(field, (at - window.xy) / window.zw); y = f.g > 0.01 ? f.r / f.g * lift : 0.0; }
-          vec3 place = vec3(mix(${west.toFixed(4)}, ${east.toFixed(4)}, at.x), y, mix(${north.toFixed(4)}, ${south.toFixed(4)}, at.y));
-          gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * vec4(placed(y), 1.0);
         }`,
       fragmentShader: `${glsl}
         uniform sampler2D field; uniform sampler2D ramp; uniform vec4 window; uniform float limit; uniform float on; uniform float grid;
@@ -355,25 +414,39 @@ export class CoastScene {
           vec4 color = vec4(0.45, 0.78, 0.9, 0.08);
           if (on > 0.0) {
             vec4 f = texture2D(field, (at - window.xy) / window.zw);
-            if (f.g > 0.4) color = vec4(texture2D(ramp, vec2(clamp(f.r / f.g / limit * 0.5 + 0.5, 0.0, 1.0), 0.5)).rgb, 0.9);
+            vec2 q = (at - window.xy) / window.zw;
+            if (f.g > 0.4 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) color = vec4(texture2D(ramp, vec2(clamp(f.r / f.g / limit * 0.5 + 0.5, 0.0, 1.0), 0.5)).rgb, 0.9);
           }
-          float lines = max(line(mix(${BOUNDS.west.toFixed(1)}, ${BOUNDS.east.toFixed(1)}, at.x)), line(mix(${BOUNDS.north.toFixed(1)}, ${BOUNDS.south.toFixed(1)}, at.y)));
+          float lines = max(line(place.x), line(place.y));
           gl_FragColor = mix(color, vec4(0.85, 0.95, 1.0, max(color.a, 0.5)), 0.4 * lines * grid);
         }`,
     }));
-    this.scene.add(new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints([[west, north], [east, north], [east, south], [west, south]].map(([x, z]) => new THREE.Vector3(x, 0, z))),
-      new THREE.LineBasicMaterial({ color: '#8fc6dc', transparent: true, opacity: 0.55 }),
-    ));
     surface.frustumCulled = false;
     surface.renderOrder = 4;
     this.scene.add(surface);
+    this.blocks.set(index, block);
+    for (const { seams } of this.blocks.values()) {
+      for (const seam of seams) for (const face of seam.faces) face.visible = !this.blocks.has(seam.with);
+    }
+    this.spread();
+  }
+
+  /** Put the map layer in its place over each block. */
+  private spread() {
+    if (!this.field) return;
+    const { west, north, step, width, height } = this.field;
+    this.blocks.forEach(({ window }, index) => {
+      const block = BLOCKS[index]!;
+      const [wide, tall] = [block.east - block.west, block.north - block.south];
+      window.value.set((west - step / 2 - block.west) / wide, (block.north - north - step / 2) / tall, (width * step) / wide, (height * step) / tall);
+    });
   }
 
   /** Lay one day of a map layer over the sea, or take it off. */
   setField(field: MapField | null, limit: number) {
     this.sea.field.value?.dispose();
     this.sea.ramp.value?.dispose();
+    this.field = field;
     this.sea.on.value = field ? 1 : 0;
     this.sea.lift.value = field?.unit === 'm' ? LEVEL : 0;
     if (!field) {
@@ -397,11 +470,7 @@ export class CoastScene {
     ramp.minFilter = ramp.magFilter = THREE.LinearFilter;
     ramp.needsUpdate = true;
     this.sea.ramp.value = ramp;
-    const [wide, tall] = [BOUNDS.east - BOUNDS.west, BOUNDS.north - BOUNDS.south];
-    this.sea.window.value.set(
-      (field.west - field.step / 2 - BOUNDS.west) / wide, (BOUNDS.north - field.north - field.step / 2) / tall,
-      (field.width * field.step) / wide, (field.height * field.step) / tall,
-    );
+    this.spread();
     this.sea.limit.value = limit;
     this.draw();
   }
@@ -423,31 +492,41 @@ export class CoastScene {
       this.camera.position.copy(to);
       this.controls.update();
     } else {
-      this.flight = { from: this.camera.position.clone(), to, fromTarget: target.clone(), toTarget: target.clone(), start: performance.now() - 600 };
+      this.flight = { from: this.camera.position.clone(), to, fromTarget: target.clone(), toTarget: target.clone(), start: performance.now() - 600, last: 1100, lift: 0 };
     }
     this.draw();
   }
 
   /** What is under the pointer: the place, and the height of the seafloor or land there. */
   probe(x: number, y: number): { lon: number; lat: number; metres: number } | null {
-    if (!this.heights) return null;
-    const { width, height, metres } = this.heights;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2), this.camera);
     const { origin, direction } = ray.ray;
     const reach = this.controls.getDistance() + 12;
     for (let d = Math.max(reach - 24, 0.1); d < reach; d += 0.02) {
       const [px, py, pz] = [origin.x + direction.x * d, origin.y + direction.y * d, origin.z + direction.z * d];
-      if (px < west || px > east || pz < north || pz > south) continue;
-      const ground = metres[Math.round(((pz - north) / (south - north)) * (height - 1)) * width + Math.round(((px - west) / (east - west)) * (width - 1))]!;
+      const [lon, lat] = [toLon(px), toLat(pz)];
+      const ground = this.groundAt(lon, lat);
+      if (ground === null) continue;
       // With a map layer on, the surface is what is being pointed at; without one, the seafloor is.
-      if (py <= (this.sea.on.value && ground < 0 ? 0 : toY(ground))) return { lon: toLon(px), lat: toLat(pz), metres: ground };
+      if (py <= (this.sea.on.value && ground < 0 ? 0 : toY(ground))) return { lon, lat, metres: ground };
     }
     return null;
   }
 
+  private groundAt(lon: number, lat: number): number | null {
+    for (const [index, { heights: { width, height, metres } }] of this.blocks) {
+      const { west, east, north, south } = BLOCKS[index]!;
+      if (lon < west || lon > east || lat > north || lat < south) continue;
+      return metres[Math.round(((north - lat) / (north - south)) * (height - 1)) * width + Math.round(((lon - west) / (east - west)) * (width - 1))]!;
+    }
+    return null;
+  }
+
+  /** The gauges to show. Any other is taken down. */
   setColumns(columns: Column[]) {
     this.lastColumns = columns;
+    for (const [id, mesh] of this.columns) if (!columns.some((c) => c.id === id)) mesh.visible = false;
     for (const { id, lon, lat, value } of columns) {
       let mesh = this.columns.get(id);
       if (!mesh) {
@@ -463,6 +542,11 @@ export class CoastScene {
       mesh.material.color.setRGB(...(levelColor(value).map((c) => c / 255) as [number, number, number]));
     }
     this.draw();
+  }
+
+  /** Only these glider lines are drawn. */
+  keepLines(ids: string[]) {
+    for (const shown of [this.curtains, this.vessels]) for (const [id, object] of shown) if (!ids.includes(id)) object.visible = false;
   }
 
   /** One crossing as a curtain hanging from the surface, colored by temperature. */
@@ -516,9 +600,11 @@ export class CoastScene {
     this.draw();
   }
 
-  setMooring(lon: number, lat: number) {
+  setMooring(at: { lon: number; lat: number } | null) {
+    this.groups.mooring.clear();
+    if (!at) return this.draw();
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.32, 10), new THREE.MeshBasicMaterial({ color: '#e8e3d3' }));
-    mast.position.copy(vec(lon, lat, 0.03));
+    mast.position.copy(vec(at.lon, at.lat, 0.03));
     this.groups.mooring.add(mast);
     this.draw();
   }
@@ -536,14 +622,9 @@ export class CoastScene {
     this.view = view;
     this.moved = false;
     const tall = this.camera.aspect < 1.1;
-    const corners = (w: number, e: number, s: number, n: number, low: number, high: number) =>
-      [w, e].flatMap((lon) => [s, n].flatMap((lat) => [low, high].map((y) => vec(lon, lat, y))));
-    // Where to look from, and what has to fit.
-    const [from, fit] =
-      view === 'above' ? [new THREE.Vector3(0, 1, 0.001), corners(-128, -121.8, 40.4, 49.4, 0, 0)]
-      : view === 'below' ? [new THREE.Vector3(-0.62, 0.2, 0.9), corners(-127.2, -123.6, 40.8, 44.5, -1, 0.5)]
-      : tall ? [new THREE.Vector3(-0.3, 1.05, 0.7), corners(-127.9, -122.1, 40.4, 49.3, 0, 0.3)]
-      : [new THREE.Vector3(-1, 0.52, 0.26), corners(-127.7, -123.2, 40.5, 49.2, -0.8, 0.6)];
+    const look = this.area.looks[view === 'sea' && tall ? 'tall' : view];
+    const from = new THREE.Vector3(...look.from);
+    const fit = [look.fit.west, look.fit.east].flatMap((lon) => [look.fit.south, look.fit.north].flatMap((lat) => [look.low, look.high].map((y) => vec(lon, lat, y))));
     from.normalize();
     const target = fit.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(fit.length);
     // On a wide screen the layer list covers the right-hand side, so the coast goes in what is left.
@@ -573,7 +654,9 @@ export class CoastScene {
     }
     const position = target.clone().addScaledVector(from, distance);
     if (fly && !this.still) {
-      this.flight = { from: this.camera.position.clone(), to: position, fromTarget: this.controls.target.clone(), toTarget: target, start: performance.now() };
+      // Far flights take longer and rise on the way, so the coast can be seen passing.
+      const far = Math.min(this.controls.target.distanceTo(target) / 8, 1);
+      this.flight = { from: this.camera.position.clone(), to: position, fromTarget: this.controls.target.clone(), toTarget: target, start: performance.now(), last: 1100 + 1100 * far, lift: 3 * far };
     } else {
       this.flight = null;
       this.camera.position.copy(position);
@@ -588,11 +671,12 @@ export class CoastScene {
     this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
       if (this.flight) {
-        const { from, to, fromTarget, toTarget, start } = this.flight;
-        const t = Math.min(Math.max((now - start) / 1100, 0), 1);
+        const { from, to, fromTarget, toTarget, start, last, lift } = this.flight;
+        const t = Math.min(Math.max((now - start) / last, 0), 1);
         const ease = t * t * (3 - 2 * t);
         this.controls.target.lerpVectors(fromTarget, toTarget, ease);
         this.camera.position.lerpVectors(from, to, ease);
+        this.camera.position.y += lift * Math.sin(Math.PI * ease);
         if (t === 1) this.flight = null;
         this.controls.update();
         this.draw();

@@ -7,6 +7,7 @@ out in the visitor's browser.
 |---|---|
 | What the page says in words, and how a glider's record is cut into crossings | `public-app/src/analysis.ts` |
 | The 3D coast | `public-app/src/coast/` |
+| The areas a visitor can switch between | `public-app/src/coast/areas.ts` |
 | Thirty days along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
 | Gauge, glider and mooring panels | `public-app/src/panels/` |
 | The cameras page: one player, and what the nearest instruments read | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
@@ -28,10 +29,19 @@ out in the visitor's browser.
   camera that sends nothing says so. Phones play one camera at a time, and a video off the screen stops loading.
 - **The page works without the 3D view.** It loads separately, and everything on it is also in a chart or table.
 
+## Areas
+
+The site opens on the Pacific Northwest. Northern and Southern California have their own links. `areas.ts` lists each
+area with the box of coast it covers and where the 3D views look from, and everything on the page is picked by that box.
+An area is offered once at least three tide gauges stand in it, so a new one appears when its data does. The page
+holds every area's readings from the start, so switching waits for nothing but the map of the day, which it asks for
+with `?box=`. Areas overlap a little: an instrument near an edge shows in both.
+
 ## The seafloor
 
-`coast/seafloor.png` holds heights, not a picture. `scripts/build_seafloor.py` makes it from open data and is only
-needed again to change the area shown.
+`coast/seafloor*.png` hold heights, not pictures: three blocks from north to south that share their edges, so the coast
+is one piece and the view can fly along it. Only the blocks an area needs are loaded before it is drawn.
+`scripts/build_seafloor.py` makes them from open data and is only needed again to change the ground covered.
 
 ## Map layers
 
