@@ -939,7 +939,9 @@ class InventoryItem(Model):
     key: str | None  # its history file
     since: str | None = None
     until: str | None = None
-    readings: int = 0
+    readings: int = 0  # in the past year
+    photos: int = 0
+    hidden: int = 0  # how many of the photos an admin has hidden
 
 
 class InventorySource(Model):
@@ -951,6 +953,8 @@ class InventorySource(Model):
     until: str | None
     mapDays: int
     readings: int
+    photos: int
+    hidden: int
     items: list[InventoryItem]
     places: list[str]  # its folders, and its panel file
 
@@ -981,7 +985,7 @@ class OpenFile(Model):
     key: str
     bytes: int
     modified: str
-    kind: Literal["table", "json", "text", "none"]
+    kind: Literal["table", "json", "text", "image", "none"]
     columns: list[str] = []
     rows: list[list[str]] = []
     first: int = 0
@@ -989,6 +993,8 @@ class OpenFile(Model):
     value: Any = None  # what a JSON file holds
     text: str = ""
     cut: bool = False
+    url: str = ""  # where the browser finds a picture, for a few minutes
+    hidden: bool = False  # a photo that an admin took off the public site
 
 
 class FileLink(Model):
@@ -1008,6 +1014,8 @@ class NetworkNode(Model):
     until: str | None = None
     readings: int = 0
     mapDays: int = 0
+    photos: int = 0
+    hidden: int = 0  # how many of the photos an admin has hidden
     bytes: int = 0
     file: str | None = None  # its folder or file in the bucket
     url: str | None = None

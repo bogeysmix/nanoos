@@ -291,6 +291,8 @@ export interface InventoryItem {
   since?: string | null;
   until?: string | null;
   readings?: number;
+  photos?: number;
+  hidden?: number;
 }
 
 export interface InventorySource {
@@ -302,6 +304,8 @@ export interface InventorySource {
   until: string | null;
   mapDays: number;
   readings: number;
+  photos: number;
+  hidden: number;
   items: InventoryItem[];
   places: string[];
 }
@@ -417,6 +421,8 @@ export interface NetworkNode {
   until?: string | null;
   readings?: number;
   mapDays?: number;
+  photos?: number;
+  hidden?: number;
   bytes?: number;
   file?: string | null;
   url?: string | null;
@@ -443,7 +449,7 @@ export interface OpenFile {
   key: string;
   bytes: number;
   modified: string;
-  kind: "table" | "json" | "text" | "none";
+  kind: "table" | "json" | "text" | "image" | "none";
   columns?: string[];
   rows?: string[][];
   first?: number;
@@ -451,6 +457,8 @@ export interface OpenFile {
   value?: unknown;
   text?: string;
   cut?: boolean;
+  url?: string;
+  hidden?: boolean;
 }
 
 export interface PastCamera {

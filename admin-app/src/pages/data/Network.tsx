@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button, Empty, Loadable, useFetch, type Network as Held, type NetworkLink, type NetworkNode } from '@nanoos/shared';
 import { DataTabs } from './DataTabs';
-import { count, day, pageOf, short, size } from './format';
+import { count, day, pageOf, photos, short, size } from './format';
 import { COLORS, Scene, shortName, type View } from './networkScene';
 import './network.css';
 
@@ -170,11 +170,12 @@ function About({ node, around, choose }: { node: NetworkNode; around: Neighbour[
     .map(({ node: other, link }) => ({ node: other, note: link.same ? 'At the same place' : `${Math.round(link.km!)} km away` }));
   const facts = [
     node.since && node.until && `${day(node.since)} to ${day(node.until)}`,
-    node.readings ? `${short(node.readings)} values` : '',
+    node.readings ? `${short(node.readings)} values in the past year` : '',
     node.mapDays ? count(node.mapDays, 'daily map') : '',
+    node.photos ? photos(node.photos, node.hidden) : '',
     node.bytes ? size(node.bytes) : '',
   ].filter(Boolean);
-  const measures = around.length && node.kind === 'station' && !node.measures?.length && node.readings === 0;
+  const measures = around.length && node.kind === 'station' && !node.measures?.length && !node.readings && !node.photos;
   return (
     <>
       <div className="net-title">
@@ -197,7 +198,7 @@ function About({ node, around, choose }: { node: NetworkNode; around: Neighbour[
   );
 }
 
-const NAMES: Record<string, string> = { temperature: 'water temperature', waves: 'waves', level: 'water level' };
+const NAMES: Record<string, string> = { temperature: 'water temperature', waves: 'waves', level: 'water level', weather: 'the weather' };
 
 function Nearby({ nodes, choose }: { nodes: { node: NetworkNode; note: string }[]; choose: (id: string) => void }) {
   return (
