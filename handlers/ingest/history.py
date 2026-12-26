@@ -87,8 +87,7 @@ def daily(item, highs=(), bearings=()):
         chunks = [[v for v in hours[i:i + 24] if v is not None] for i in range(0, len(hours), 24)]
         chunks = [chunk if len(chunk) >= HOURS_FOR_A_DAY else [] for chunk in chunks]
         if name in bearings:
-            means = [bearing(chunk) if chunk else None for chunk in chunks]
-            days[name] = [None if value is None else round(value) for value in means]
+            days[name] = [bearing(chunk) if chunk else None for chunk in chunks]
         else:
             days[name] = [mean(chunk, 3) for chunk in chunks]
         if name in highs:

@@ -272,7 +272,7 @@ def test_an_airport_reports_in_knots_and_miles_and_calm_air_has_no_direction(mon
 
 
 def test_directions_are_averaged_around_the_compass():
-    assert round(timebins.bearing([350, 10])) % 360 == 0 and round(timebins.bearing([80, 100])) == 90
+    assert timebins.bearing([350, 10]) == 0 and timebins.bearing([80, 100]) == 90
     assert timebins.bearing([0, 180]) is None  # as often from one side as from the other
 
 

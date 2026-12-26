@@ -22,9 +22,10 @@ def mean(values, digits):
 
 
 def bearing(degrees):
-    """The mean of some directions: between 350 and 10 lies 0, not 180. None where they cancel out."""
+    """The mean of some directions, in whole degrees below 360: between 350 and 10 lies 0, not 180. None where they
+    cancel out."""
     east, north = (sum(turn(math.radians(value)) for value in degrees) / len(degrees) for turn in (math.sin, math.cos))
-    return None if math.hypot(east, north) < 0.05 else math.degrees(math.atan2(east, north)) % 360
+    return None if math.hypot(east, north) < 0.05 else round(math.degrees(math.atan2(east, north))) % 360
 
 
 def hourly(samples, start, hours, digits, at_least=1, how=None):
