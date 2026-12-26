@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Interview } from './pages/Interview';
 import { Interviews } from './pages/Interviews';
 import { People } from './pages/People';
+import { Todos } from './pages/Todos';
 import { Requests } from './pages/Requests';
 import { Viewer } from './pages/share/Viewer';
 
@@ -32,6 +33,7 @@ function Console() {
             <NavLink to="/workspace">Workspace</NavLink>
             <NavLink to="/data">Data</NavLink>
             <NavLink to="/interview">Interview</NavLink>
+            <NavLink to="/todo">To-do</NavLink>
             <NavLink to="/requests">Requests</NavLink>
             <NavLink to="/people">People</NavLink>
             <NavLink to="/audit">Audit log</NavLink>
@@ -49,6 +51,7 @@ function Console() {
           <Route path="/data/files/*" element={<Files />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
+          <Route path="/todo" element={<Todos />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/people" element={<People />} />
           <Route path="/audit" element={<Audit />} />

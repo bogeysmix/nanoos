@@ -554,6 +554,114 @@
         }
       }
     },
+    "/admin/todos": {
+      "get": {
+        "operationId": "list_todos",
+        "summary": "Everything on the to-do list, done or not, oldest first.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_todo",
+        "summary": "Add something to do.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoList"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTodo"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/todos/{todoId}": {
+      "patch": {
+        "operationId": "tick_todo",
+        "summary": "Tick something off, or put it back on the list.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "todoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoList"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoTick"
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/users": {
       "get": {
         "operationId": "list_users",
@@ -1424,6 +1532,36 @@
         }
       }
     },
+    "/public/history/weather/{item}": {
+      "get": {
+        "operationId": "weather_history",
+        "summary": "Up to a year of one weather station.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherStation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/maps": {
       "get": {
         "operationId": "list_maps",
@@ -1609,6 +1747,27 @@
         }
       }
     },
+    "/public/panels/warnings": {
+      "get": {
+        "operationId": "warnings",
+        "summary": "Coastal and marine warnings in force.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarningPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/wave-forecast": {
       "get": {
         "operationId": "wave_forecast",
@@ -1623,6 +1782,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WaveForecastPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/weather": {
+      "get": {
+        "operationId": "weather",
+        "summary": "Wind, air temperature, pressure and visibility along the coast, for the past 30 days. Refreshed every 20 minutes.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/weather-forecast": {
+      "get": {
+        "operationId": "weather_forecast",
+        "summary": "The week's weather at each tide gauge, by half days.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastPanel"
                 }
               }
             }
@@ -3438,6 +3639,29 @@
         "title": "NewFeatureRequest",
         "type": "object"
       },
+      "NewTodo": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "NewTodo",
+        "type": "object"
+      },
       "OpenFile": {
         "properties": {
           "key": {
@@ -4162,6 +4386,101 @@
           "anomaly"
         ],
         "title": "TideLatest",
+        "type": "object"
+      },
+      "Todo": {
+        "description": "One thing for the people who run the site to do (handlers/todos.py).",
+        "properties": {
+          "todoId": {
+            "title": "Todoid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "addedAt": {
+            "title": "Addedat",
+            "type": "string"
+          },
+          "addedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Addedby"
+          },
+          "doneAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Doneat"
+          },
+          "doneBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Doneby"
+          }
+        },
+        "required": [
+          "todoId",
+          "title",
+          "addedAt"
+        ],
+        "title": "Todo",
+        "type": "object"
+      },
+      "TodoList": {
+        "properties": {
+          "todos": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "title": "Todos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "todos"
+        ],
+        "title": "TodoList",
+        "type": "object"
+      },
+      "TodoTick": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "TodoTick",
         "type": "object"
       },
       "Turn": {

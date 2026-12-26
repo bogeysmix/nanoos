@@ -1,25 +1,22 @@
 """Water temperature and wave height at offshore buoys from Washington to San Diego, from NOAA's National Data Buoy Center.
 
-Read from NOAA CoastWatch's copy, which holds the past year and the past hour in one dataset. The CDIP wave buoys
-report through NDBC too, so they are here under their NDBC numbers.
+The CDIP wave buoys report through NDBC too, so they are here under their NDBC numbers.
 
 A whole year is read every day: it is one quick request per buoy, and a buoy that has been silent for months still
-says when it last reported.
+says when it last reported. A live run in between reads the past hours of all of them in one request.
 """
 from datetime import timedelta
 
-from handlers.ingest import fetch
-from handlers.ingest.timebins import hour_of, hourly, iso, parse
+from handlers.ingest import fetch, ndbc
+from handlers.ingest.timebins import hour_of, hourly, iso
 
 ID = "buoys"
 PANEL_DAYS = 30
-SERVER = "https://coastwatch.pfeg.noaa.gov/erddap"
-DATASET = "cwwcNDBCMet"
 DAYS = 365
+LIVE_HOURS = 6
 HIGHS = ("waveHeight",)  # a daily mean would hide a big swell
-COLUMNS = ("time", "WTMP", "WVHT")
+COLUMNS = ("WTMP", "WVHT")
 CURRENT = timedelta(hours=3)  # waves come hourly and temperature more often, so the newest of each differ a little
-PLAUSIBLE = {"WTMP": (-2.0, 35.0), "WVHT": (0.0, 30.0)}  # the dataset's own range runs from -98.7 C to 92 m
 
 # NDBC number, name, state it lies off, position. Southern California has dozens, so there it is a spread of those
 # that report both waves and temperature.
@@ -85,23 +82,20 @@ STATIONS = [
 ]
 
 
-def collect(now, keep_raw, days=None, get=fetch.get):
-    hours = (days or DAYS) * 24
+def collect(now, keep_raw, days=None, get=fetch.get, live=False):
+    hours = LIVE_HOURS if live else (days or DAYS) * 24
     start = hour_of(now) - timedelta(hours=hours - 1)
+    together = ndbc.every(COLUMNS, start, get)[0] if live else None
 
     def build(station, name, state, lat, lon):
-        rows, raw = fetch.erddap_rows(SERVER, DATASET, COLUMNS, f'station="{station}"', f"time>={iso(start)}", fetch=get)
-        rows = list(rows)
-        keep_raw(f"{station}.csv", raw)
-
-        def good(column):
-            low, high = PLAUSIBLE[column]
-            pairs = ((parse(row["time"]), fetch.number(row[column])) for row in rows)
-            return [(at, value) for at, value in pairs if value is not None and low <= value <= high]
-
-        temperature, waves = good("WTMP"), good("WVHT")
+        if live:
+            rows = together.get(station, [])
+        else:
+            rows, raw = ndbc.one(station, COLUMNS, start, get)
+            keep_raw(f"{station}.csv", raw)
+        temperature, waves = ndbc.good(rows, "WTMP"), ndbc.good(rows, "WVHT")
         if not temperature and not waves:
-            raise fetch.SourceError("no water temperature or wave height in all that time")
+            raise (fetch.Silent if live else fetch.SourceError)("no water temperature or wave height in all that time")
         last = max(at for at, _ in temperature + waves)
 
         def current(series, digits):
