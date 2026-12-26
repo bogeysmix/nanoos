@@ -155,6 +155,10 @@ The person should want to show this to a colleague. Do this without being asked:
 DATA = """# The data there is today
 SQLite SQL. Useful extras: median(x), stddev(x), percentile(x, 90), corr(x, y), slope(y, x), and strftime() on times.
 Compare times with each table's own newest time, not with now: some instruments stopped weeks ago.
+_hourly and _profiles tables hold the past year. For anything longer, for comparing years, or for what is usual at a time of year,
+use the _daily table, up to five years. A daily mean hides a storm: use the Max column where there is one. How far back a
+station goes differs, so check its first day. Five years are too few to call an average a climate normal. Older hours are in
+years/<source>/<id>/<year>.json, for read_file.
 """
 
 
@@ -197,7 +201,8 @@ TOOLS = [
          "purpose": {"type": "string", "description": "What this finds out, in a few plain words the person will read."},
          **_QUERY}}},
     {"name": "read_file", "description": "Read the original files the tables are made from: what each data server sent "
-                                         "(raw/<source>/<date>/...). Give a folder ending in / to list it. Only needed when "
+                                         "(raw/<source>/<date>/...), and every hour of older years (years/<source>/<id>/<year>.json). "
+                                         "Give a folder ending in / to list it. Only needed when "
                                          "a question cannot be answered from the tables.",
      "schema": {"type": "object", "required": ["purpose", "path"], "properties": {
          "purpose": {"type": "string", "description": "What this finds out, in a few plain words the person will read."},

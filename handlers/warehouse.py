@@ -5,6 +5,8 @@ THE FILES ARE READ BY THEIR SHAPE, never by the name of a source, so a new sourc
   panels/<source>.json   <source>            one row per item: its plain fields, `latest` spread out as latest_*
                          <source>_hourly     one row per item and time, from the lists beside `startAt`
                                              (joined with history/<source>/<item>.json where there is one)
+                         <source>_daily      one row per item and UTC day, up to five years back
+                                             (from daily/<source>/<item>.json)
                          <source>_profiles   one row per item, time and depth, from lists inside a list of rows
                                              (also joined with its history)
                          <source>_<list>     any other list of rows
@@ -93,6 +95,13 @@ def _hourly(item, before=None):
             yield {"id": item["id"], "name": item.get("name"), "time": iso(at), **row}
 
 
+def _daily(item):
+    """One row per UTC day: the mean of its hours, and for some fields its highest hour as <field>Max."""
+    for row in _hourly(item):
+        time = row.pop("time")
+        yield {"id": row.pop("id"), "name": row.pop("name"), "date": time[:10], **row}
+
+
 def _row_lists(item):
     return [key for key, value in item.items() if isinstance(value, list) and value and isinstance(value[0], dict)]
 
@@ -163,6 +172,8 @@ class Warehouse:
             tables[name] = (source, lambda items=items: (_scalars(item) for item in items))
             if any(_series(item) for item in items):
                 tables[f"{name}_hourly"] = (source, lambda source=source, items=items: self._hourly_rows(source, items))
+            if self._keys(f"daily/{source}/"):
+                tables[f"{name}_daily"] = (source, lambda source=source, items=items: self._daily_rows(source, items))
             for field in dict.fromkeys(field for item in items for field in _row_lists(item)):
                 having = [item for item in items if field in _row_lists(item)]
                 if any(_nested(row) for item in having for row in item[field]):
@@ -192,6 +203,11 @@ class Warehouse:
             yield from _hourly(item)
         for item in history.values():  # collected once, and not in the panel any more
             yield from _hourly(item)
+
+    def _daily_rows(self, source, items):
+        names = {item["id"]: item.get("name") for item in items}
+        for item in self._many(self._keys(f"daily/{source}/")):
+            yield from _daily({**item, "name": names.get(item["id"]) or item.get("name")})
 
     def _layers(self):
         """layer -> its days, oldest first."""
@@ -248,6 +264,11 @@ class Warehouse:
                     row for item in self._items(source) for _, row in zip(range(1), _hourly(item))]
                 fields = {**PLACE, **entry["fields"]}
                 table = {"name": name, "columns": list(dict.fromkeys(key for row in first for key in row)), "about": ""}
+                if name.endswith("_hourly"):
+                    table["about"] = "The past year, hour by hour."
+                if name.endswith("_daily"):
+                    table["about"] = "Up to five years: the mean of each UTC day, and its highest hour where a column ends in Max."
+                    fields.update({f"{field}Max": f"the day's highest hour of {field}" for field in entry["fields"]})
             table["meanings"] = {column: fields[known] for column in table["columns"]
                                  for known in [column if column in fields else column.removeprefix("latest_")] if known in fields}
             entry["tables"].append(table)

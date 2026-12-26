@@ -94,3 +94,16 @@ def test_the_added_statistics_are_right_and_an_infinite_number_is_left_out(house
     row = house.query(points + "SELECT median(x), percentile(x, 50), slope(y, x), corr(x, y), stddev(x), 9e999 FROM p")["rows"][0]
     assert row[:4] == pytest.approx([2.5, 2.5, 2.0, 1.0]) and row[4] == pytest.approx(1.29099, abs=1e-4) and row[5] is None
     assert house.query("SELECT median(wave), stddev(wave) FROM wave_buoys_hourly WHERE wave > 99")["rows"] == [[None, None]]
+
+
+def test_five_years_of_days_are_a_table_of_their_own(files, house):
+    files.write("panels/buoys.json", json.dumps({"items": [{"id": "b1", "name": "Buoy One", "lat": 44.6, "lon": -124.5,
+        "startAt": "2026-12-25T00:00:00Z", "waveHeight": [2.0, 3.0], "newestDataAt": "2026-12-25T01:00:00Z"}]}).encode(), "application/json")
+    assert not any(name.endswith("_daily") for name in house.tables())
+    files.write("daily/buoys/b1.json", json.dumps({"id": "b1", "name": "An older name", "startAt": "2022-01-01T00:00:00Z",
+        "stepHours": 24, "waveHeight": [1.5, None, 4.0], "waveHeightMax": [2.5, None, 9.1]}).encode(), "application/json")
+    house._read.clear()
+    assert house.query("SELECT name, date, waveHeight, waveHeightMax FROM buoys_daily ORDER BY date")["rows"] == [
+        ["Buoy One", "2022-01-01", 1.5, 2.5], ["Buoy One", "2022-01-03", 4.0, 9.1]]
+    table = next(t for source in house.catalog() for t in source["tables"] if t["name"] == "buoys_daily")
+    assert "five years" in table["about"] and "highest hour" in table["meanings"]["waveHeightMax"]
