@@ -8,6 +8,7 @@ from handlers import interviews, model_api
 from handlers.common import models
 from handlers.common.store import Conflict
 from handlers.interview_brief import INTERVIEWER, OPENING, SUMMARY, TOPICS
+from handlers.sections import SECTIONS
 from handlers.model_api import Bedrock, ModelError
 
 ME, OTHER = "u-admin", "u-admin-2"
@@ -71,6 +72,12 @@ def test_the_goal_reaches_the_model_with_the_conversation(start, say, model):
     assert system == INTERVIEWER and "Learn what success looks like" in system
     assert [role for role, _ in turns] == ["user", "assistant", "user"]
     assert turns[-1][1] == "Harbor masters move boats sooner."
+
+
+def test_it_knows_which_parts_of_the_site_are_up():
+    for section in SECTIONS:
+        now = "on the site now" if section["status"] == "live" else "not on the site yet"
+        assert f"- {section['title']} ({now}): " in INTERVIEWER and f"- {section['title']} ({now}): " in SUMMARY
 
 
 def test_a_covered_topic_stays_covered(start, say, model):
