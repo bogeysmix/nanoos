@@ -1,40 +1,20 @@
 # The pipeline:
 #
-#   Pull request opened, reopened or pushed to  -> checks + that pull request's preview
-#   Pull request closed (merged or not)         -> its preview is removed
-#   Pull request merged into main               -> production is deployed
-#   Every night                                 -> leftover previews are swept up
+#   Any branch except main is pushed to  -> checks
+#   main changes (a merge, or a push)    -> checks, then production is deployed
 #
-# A push straight to main does nothing. Production ships only through a merged pull request.
+# There is one environment, production. Nothing is deployed for a pull request.
 #
-# WHAT STARTS THIS FILE is set in the CircleCI project, not here (README, "Continuous
-# integration", has the one-time setup). The project is connected through the GitHub App
-# and has three triggers:
-#   * "PR opened or pushed to, default branch and tag pushes" (only-build-prs). It must be
-#     this one: it is the only preset that also fires when a closed pull request is reopened.
-#   * "PR merged or closed".
-#   * a nightly schedule against main with the pipeline parameter run-preview-sweep = true.
+# WHAT STARTS THIS FILE is the project's one trigger, "all pushes", which CircleCI made when
+# the project was set up. Nothing needs adding to it (README, "Continuous integration").
 #
-# HOW THE WORKFLOWS TELL THOSE APART. Every workflow checks pipeline.event.name first. The
-# first trigger also fires on pushes to main and to tags, which carry no pull request, and
-# CircleCI fails to create the pipeline at all if a condition reads a pull request value on
-# such an event. With the check first, a push matches no workflow and nothing runs. After
-# that, pipeline.event.action separates "closed" from everything else, and the sweep is
-# kept apart by its parameter because a scheduled run carries no pull request either.
+# THE KEYS are all in one context, `production-aws`, and only `deploy-production` holds it.
+# The checks run code nobody has reviewed yet, so they get no keys at all. This repository
+# is public: never give a context to a job in the `checks` workflow.
 #
-# AUTO-CANCEL OF REDUNDANT WORKFLOWS MUST STAY OFF (a project setting). A preview deploy
-# killed half-way leaves a stack the next run has to clean up before it can do anything.
-#
-# Everything a job decides lives in scripts/ci-*.sh, not in this file, because a script can
-# be tested and this file cannot: tests/test_pipeline.py runs them against a pretend AWS.
-# The `validate-config` job checks this file itself on every pull request.
+# What the deploy decides lives in scripts/ci-deploy-production.sh, not in this file, because
+# a script can be tested: tests/test_pipeline.py runs it against a pretend AWS.
 version: 2.1
-
-parameters:
-  # Set to true by the nightly schedule and by nothing else.
-  run-preview-sweep:
-    type: boolean
-    default: false
 
 executors:
   # Python 3.14 because that is the Lambda runtime; Node for Serverless and the web apps.
@@ -73,17 +53,10 @@ commands:
           paths: [~/.cache/pip]
 
   # Written once because two jobs run it and must run the same thing: `test`, which reports
-  # on a pull request, and `deploy-production`, where it is what stands between a merge and
-  # production.
+  # on a branch, and `deploy-production`, where it stands between a merge and production.
+  # Nothing in here may need a key.
   run-the-checks:
     steps:
-      - run:
-          # Both stages. A preview deploy never exercises the production settings, so this
-          # is where a mistake in them shows up before the merge instead of after it.
-          name: Deployment configuration renders (preview and production)
-          command: |
-            node_modules/.bin/serverless print --stage pr-4242 --region us-east-1 --format json > /dev/null
-            node_modules/.bin/serverless print --stage prod --region us-east-1 --format json > /dev/null
       - run: { name: Backend and pipeline tests, command: npm run test:py }
       - run: { name: Stage switch tests, command: npm run test:config }
       - run: { name: API contract is current, command: bash scripts/py.sh scripts/generate_api_types.py --check }
@@ -104,7 +77,7 @@ jobs:
           name: Validate .circleci/config.yml
           command: circleci config validate --config .circleci/config.yml
 
-  # The checks, on a pull request. Deploys nothing.
+  # The checks, on a branch. Deploys nothing and holds no keys.
   test:
     executor: build
     steps:
@@ -113,74 +86,18 @@ jobs:
       - run-the-checks
       - run: { name: Dependency vulnerability scan, command: npm run audit }
 
-  # This pull request's preview: the stack, both web apps and the reviewer
-  # sign-in, in one job. Everything it decides is in
-  # scripts/ci-deploy-preview.sh.
-  deploy-preview:
-    executor: build
-    environment:
-      # The pull request number is the whole of a preview's identity (stage pr-<number>).
-      # The script refuses anything that is not a number rather than deploying a stage "pr-".
-      PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
-    steps:
-      - checkout
-      - install-aws-cli
-      - install-dependencies
-      - run:
-          name: Deploy this pull request's preview
-          command: bash scripts/ci-deploy-preview.sh
-          # A first build waits several quiet minutes on CloudFront.
-          no_output_timeout: 30m
-
-  # The preview goes when the pull request closes, merged or not. AWS CLI only: no Node,
-  # no Serverless, and none of the closed pull request's own code.
-  teardown-preview:
-    docker:
-      - image: cimg/base:current
-    environment:
-      PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
-      # Check out the branch the pull request was aimed at, not the pull request's own
-      # branch. A merged branch is usually deleted by the time this runs, and `checkout`
-      # would fail on it. `checkout` reads these two variables, and a job's own values win
-      # over CircleCI's built-in ones.
-      CIRCLE_BRANCH: "<< pipeline.event.github.pull_request.base.ref >>"
-      CIRCLE_SHA1: "<< pipeline.event.github.pull_request.base.sha >>"
-    steps:
-      - checkout
-      - install-aws-cli
-      - run:
-          name: Remove this pull request's preview
-          command: bash scripts/ci-teardown-preview.sh
-          # Mostly a silent wait while CloudFront removes two distributions.
-          no_output_timeout: 30m
-
-  # Production, on a pull request merged into main. Nobody deploys production from a laptop
-  # after the first launch.
-  #
-  # The checks run in THIS job, not in a job this one waits for. Nothing names the merge
-  # commit, so each job on a close event works out "the merged code" for itself, and two
-  # jobs can land on two different commits when main moves. One job, one checkout: the
-  # deploy step does not run when a check before it failed.
+  # Production. The checks run in this job, so the deploy step is never reached when one fails.
   deploy-production:
     executor: build
-    environment:
-      PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
-      # As on teardown-preview: the merged branch is usually already deleted.
-      CIRCLE_BRANCH: "<< pipeline.event.github.pull_request.base.ref >>"
-      CIRCLE_SHA1: "<< pipeline.event.github.pull_request.base.sha >>"
     steps:
       - checkout
-      - run:
-          # `checkout` leaves the code at the commit the pull request was based on (main as it
-          # was when the pull request last took main in). What a merge ships is the tip of main.
-          name: Move to the tip of the branch this pull request merged into
-          command: |
-            git fetch --force origin "$CIRCLE_BRANCH"
-            git reset --hard FETCH_HEAD
-            git --no-pager log -1 --format='shipping %h %s'
       - install-aws-cli
       - install-dependencies
       - run-the-checks
+      - run:
+          # Here and not in the checks, because Serverless needs its key to read the file.
+          name: Deployment configuration renders
+          command: node_modules/.bin/serverless print --stage prod --region us-east-1 --format json > /dev/null
       - run:
           name: Deploy production
           command: |
@@ -196,72 +113,21 @@ jobs:
             exit "$status"
           no_output_timeout: 30m
 
-  # The nightly sweep: every preview whose pull request is no longer open is removed, by the
-  # same script a closed pull request runs. Needs Python to read GitHub's answer.
-  sweep-previews:
-    docker:
-      - image: cimg/python:3.14
-    steps:
-      - checkout
-      - install-aws-cli
-      - run:
-          name: Remove every preview whose pull request has closed
-          command: bash scripts/ci-sweep-previews.sh
-          no_output_timeout: 30m
-
 workflows:
-  # Every pull request event except the close, and never the sweep.
-  pull-request:
+  checks:
     when:
-      and:
-        - equal: [pull_request, << pipeline.event.name >>]
-        - not: << pipeline.parameters.run-preview-sweep >>
-        - not:
-            equal: [closed, << pipeline.event.action >>]
+      not:
+        equal: [main, << pipeline.git.branch >>]
     jobs:
       - validate-config
-      # The Serverless key, which rendering the configuration needs, and the preview AWS
-      # identity for anything that rendering looks up. The same pull request code already
-      # runs with that identity in `deploy-preview`; never production's.
-      - test:
-          context: [preview-aws, serverless-license]
-      # Not held back by `test`, on purpose: someone whose checks are red is exactly who
-      # needs a running preview to see why. `preview-aws` is the preview path's own AWS
-      # identity, never production's. `github-pr-comment` holds the GITHUB_TOKEN that posts
-      # the pull request comment; without it the preview still deploys.
-      - deploy-preview:
-          context: [preview-aws, serverless-license, github-pr-comment]
+      - test
 
-  # The close event. Merged and abandoned are the same thing here: the preview goes.
-  pull-request-closed:
+  # The only workflow that holds any keys.
+  production:
     when:
-      and:
-        - equal: [pull_request, << pipeline.event.name >>]
-        - not: << pipeline.parameters.run-preview-sweep >>
-        - equal: [closed, << pipeline.event.action >>]
-    jobs:
-      - teardown-preview:
-          context: [preview-aws]
-
-  # Merged, and merged into main: the half of "closed" that ships. It runs alongside the
-  # teardown above. A pull request merged into some other branch does not deploy anything.
-  # This is the only workflow that holds the production identity.
-  pull-request-merged:
-    when:
-      and:
-        - equal: [pull_request, << pipeline.event.name >>]
-        - not: << pipeline.parameters.run-preview-sweep >>
-        - equal: [closed, << pipeline.event.action >>]
-        - << pipeline.event.github.pull_request.merged >>
-        - equal: [main, << pipeline.event.github.pull_request.base.ref >>]
+      equal: [main, << pipeline.git.branch >>]
     jobs:
       - deploy-production:
-          context: [production-aws, serverless-license]
-
-  # The nightly schedule. Without the parameter a scheduled run matches no workflow and
-  # does nothing, which is the right way for a misconfigured schedule to fail.
-  preview-sweep:
-    when: << pipeline.parameters.run-preview-sweep >>
-    jobs:
-      - sweep-previews:
-          context: [preview-aws, github-pr-comment]
+          context: [production-aws]
+          # Two merges close together deploy one after the other, not into each other.
+          serial-group: << pipeline.project.slug >>/deploy-production
