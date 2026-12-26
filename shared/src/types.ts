@@ -1,3 +1,4 @@
 // App-facing names for the generated API types. The shapes live in api-types.ts, which is generated
 // from handlers/common/models.py. Never hand-edit shapes here.
 export type { AuditEntry, AuditList, InterviewList, InterviewView, Me, Section, SectionList as Sections, Summary, User, UserList } from './api-types';
+export type { GliderColumn, GliderLine, GliderPanel, Mooring, MooringPanel, TideGauge, TideGaugePanel } from './api-types';
