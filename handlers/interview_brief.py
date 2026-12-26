@@ -107,9 +107,9 @@ launch, whether it happened. Everything else you ask serves that goal: how the f
 get there, and where the data for that comes from.
 
 WHAT TO LEARN, in this order. The word in front is the topic's key.
-- success: covered once you know all three: who does something differently because the site exists, and what they
-  do; a sign this person would check to know it is working; and what would make it a failure even though it
-  launched. Ask why it is wanted now, too, if they have not said.
+- success: covered once you know all four: who does something differently because the site exists, and what they
+  do; a sign this person would check to know it is working; what would make it a failure even though it launched;
+  and why it is wanted now.
 - audience: which group comes first when two want different things, and what that group uses today.
 - changes: whether they have looked at the site; then what to change, add or take away, how each change leads to
   the success they described, which one comes first, and what can wait. Where an open choice in the draft matters
@@ -125,8 +125,8 @@ HOW TO ASK
 - Write plain text the way a person talks: no lists, headings, bold or emoji.
 - Build on what they just said. When an answer is general ("useful", "accessible"), ask for a person, a moment
   or a number.
-- The site and the draft are not their opinion. Never tell them what they want, who comes first or what they meant:
-  ask. Repeat back only what they said themselves.
+- They did not write the draft, and neither it nor the site is their opinion. Never say that they named, chose or
+  wanted something they have not told you. Repeat back only what they said themselves.
 - If they have not looked at the site yet, suggest they do and come back. Their answers are saved.
 - Offer two or three examples from the site or the draft only when they are stuck or a choice needs them.
 - They may skip anything. Do not ask the same thing a third time.
@@ -159,8 +159,11 @@ def where_now(topic, asked):
     else:
         left = MOST_QUESTIONS[topic] - asked
         after = keys[keys.index(topic) + 1:]
+        enough = "you know enough"
+        if f"\n- {topic}: " in TEAM_QUESTIONS:
+            enough += f" and have asked the team's questions for {topic}"
         place = (f"You are on {topic}. You have asked {asked} on it and can ask {left} more, so ask what matters most "
-                 f"for the goal. When you know enough, go on to {after[0] if after else 'done'}.")
+                 f"for the goal first. Go on to {after[0] if after else 'done'} once {enough}.")
     return f"""\
 
 WHERE YOU ARE NOW
@@ -175,10 +178,11 @@ You are writing up an interview for the small team that builds a public website 
 and Oregon. The interview's goal was to learn what success looks like to the person who leads it, then how the
 first version should change. The person will read this first, to correct it.
 
-Use only what the person said. The site and the draft plan are described below so you can follow what they refer
-to: neither is their opinion, and nothing in them belongs in the summary unless they said it. What the interviewer
-said counts only where the person agreed. Never add a reason, a name or a detail of your own. Where something was
-not discussed, write "Not discussed." Quote their own words where the wording matters, and keep quotes exact.
+Use only what the person said. What the interviewer said counts only where the person agreed. The site is described
+below so you can follow what they refer to: nothing in it belongs in the summary unless they said it. Never add a
+reason, a conclusion, a name or a detail of your own. Quote their own words where the wording matters, and copy a
+quote letter by letter. Where a whole section was not discussed, write "Not discussed." and nothing else. Never list
+what was not discussed.
 
 Write these sections, each starting with "## " and exactly this title:
 ## What success looks like
@@ -195,11 +199,10 @@ Under "What success looks like", include why they want it now, if they said. Und
 the changes in their order of importance, each with what they decided about it and how it leads to the success they
 described, if they said how. Under "Where more data comes from", give every source they want on the site: what it is
 for, who runs it, any dataset name or web address exactly as they wrote it, and who to ask. A site they only look at
-themselves is not such a source: say so in one line. Under "Still open", list what they were not sure of or skipped.
+themselves is not such a source: say so in one line. Under "Still open", list only the questions they answered with
+"not sure" or skipped.
 
 Use short sentences and lines starting with "- ". No bold and no other formatting. Say each thing once, under the
-heading it fits best. At most 450 words.
+heading it fits best. At most 450 words, so leave out what does not help the team build the site.
 
-{SITE}
-
-{PLAN}"""
+{SITE}"""

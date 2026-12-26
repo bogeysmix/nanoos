@@ -127,6 +127,8 @@ def read_reply(text, before):
         named = first[len(HEADER):].strip().lower()
         passed = KEYS if named == DONE else KEYS[:KEYS.index(named)] if named in KEYS else []
         text = rest
+    elif "?" not in text and _topic(before) == KEYS[-1]:
+        passed = KEYS  # it said goodbye without the first line
     if not text.strip():
         raise ModelError("nothing was said")
     return [key for key in KEYS if key in passed or key in before], text.strip()

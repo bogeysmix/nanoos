@@ -153,6 +153,14 @@ def test_the_topic_a_question_is_about_is_not_covered_yet(start, say, model):
     assert _covered(say(start(), "Harbor masters, and they come first.")[1]) == ["success", "audience"]
 
 
+def test_a_goodbye_without_a_first_line_ends_the_last_topic_only(start, say, model):
+    model("Please look at the site first.", "TOPIC: practical\n\nWho approves it?", "I have what I need.")
+    interview = say(start(), "One")[1]
+    assert _covered(interview) == []
+    interview = say(say(interview, "Two")[1], "Three")[1]
+    assert _covered(interview) == KEYS
+
+
 def test_a_model_that_never_leaves_a_topic_is_moved_through_all_of_them(start, say, model):
     questions = sum(MOST_QUESTIONS.values())
     asked = model(*["TOPIC: success\n\nAnd what else?"] * questions)
