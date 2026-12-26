@@ -1,5 +1,6 @@
 // Units and dates. The API is metric and UTC; visitors choose feet and °F or metric, and times are the coast's own.
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { noonOf, PRESETS, type Period } from './period';
 
 export type System = 'us' | 'metric';
 const KEY = 'units';
@@ -101,6 +102,9 @@ export const clock = pacific({ hour: 'numeric', minute: '2-digit' });
 const two = (word: string) => (from: number | string, to: number | string) => `${year(from) === year(to) ? shortDay(from) : day(from)} ${word} ${day(to)}`;
 export const between = two('and');
 export const dateRange = two('to');
+
+/** The period in words that follow a statement: "in the past year", "from Jan 3 to Mar 4, 2023". */
+export const inWords = (period: Period) => PRESETS.find((p) => p.id === period.preset)?.past ?? `from ${dateRange(noonOf(period.from), noonOf(period.to))}`;
 
 /** About `most` round dates to mark along a stretch of time: days, then firsts of months, then years. */
 export function dateMarks(from: number, to: number, most: number): { at: number; text: string }[] {

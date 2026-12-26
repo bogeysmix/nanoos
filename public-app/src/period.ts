@@ -15,10 +15,10 @@ export interface Preset { id: string; label: string; past: string; days: number 
 
 /** The first is what the page opens with, and is not written in the address. */
 export const PRESETS: Preset[] = [
-  { id: '30-days', label: '30 days', past: 'the past 30 days', days: 30 },
-  { id: '3-months', label: '3 months', past: 'the past 3 months', days: HOURLY_DAYS },
-  { id: '1-year', label: '1 year', past: 'the past year', days: 365 },
-  { id: '5-years', label: '5 years', past: 'the past 5 years', days: 1826 },
+  { id: '30-days', label: '30 days', past: 'in the past 30 days', days: 30 },
+  { id: '3-months', label: '3 months', past: 'in the past 3 months', days: HOURLY_DAYS },
+  { id: '1-year', label: '1 year', past: 'in the past year', days: 365 },
+  { id: '5-years', label: '5 years', past: 'in the past 5 years', days: 1826 },
 ];
 
 export const dayNumber = (at: number | string) => Math.floor((typeof at === 'string' ? Date.parse(at) : at) / DAY);
@@ -71,3 +71,11 @@ export const comparedTo = (period: Period, later: number) => {
   const years = Math.round(lengthOf(period) / 365.25);
   return years ? later - years * 365.25 * DAY : period.from * DAY;
 };
+
+/** A mooring is one line on one chart: never less than a year of it, so that the season shows. */
+export const mooringPath = (period: Period) =>
+  period.preset === PRESETS[0]!.id ? '/public/panels/chaba-surface-temperature' : asked('chaba-surface-temperature', Math.min(period.from, period.to - 364), period.to);
+
+/** The span of the whole record for one tide gauge, a value a day, for the timeline. */
+export const timelinePath = (gauge: string, first: number, today: number) => `/public/history/tide-gauges/${gauge}?from=${isoDay(first)}&to=${isoDay(today)}`;
+export const hoursPath = (gauge: string, day: number, today: number) => `/public/history/tide-gauges/${gauge}?from=${isoDay(day - 1)}&to=${isoDay(Math.min(day + 1, today))}`;
