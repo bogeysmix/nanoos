@@ -403,6 +403,11 @@ export interface NewComparison {
   tone?: Tone;
 }
 
+export interface NewTodo {
+  title: string;
+  note?: string;
+}
+
 export interface OpenFile {
   key: string;
   bytes: number;
@@ -572,6 +577,25 @@ export interface TideLatest {
   observed: number;
   predicted: number | null;
   anomaly: number | null;
+}
+
+/** One thing for the people who run the site to do (handlers/todos.py). */
+export interface Todo {
+  todoId: string;
+  title: string;
+  note?: string;
+  addedAt: string;
+  addedBy?: string | null;
+  doneAt?: string | null;
+  doneBy?: string | null;
+}
+
+export interface TodoList {
+  todos: Todo[];
+}
+
+export interface TodoTick {
+  done: boolean;
 }
 
 export interface Tone {

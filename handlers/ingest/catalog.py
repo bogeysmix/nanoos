@@ -3,7 +3,7 @@
 Read by /public/catalog and by the data chat. A new source needs an entry here: a test checks.
 `kind` says how it is stored: a "panel" has a file per source and a year per item, a "map" has a file per day.
 """
-from handlers.ingest import buoys, flood_days, gliders, oisst, tide_gauges, waves
+from handlers.ingest import buoys, flood_days, gliders, oisst, tide_gauges, waves, weather
 from handlers.ingest.maps import LAYERS
 
 _HOURLY = "Lists hold one mean per hour, or per UTC day where stepHours is 24, beginning at startAt (UTC); null is a gap."
@@ -100,6 +100,44 @@ CATALOG = [
                               "year to April of the next",
                    "firstDataAt": "the first measured day",
                    "daysThisYear": "minor flood days so far in the newest measured year"},
+    },
+    {
+        "id": "weather", "title": "Weather now", "kind": "panel",
+        "measures": f"Wind, air temperature, pressure and visibility at {len(weather.NDBC_STATIONS) + len(weather.AIRPORTS)} "
+                    "stations: buoys, headlands, piers and coastal airports",
+        "provider": "NOAA National Data Buoy Center, through NOAA CoastWatch, and the NWS Aviation Weather Center",
+        "url": "https://www.ndbc.noaa.gov/",
+        "caveats": "Refreshed every 20 minutes, but a reading can be an hour old: check newestDataAt. Few stations measure "
+                   "everything, and only the airports report visibility. They stop counting at 16.1 km, so that value means "
+                   "at least that far. An airport a few kilometres inland can be in sun while the beach is in fog. "
+                   "Stations with letters K and three more are airports, whose history begins when we began collecting.",
+        "fields": {"windSpeed": f"metres a second. {_HOURLY}", "windGust": f"the hour's strongest gust, metres a second. {_HOURLY}",
+                   "windDirection": f"degrees clockwise from north the wind comes from, as a vector mean. {_HOURLY}",
+                   "airTemperature": f"degrees C. {_HOURLY}", "pressure": f"hPa, at sea level. {_HOURLY}",
+                   "visibility": f"kilometres, 16.1 at most. {_HOURLY}",
+                   "windGustMax": "only where stepHours is 24: the strongest hourly gust of each day, metres a second"},
+    },
+    {
+        "id": "weather-forecast", "title": "Weather forecast", "kind": "panel",
+        "measures": "The National Weather Service's forecast for the week at each tide gauge, by half days",
+        "provider": "National Weather Service", "url": "https://www.weather.gov/",
+        "caveats": "A forecast for the land beside the gauge, not for the open sea. Only the newest is kept.",
+        "fields": {"periods": "one entry per half day: name, startAt and endAt (UTC), temperature (degrees C, the high by day "
+                              "and the low by night), windLow and windHigh (metres a second), windFrom (compass "
+                              "letters), rainChance (percent), summary and detail",
+                   "issuedAt": "when the forecast was last updated (UTC)"},
+    },
+    {
+        "id": "warnings", "title": "Coastal warnings", "kind": "panel",
+        "measures": "Warnings, watches and advisories in force on the coast and its waters: flooding, surf, wind, seas, tsunamis",
+        "provider": "National Weather Service", "url": "https://www.weather.gov/alerts",
+        "caveats": "Read every 10 minutes. Not a substitute for weather.gov or a marine radio. Wind and fog warnings are "
+                   "included only where a zone reaches the shore. No rows means that none is in force.",
+        "fields": {"name": "what kind of warning", "severity": "Extreme, Severe, Moderate, Minor or Unknown, as the service has it",
+                   "startsAt": "when the hazard begins (UTC), which can be in the future", "endsAt": "when it ends (UTC)",
+                   "areas": "the places it covers, in words", "zones": "the forecast zones it covers, with their edges",
+                   "office": "which forecast office issued it", "headline": "one line", "description": "the whole text",
+                   "instruction": "what the service tells people to do"},
     },
     {
         "id": "wave-forecast", "title": "Wave forecast", "kind": "panel",

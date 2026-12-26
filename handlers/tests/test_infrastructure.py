@@ -90,7 +90,9 @@ def test_one_visitor_cannot_flood_the_public_api_or_get_past_the_kept_answers(se
 
 def test_every_source_is_collected_on_a_schedule(service):
     ingest = service["functions"]["ingest"]
-    assert sorted(event["schedule"]["input"]["source"] for event in ingest["events"]) == sorted(SOURCES)
+    asked = [event["schedule"]["input"] for event in ingest["events"]]
+    assert sorted(each["source"] for each in asked if not each.get("live")) == sorted(SOURCES)
+    assert sorted(each["source"] for each in asked if each.get("live")) == ["buoys", "weather"]
 
 
 def test_collected_data_outlives_the_stack(service):
