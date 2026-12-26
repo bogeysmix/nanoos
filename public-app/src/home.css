@@ -21,7 +21,7 @@
 .switch button:focus-visible { outline-offset: -4px; }
 
 /* ---------- The 3D coast ---------- */
-.coast-stage { position: relative; height: clamp(26rem, 70vh, 48rem); overflow: hidden; }
+.coast-stage { position: relative; height: clamp(26rem, 70vh, 48rem); overflow: hidden; user-select: none; -webkit-user-select: none; }
 .degree { position: absolute; left: -1.9rem; top: -0.6rem; width: 3.8rem; text-align: center; font-size: 0.75rem; line-height: 1.2; color: #9fc3d6; pointer-events: none; font-variant-numeric: tabular-nums; }
 .readout { position: absolute; left: var(--gutter); bottom: 0.75rem; display: grid; font-size: 0.8125rem; line-height: 1.5; padding: 0.45rem 0.75rem; background: rgb(6 24 42 / 0.82); border-radius: 4px; pointer-events: none; font-variant-numeric: tabular-nums; }
 .readout span { color: var(--soft); }
@@ -43,8 +43,9 @@
 .layers .legend > span { color: var(--soft); }
 .coast-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 .coast-stage canvas:active { cursor: grabbing; }
+.coast-stage canvas:focus-visible { outline-offset: -4px; }
 .coast-failed { padding: 3rem var(--gutter); color: var(--soft); }
-.mark { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #fff; display: grid; place-items: center; font: 600 0.8125rem/1.25 var(--body); text-decoration: none; cursor: pointer; visibility: hidden; }
+.mark { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #fff; display: grid; place-items: center; font: 600 0.8125rem/1.25 var(--body); text-decoration: none; cursor: pointer; visibility: hidden; touch-action: pan-y; }
 .mark i { width: 12px; height: 12px; border-radius: 50%; background: var(--mark, #fff); border: 2px solid #fff; }
 .mark-glider i { border-radius: 2px; transform: rotate(45deg); width: 10px; height: 10px; }
 .mark-buoy i { border-radius: 3px; }
@@ -62,6 +63,11 @@
 .mark[aria-pressed='true'] span { background: #fff; color: var(--nanoos-navy); }
 .mark[aria-pressed='true'] i { width: 16px; height: 16px; }
 .coast-bar { padding: 1rem var(--gutter) 0; display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: center; }
+.controls { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; color: var(--soft); font-size: 0.8125rem; line-height: 1.7; }
+.controls b { color: #fff; margin-right: 0.3rem; }
+.controls kbd { display: inline-block; min-width: 1.5rem; padding: 0 0.35rem; border: 1px solid #55778f; border-radius: 4px; text-align: center; font: 600 0.75rem/1.35rem var(--body); color: #fff; }
+.with-touch { display: none; }
+@media (hover: none) { .with-touch { display: revert; } .with-mouse { display: none; } }
 .coast-hint { color: var(--soft); font-size: 0.875rem; }
 .legend { display: grid; gap: 0.3rem; width: 17rem; max-width: 100%; font-size: 0.8125rem; line-height: 1.3; }
 .legend i { height: 10px; border-radius: 2px; }

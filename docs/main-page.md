@@ -20,6 +20,9 @@ out in the visitor's browser.
 - **Old data is dated.** Gauges silent for two days are left out of the headline. Every panel shows its newest reading.
 - **One color, one meaning.** Crimson and blue are water level against the prediction. The purple to yellow scale is
   temperature, on the same limits everywhere, so any two pictures can be compared.
+- **The map never traps the page.** The wheel and one finger still scroll. Dragging moves the map, Shift or the right
+  button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under the
+  map: change that list in `CoastView.tsx` whenever they change in `scene.ts`.
 - **The page works without the 3D view.** It loads separately, and everything on it is also in a chart or table.
 
 ## The seafloor

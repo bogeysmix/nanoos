@@ -47,6 +47,12 @@ async function loadHeights() {
 }
 type Heights = Awaited<ReturnType<typeof loadHeights>>;
 
+// What a held key does, as [sideways, forward, zoom]. With Shift the arrows turn instead of move.
+const KEYS: Record<string, [number, number, number]> = {
+  ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0],
+  '+': [0, 0, -1], '=': [0, 0, -1], '-': [0, 0, 1], _: [0, 0, 1],
+};
+
 export class CoastScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -74,18 +80,23 @@ export class CoastScene {
     grid: { value: 1 },
     contours: { value: 1 },
   };
+  private held = new Set<string>();
+  private turning = false;
+  private heldAt = 0;
+  private stop = new AbortController();
   private disposed = false;
 
   constructor(private canvas: HTMLCanvasElement, private onFrame: (project: Project) => void, private still: boolean) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    // The wheel scrolls the page. It zooms only with Ctrl or Cmd held, which is also what a trackpad pinch sends.
-    canvas.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) e.stopImmediatePropagation(); }, { capture: true });
+    this.listen(canvas.parentElement!); // before OrbitControls, so that these listeners run first
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.minDistance = 2.5;
     this.controls.maxDistance = 45;
-    this.controls.enablePan = false;
+    this.controls.screenSpacePanning = false; // move over the sea, not up and down the screen
+    this.controls.zoomToCursor = true;
+    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.maxPolarAngle = 1.62;
     this.scene.add(...Object.values(this.groups));
     canvas.style.touchAction = 'pan-y'; // a finger moving up or down still scrolls the page
@@ -94,6 +105,151 @@ export class CoastScene {
       this.flight = null;
     });
     this.controls.addEventListener('change', () => this.draw());
+  }
+
+  /** Dragging, wheel and keys. The labels lie over the canvas, so a drag or a pinch may start on one of them too. */
+  private listen(stage: HTMLElement) {
+    const { signal } = this.stop;
+    const canvas = this.canvas;
+    const onPanel = (e: Event) => !!(e.target as Element).closest('.layers, .zoom');
+
+    // The wheel scrolls the page. It zooms only with Ctrl or Cmd held, which is also what a trackpad pinch sends.
+    stage.addEventListener('wheel', (e) => {
+      if (onPanel(e)) return;
+      if (!e.ctrlKey && !e.metaKey) return e.stopPropagation();
+      if (e.target === canvas) return;
+      e.preventDefault();
+      canvas.dispatchEvent(new WheelEvent('wheel', e));
+    }, { capture: true, passive: false, signal });
+
+    // Two fingers move and zoom the map. Without this the browser would scroll the page with them.
+    for (const type of ['touchstart', 'touchmove'] as const) {
+      stage.addEventListener(type, (e) => { if (e.touches.length > 1 && e.cancelable && !onPanel(e)) e.preventDefault(); }, { passive: false, signal });
+    }
+
+    // One finger on a label is a tap. With a second finger down it is a gesture, so the canvas gets both.
+    const fingers = new Map<number, { event: PointerEvent; sent: boolean }>();
+    const touch = (e: PointerEvent) => {
+      if (fingers.has(e.pointerId)) return; // sent from below
+      fingers.set(e.pointerId, { event: e, sent: e.target === canvas });
+      if (fingers.size < 2) return;
+      for (const finger of fingers.values()) {
+        if (finger.sent) continue;
+        finger.sent = true;
+        canvas.dispatchEvent(new PointerEvent('pointerdown', finger.event));
+      }
+    };
+
+    let last: { id: number; x: number; y: number; turn: boolean } | null = null;
+    let dragged = false;
+    stage.addEventListener('pointerdown', (e) => {
+      if (onPanel(e)) return;
+      if (e.pointerType === 'touch') return touch(e); // OrbitControls has touch, and the wheel button
+      if (e.target === canvas) canvas.focus({ preventScroll: true });
+      if (e.button === 1) return;
+      e.stopPropagation();
+      last = { id: e.pointerId, x: e.clientX, y: e.clientY, turn: e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey };
+      dragged = false;
+    }, { capture: true, signal });
+    window.addEventListener('pointermove', (e) => {
+      if (!last || e.pointerId !== last.id) return;
+      const [dx, dy] = [e.clientX - last.x, e.clientY - last.y];
+      if (!dragged && Math.hypot(dx, dy) < 4) return;
+      dragged = true;
+      last = { ...last, x: e.clientX, y: e.clientY };
+      if (last.turn) this.turn((-dx * 2 * Math.PI) / canvas.clientHeight, (-dy * 2 * Math.PI) / canvas.clientHeight);
+      else this.pan(dx, dy);
+    }, { signal });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      window.addEventListener(type, (e) => { fingers.delete(e.pointerId); last = null; }, { signal });
+    }
+    // A drag that began on a label is not a click on it. Clicks made with the keyboard have no detail.
+    stage.addEventListener('click', (e) => {
+      if (!dragged || !e.detail || onPanel(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, { capture: true, signal });
+    stage.addEventListener('contextmenu', (e) => { if (!onPanel(e)) e.preventDefault(); }, { signal });
+    stage.addEventListener('dragstart', (e) => e.preventDefault(), { signal });
+
+    stage.addEventListener('keydown', (e) => {
+      if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('.layers')) return;
+      e.preventDefault();
+      this.turning = e.shiftKey;
+      if (this.held.has(e.key)) return;
+      if (!this.held.size) this.heldAt = performance.now();
+      this.held.add(e.key);
+      this.steer(0.06); // so that the shortest tap still does something
+      this.draw();
+    }, { signal });
+    stage.addEventListener('keyup', (e) => {
+      this.turning = e.shiftKey;
+      // The + key gives another name when Shift is let go first.
+      if (KEYS[e.key]?.[2]) for (const key of this.held) { if (KEYS[key]![2]) this.held.delete(key); }
+      this.held.delete(e.key);
+    }, { signal });
+    stage.addEventListener('focusout', () => this.held.clear(), { signal });
+  }
+
+  /** Do what the held keys ask, for this many seconds. */
+  private steer(seconds: number) {
+    let [x, y, zoom] = [0, 0, 0];
+    for (const key of this.held) {
+      x += KEYS[key]![0];
+      y += KEYS[key]![1];
+      zoom += KEYS[key]![2];
+    }
+    this.moved = true;
+    this.flight = null;
+    const { target } = this.controls;
+    if (x || y) {
+      if (this.turning) this.turn(x * seconds, -y * seconds * 0.7);
+      else {
+        const speed = this.canvas.clientHeight * 0.8 * seconds;
+        this.pan(-x * speed, y * speed);
+      }
+    }
+    if (zoom) this.camera.position.sub(target).multiplyScalar(Math.exp(zoom * seconds)).add(target);
+    this.controls.update();
+  }
+
+  /** Go around the middle of the picture, and up or down, by these angles. */
+  private turn(around: number, down: number) {
+    this.moved = true;
+    this.flight = null;
+    const { target } = this.controls;
+    const at = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(target));
+    at.theta += around;
+    at.phi = Math.min(Math.max(at.phi + down, 0.001), this.controls.maxPolarAngle);
+    this.camera.position.setFromSpherical(at).add(target);
+    this.controls.update();
+    this.draw();
+  }
+
+  /** Move over the sea by this many pixels of dragging, so that what is in the middle keeps up with the pointer. */
+  private pan(dx: number, dy: number) {
+    this.moved = true;
+    this.flight = null;
+    const pixel = (2 * this.controls.getDistance() * Math.tan((this.camera.fov * Math.PI) / 360)) / this.canvas.clientHeight;
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const ahead = new THREE.Vector3(0, 1, 0).cross(right);
+    // Seen at a low angle the sea is squeezed up and down the screen, so the same drag covers more of it.
+    const squeeze = Math.max(Math.cos(this.controls.getPolarAngle()), 0.3);
+    const by = right.multiplyScalar(-dx * pixel).addScaledVector(ahead, (dy * pixel) / squeeze);
+    this.camera.position.add(by);
+    this.controls.target.add(by);
+    this.draw();
+  }
+
+  /** Keep the middle of the picture near the coast, so nobody loses the map. */
+  private stay() {
+    const { target } = this.controls;
+    const kept = target.clone();
+    kept.x = Math.min(Math.max(kept.x, west - 1.5), east + 1.5);
+    kept.z = Math.min(Math.max(kept.z, north - 1), south + 1);
+    if (kept.equals(target)) return;
+    this.camera.position.add(kept).sub(target);
+    target.copy(kept);
   }
 
   async load() {
@@ -441,6 +597,12 @@ export class CoastScene {
         this.controls.update();
         this.draw();
       }
+      if (this.held.size) {
+        this.steer(Math.min((now - this.heldAt) / 1000, 0.05));
+        this.heldAt = now;
+        this.draw();
+      }
+      if (this.moved && !this.flight) this.stay();
       if (this.born && this.grown < 1) {
         // The columns rise once, when the coast first appears.
         this.grown = this.still ? 1 : 1 - (1 - Math.min(Math.max((now - this.born) / 1400, 0), 1)) ** 3;
@@ -457,6 +619,7 @@ export class CoastScene {
 
   dispose() {
     this.disposed = true;
+    this.stop.abort();
     cancelAnimationFrame(this.frame);
     this.controls.dispose();
     free(this.scene);
