@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { buildStageConfig } = require('../stage-config.js');
 
-const DOMAIN = { rootDomain: 'example.org', prodCert: 'arn:prod', previewCert: 'arn:preview' };
+const DOMAIN = { rootDomain: 'example.org' };
 
 test('production is kept and protected; a preview is disposable', () => {
   const prod = buildStageConfig('prod');
@@ -14,16 +14,16 @@ test('production is kept and protected; a preview is disposable', () => {
 
 test('without a domain every stage falls back to its CloudFront addresses', () => {
   for (const stage of ['prod', 'pr-7']) {
-    const c = buildStageConfig(stage, { rootDomain: '', prodCert: '', previewCert: '' });
+    const c = buildStageConfig(stage, { rootDomain: '' });
     assert.equal(c.hasDomains, 'false');
     assert.deepEqual(c.dnsRecords, []);
     assert.deepEqual(c.corsOrigins, ['*']);
   }
-  assert.equal(buildStageConfig('prod', { ...DOMAIN, prodCert: '' }).hasDomains, 'false', 'a domain without its certificate is not used');
 });
 
 test('with a domain, production answers at the bare domain, www and admin, and only they may call the API', () => {
   const c = buildStageConfig('prod', DOMAIN);
+  assert.equal(c.hasDomains, 'true');
   assert.deepEqual(c.publicHosts, ['example.org', 'www.example.org']);
   assert.equal(c.adminHost, 'admin.example.org');
   assert.equal(c.hostedZoneName, 'example.org.');
@@ -31,12 +31,20 @@ test('with a domain, production answers at the bare domain, www and admin, and o
   assert.equal(c.dnsRecords.length, 6, 'an A and an AAAA record for each of the three names');
 });
 
-test('each preview gets its own addresses, and the local apps may call it', () => {
+test('a test copy never takes the domain', () => {
   const c = buildStageConfig('pr-7', DOMAIN);
-  assert.deepEqual(c.publicHosts, ['pr-7-public.preview.example.org']);
-  assert.equal(c.adminHost, 'pr-7-admin.preview.example.org');
-  assert.ok(c.corsOrigins.includes('http://localhost:5183'));
-  assert.equal(c.edgeCertArn, 'arn:preview');
+  assert.equal(c.hasDomains, 'false');
+  assert.deepEqual(c.dnsRecords, []);
+  assert.deepEqual(c.publicHosts, ['none']);
+});
+
+test('every other address is sent to the real one, on the same page', () => {
+  const c = buildStageConfig('prod', DOMAIN);
+  const ask = (code, host, uri) => new Function(`${code}; return handler;`)()({ request: { uri, headers: { host: { value: host } } } });
+  assert.equal(ask(c.publicRedirect, 'example.org', '/about').uri, '/about', 'the real address is let through');
+  assert.equal(ask(c.publicRedirect, 'www.example.org', '/about').headers.location.value, 'https://example.org/about');
+  assert.equal(ask(c.adminRedirect, 'admin.example.org', '/').uri, '/');
+  assert.equal(ask(c.adminRedirect, 'abc.cloudfront.net', '/interview').headers.location.value, 'https://admin.example.org/interview');
 });
 
 test('alarms are emailed for production only, and only to a real address', () => {

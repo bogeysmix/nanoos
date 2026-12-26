@@ -1,0 +1,85 @@
+// Units and dates. The API is metric and UTC; visitors choose feet and °F or metric, and times are the coast's own.
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+
+export type System = 'us' | 'metric';
+const KEY = 'units';
+const FEET = 3.28084;
+
+function build(system: System) {
+  const us = system === 'us';
+  const signed = (text: string, value: number) => (value > 0 ? `+${text}` : text.replace('-', '−'));
+  const level = (m: number) => (us ? m * FEET : m * 100);
+  const levelText = (m: number) => `${level(m).toFixed(us ? 1 : 0)}`.replace(/^-(0(\.0)?)$/, '$1');
+  const temperature = (c: number) => (us ? c * 1.8 + 32 : c);
+  return {
+    system,
+    /** A water level in the unit it is shown in, for scales. */
+    level,
+    levelUnit: us ? 'ft' : 'cm',
+    levelTicks: us ? [-2, -1, 0, 1, 2, 3].map((n) => n / FEET) : [-0.5, 0, 0.5, 1],
+    formatLevel: (m: number) => `${levelText(m).replace('-', '−')} ${us ? 'ft' : 'cm'}`,
+    formatDifference: (m: number) => `${signed(levelText(m), Number(levelText(m)))} ${us ? 'ft' : 'cm'}`,
+    formatWholeLevel: (m: number) => `${Math.round(level(m) * 10) / 10}`.replace('-', '−') + (us ? ' ft' : ' cm'),
+    levelRange: (a: number, b: number) =>
+      levelText(a) === levelText(b) ? `${levelText(a)} ${us ? 'feet' : 'cm'}` : `${levelText(a)} to ${levelText(b)} ${us ? 'feet' : 'cm'}`,
+    temperature,
+    temperatureUnit: us ? '°F' : '°C',
+    temperatureTicks: us ? [40, 45, 50, 55, 60, 65].map((f) => (f - 32) / 1.8) : [4, 6, 8, 10, 12, 14, 16, 18],
+    formatTemperature: (c: number) => `${temperature(c).toFixed(1)} ${us ? '°F' : '°C'}`,
+    formatWarming: (c: number) => `${Math.abs(c * (us ? 1.8 : 1)).toFixed(1)} ${us ? '°F' : '°C'}`,
+    depthTicks: us ? [100, 300, 600, 1500, 3000].map((ft) => ft / FEET) : [50, 100, 200, 500, 1000],
+    formatDepth: (m: number) => (us ? `${(m < 15 ? Math.round(m * FEET) : Math.round((m * FEET) / 10) * 10).toLocaleString('en-US')} ft` : `${m < 5 ? m : Math.round(m).toLocaleString('en-US')} m`),
+    distanceStep: us ? 1.609344 : 1,
+    formatDistance: (km: number) => (us ? `${Math.round(km / 1.609344)} mi` : `${Math.round(km)} km`),
+  };
+}
+export type Units = ReturnType<typeof build>;
+
+const Context = createContext<{ units: Units; setSystem: (system: System) => void }>({ units: build('us'), setSystem: () => {} });
+export const useUnits = () => useContext(Context).units;
+
+function saved(): System {
+  try {
+    return localStorage.getItem(KEY) === 'metric' ? 'metric' : 'us';
+  } catch {
+    return 'us'; // storage can be blocked
+  }
+}
+
+export function UnitsProvider({ children }: { children: ReactNode }) {
+  const [system, set] = useState<System>(saved);
+  const value = useMemo(() => ({
+    units: build(system),
+    setSystem: (next: System) => {
+      set(next);
+      try {
+        localStorage.setItem(KEY, next);
+      } catch {
+        /* the choice then lasts for this visit only */
+      }
+    },
+  }), [system]);
+  return <Context value={value}>{children}</Context>;
+}
+
+export function UnitsSwitch() {
+  const { units, setSystem } = useContext(Context);
+  return (
+    <div className="switch" role="group" aria-label="Units">
+      <button type="button" aria-pressed={units.system === 'us'} onClick={() => setSystem('us')}>ft, °F</button>
+      <button type="button" aria-pressed={units.system === 'metric'} onClick={() => setSystem('metric')}>cm, °C</button>
+    </div>
+  );
+}
+
+const pacific = (options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', ...options });
+  return (at: number | string) => format.format(typeof at === 'string' ? new Date(at) : at);
+};
+export const day = pacific({ month: 'short', day: 'numeric' });
+export const dayAndYear = pacific({ month: 'short', day: 'numeric', year: 'numeric' });
+export const month = pacific({ month: 'short' });
+export const monthAndYear = pacific({ month: 'long', year: 'numeric' });
+export const hour = pacific({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
+export const between = (from: string, to: string) => `${day(from)} and ${day(to)}`;
+export const dateRange = (from: string, to: string) => `${day(from)} to ${day(to)}`;

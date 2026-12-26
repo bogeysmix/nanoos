@@ -344,6 +344,24 @@ resources:
         HostedZoneName: ${self:custom.stageConfig.hostedZoneName}
         RecordSets: ${self:custom.stageConfig.dnsRecords}
 
+    # Sends every other address to the real one (edge-redirect.js).
+    PublicRedirect:
+      Type: AWS::CloudFront::Function
+      Condition: HasDomains
+      Properties:
+        Name: nanoos-${sls:stage}-public-redirect
+        AutoPublish: true
+        FunctionCode: ${self:custom.stageConfig.publicRedirect}
+        FunctionConfig: { Comment: One address for the public site, Runtime: cloudfront-js-2.0 }
+    AdminRedirect:
+      Type: AWS::CloudFront::Function
+      Condition: HasDomains
+      Properties:
+        Name: nanoos-${sls:stage}-admin-redirect
+        AutoPublish: true
+        FunctionCode: ${self:custom.stageConfig.adminRedirect}
+        FunctionConfig: { Comment: One address for the admin console, Runtime: cloudfront-js-2.0 }
+
     PublicBucket:
       Type: AWS::S3::Bucket
       Properties:
@@ -364,7 +382,7 @@ resources:
           Aliases: !If [HasDomains, "${self:custom.stageConfig.publicHosts}", !Ref "AWS::NoValue"]
           ViewerCertificate: !If
             - HasDomains
-            - AcmCertificateArn: ${self:custom.stageConfig.edgeCertArn}
+            - AcmCertificateArn: !ImportValue nanoos-edge-certificate-arn # infra/edge-certificate-stack.yml
               SslSupportMethod: sni-only
               MinimumProtocolVersion: TLSv1.2_2021
             - CloudFrontDefaultCertificate: true
@@ -379,6 +397,10 @@ resources:
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
             ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # AWS managed: SecurityHeadersPolicy
+            FunctionAssociations: !If
+              - HasDomains
+              - [{ EventType: viewer-request, FunctionARN: !GetAtt PublicRedirect.FunctionARN }]
+              - !Ref "AWS::NoValue"
           # The apps do their own routing, so any address that is not a file is answered with the app.
           CustomErrorResponses:
             - { ErrorCode: 403, ResponseCode: 200, ResponsePagePath: /index.html, ErrorCachingMinTTL: 0 }
@@ -418,7 +440,7 @@ resources:
           Aliases: !If [HasDomains, ["${self:custom.stageConfig.adminHost}"], !Ref "AWS::NoValue"]
           ViewerCertificate: !If
             - HasDomains
-            - AcmCertificateArn: ${self:custom.stageConfig.edgeCertArn}
+            - AcmCertificateArn: !ImportValue nanoos-edge-certificate-arn # infra/edge-certificate-stack.yml
               SslSupportMethod: sni-only
               MinimumProtocolVersion: TLSv1.2_2021
             - CloudFrontDefaultCertificate: true
@@ -433,6 +455,10 @@ resources:
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
             ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # AWS managed: SecurityHeadersPolicy
+            FunctionAssociations: !If
+              - HasDomains
+              - [{ EventType: viewer-request, FunctionARN: !GetAtt AdminRedirect.FunctionARN }]
+              - !Ref "AWS::NoValue"
           # The apps do their own routing, so any address that is not a file is answered with the app.
           CustomErrorResponses:
             - { ErrorCode: 403, ResponseCode: 200, ResponsePagePath: /index.html, ErrorCachingMinTTL: 0 }

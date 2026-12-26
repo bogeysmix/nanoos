@@ -1,0 +1,147 @@
+// What the page says in words is worked out here, from the data, so no sentence can outlive the numbers behind it.
+import type { GliderColumn, GliderLine, TideGauge } from '@nanoos/shared';
+
+export const HOUR = 3_600_000;
+export const DAY = 24 * HOUR;
+/** Older than this and a gauge is left out of anything said about now. */
+const FRESH = 2 * DAY;
+/** Differences smaller than this (metres) are called "close to predicted". */
+const CLOSE = 0.05;
+
+export const average = (values: (number | null)[]): number | null => {
+  const good = values.filter((v): v is number => v !== null);
+  return good.length ? good.reduce((sum, v) => sum + v, 0) / good.length : null;
+};
+
+export interface CoastNow {
+  state: 'above' | 'below' | 'close' | 'mixed' | 'silent';
+  low: number;
+  high: number;
+  reporting: number;
+  above: number;
+  newestAt: number;
+  peak: { gauge: TideGauge; value: number; at: number } | null;
+}
+
+/** The last 24 hours along the whole coast. One reading swings by the hour; a day's average does not. */
+export function coastNow(gauges: TideGauge[], now: number): CoastNow {
+  const fresh = gauges.filter((g) => now - Date.parse(g.newestDataAt) < FRESH);
+  const means = fresh.map((g) => average(g.anomaly.slice(-24))).filter((v) => v !== null);
+  let peak: CoastNow['peak'] = null;
+  for (const gauge of gauges) {
+    gauge.anomaly.forEach((value, i) => {
+      if (value !== null && (!peak || value > peak.value)) peak = { gauge, value, at: Date.parse(gauge.startAt) + i * HOUR };
+    });
+  }
+  const low = Math.min(...means);
+  const high = Math.max(...means);
+  const above = means.filter((v) => v > CLOSE).length;
+  const below = means.filter((v) => v < -CLOSE).length;
+  const state = !means.length ? 'silent' : above === means.length ? 'above' : below === means.length ? 'below' : !above && !below ? 'close' : 'mixed';
+  return { state, low, high, reporting: means.length, above, newestAt: Math.max(...gauges.map((g) => Date.parse(g.newestDataAt))), peak };
+}
+
+// ---------- Gliders ----------
+
+export interface Placed extends GliderColumn {
+  lat: number;
+  lon: number;
+  /** Kilometres from the coast. */
+  offshore: number;
+}
+/** One trip along the line, in one direction. */
+export interface Crossing {
+  id: string;
+  from: string;
+  to: string;
+  columns: Placed[];
+}
+
+// The open coast where the lines meet it: latitude, longitude. Read off the seafloor grid.
+const COAST = [[40.5, -124.39], [40.75, -124.19], [41, -124.12], [41.5, -124.08], [46.5, -124.05], [47, -124.17], [47.5, -124.35], [47.75, -124.44], [48, -124.67]] as const;
+function coastAt(lat: number): number {
+  const i = Math.min(Math.max(COAST.findIndex(([l]) => l >= lat), 1), COAST.length - 1);
+  const [a, b] = [COAST[i - 1]!, COAST[i]!];
+  const t = Math.min(Math.max((lat - a[0]) / (b[0] - a[0]), 0), 1);
+  return a[1] + t * (b[1] - a[1]);
+}
+
+const TURN = 0.2; // degrees of longitude back the other way before it counts as turning round
+const BREAK = 5 * DAY;
+
+/**
+ * Gliders zigzag between the coast and deep water for months. This cuts a line's record at each turn, so one
+ * trip can be drawn as a section and set beside another. Oldest first; short fragments are dropped.
+ */
+export function crossings(line: GliderLine): Crossing[] {
+  const placed = line.columns
+    .filter((c): c is GliderColumn & { lat: number; lon: number } => c.lat !== null && c.lon !== null)
+    .map((c): Placed => ({ ...c, offshore: Math.max(0, (coastAt(c.lat) - c.lon) * 111.32 * Math.cos((c.lat * Math.PI) / 180)) }));
+  const runs: Placed[][] = [];
+  let run: Placed[] = [];
+  let heading = 0;
+  let furthest = 0; // index in the run of the point furthest along its heading
+  for (const column of placed) {
+    const last = run.at(-1);
+    if (last && Date.parse(column.at) - Date.parse(last.at) > BREAK) {
+      runs.push(run);
+      run = [];
+      heading = 0;
+    }
+    run.push(column);
+    if (run.length === 1) {
+      furthest = 0;
+      continue;
+    }
+    const extreme = run[furthest]!;
+    const moved = column.lon - extreme.lon;
+    if (!heading) {
+      if (Math.abs(moved) >= TURN) {
+        heading = Math.sign(moved);
+        furthest = run.length - 1;
+      }
+    } else if (moved * heading >= 0) {
+      furthest = run.length - 1;
+    } else if (Math.abs(moved) >= TURN) {
+      runs.push(run.slice(0, furthest + 1));
+      run = run.slice(furthest);
+      heading = -heading;
+      furthest = run.length - 1;
+    }
+  }
+  if (run.length) runs.push(run);
+  const span = (r: Placed[]) => Math.max(...r.map((c) => c.lon)) - Math.min(...r.map((c) => c.lon));
+  const widest = Math.max(...runs.map(span));
+  return runs
+    .filter((r) => r.length >= 4 && span(r) >= widest * 0.4)
+    .map((r) => ({ id: r[0]!.at, from: r[0]!.at, to: r.at(-1)!.at, columns: r }));
+}
+
+const middle = (c: Crossing) => (Date.parse(c.from) + Date.parse(c.to)) / 2;
+
+/** The crossing to set the newest one against: the latest that is about a month older, or else the oldest. */
+export function earlierThan(all: Crossing[], later: Crossing): Crossing | undefined {
+  const before = all.filter((c) => middle(c) < middle(later));
+  return before.findLast((c) => middle(later) - middle(c) >= 25 * DAY) ?? before[0];
+}
+
+export const UPPER = 100; // metres
+const upperMean = (column: GliderColumn, step: number) => average(column.temperature.slice(0, UPPER / step));
+
+/** How much warmer the top 100 m was on the later crossing, only where both passed the same place. */
+export function warming(earlier: Crossing, later: Crossing, step: number): number | null {
+  const changes: number[] = [];
+  for (const column of later.columns) {
+    const near = earlier.columns
+      .filter((c) => Math.abs(c.lat - column.lat) < 0.15 && Math.abs(c.lon - column.lon) < 0.12)
+      .sort((a, b) => Math.abs(a.lon - column.lon) - Math.abs(b.lon - column.lon))[0];
+    if (!near) continue;
+    const [was, is] = [upperMean(near, step), upperMean(column, step)];
+    if (was !== null && is !== null) changes.push(is - was);
+  }
+  return changes.length >= 5 ? average(changes) : null;
+}
+
+/** Average temperature near one depth over a whole crossing. */
+export const atDepth = (crossing: Crossing, step: number, metres: number) =>
+  average(crossing.columns.map((c) => c.temperature[Math.floor(metres / step)] ?? null));
