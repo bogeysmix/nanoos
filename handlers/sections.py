@@ -5,11 +5,11 @@ public site, and its summary says what is there and what is still to come.
 """
 SECTIONS = [
     {"id": "ocean-heat", "title": "Ocean heat", "status": "live",
-     "summary": "Water temperature below the surface from gliders, and at the Cha'Ba mooring. Satellite maps and a comparison with a normal year are still to come."},
+     "summary": "Maps of sea surface temperature compared with normal, and water temperature from gliders, buoys and the Cha'Ba mooring."},
     {"id": "ecosystem-response", "title": "Ecosystem response", "status": "planned",
      "summary": "Upwelling along the coast, and what it means for marine life."},
     {"id": "water-levels-waves", "title": "Water levels and waves", "status": "live",
-     "summary": "Water levels at tide gauges compared with predictions. Waves and coastal flooding are still to come."},
-    {"id": "situational-awareness", "title": "Situational awareness", "status": "planned",
-     "summary": "Live views from coastal cameras, to see conditions for yourself."},
+     "summary": "Water levels at tide gauges compared with predictions, maps of sea height compared with normal, and waves at the buoys. Coastal flooding is still to come."},
+    {"id": "situational-awareness", "title": "Situational awareness", "status": "live",
+     "summary": "Links to live beach cameras, to see conditions for yourself."},
 ]

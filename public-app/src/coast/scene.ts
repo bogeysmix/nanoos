@@ -2,6 +2,7 @@
 // so a page left open costs no battery. Labels are HTML, placed by CoastView through `onFrame`.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { MapField } from '@nanoos/shared';
 import type { Crossing, Placed } from '../analysis';
 import { differenceColor, levelColor, temperatureColor } from '../colors';
 import { BOUNDS, FLOOR, LAND, LEVEL, STRETCH_GLSL, toLat, toLon, toX, toY, toZ } from './geo';
@@ -11,8 +12,6 @@ THREE.ColorManagement.enabled = false; // the colors here are the same sRGB valu
 
 export type View = 'sea' | 'above' | 'below';
 export type Project = (lon: number, lat: number, y: number) => { x: number; y: number } | null;
-/** One day of a map layer, as /public/maps/{layer}/{date} sends it. */
-export interface Field { unit: string; west: number; north: number; step: number; width: number; height: number; values: (number | null)[] }
 export interface Column { id: string; lon: number; lat: number; value: number | null }
 
 const vec = (lon: number, lat: number, y = 0) => new THREE.Vector3(toX(lon), y, toZ(lat));
@@ -216,7 +215,7 @@ export class CoastScene {
   }
 
   /** Lay one day of a map layer over the sea, or take it off. */
-  setField(field: Field | null, limit: number) {
+  setField(field: MapField | null, limit: number) {
     this.sea.field.value?.dispose();
     this.sea.ramp.value?.dispose();
     this.sea.on.value = field ? 1 : 0;

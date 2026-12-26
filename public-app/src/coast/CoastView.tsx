@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { GliderLine, Mooring, TideGauge } from '@nanoos/shared';
-import { DAY, HOUR, type Crossing, type Placed } from '../analysis';
+import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge } from '@nanoos/shared';
+import { DAY, HOUR, hourly, type Crossing, type Placed } from '../analysis';
 import { differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
 import { day, useUnits } from '../units';
-import { LEVEL } from './geo';
-import { dateFor, formatValue, limitOf, useField, useMapLayers, valueAt } from './layers';
+import { BOUNDS, LEVEL } from './geo';
+import { dateFor, formatValue, limitOf, nameOf, noteOn, useField, valueAt } from './layers';
 import type { CoastScene, Project, View } from './scene';
 
 export interface GliderShown { line: GliderLine; crossing: Crossing | undefined }
@@ -12,10 +12,14 @@ interface Props {
   gauges: TideGauge[];
   gliders: GliderShown[];
   mooring: Mooring | undefined;
+  buoys: Buoy[];
+  cameras: Camera[];
+  layers: MapLayer[];
   hourIndex: number;
   selected: string;
   onSelect: (gauge: string) => void;
   onGlider: (line: string) => void;
+  onBuoy: (buoy: string) => void;
 }
 
 const VIEWS: { id: View; label: string }[] = [
@@ -27,11 +31,11 @@ const DEGREES = [
   ...[42, 44, 46, 48].map((lat) => ({ lon: -128, lat, text: `${lat}°N` })),
   ...[-127, -126, -125].map((lon) => ({ lon, lat: 40.4, text: `${-lon}°W` })),
 ];
-const START = { gauges: true, gliders: true, mooring: true, grid: true, contours: true };
+const START = { gauges: true, gliders: true, mooring: true, buoys: true, cameras: false, grid: true, contours: true };
 type Shown = typeof START;
 const placed = (line: GliderLine) => line.columns.filter((c): c is Placed => c.lat !== null && c.lon !== null);
 
-export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSelect, onGlider }: Props) {
+export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, layers, hourIndex, selected, onSelect, onGlider, onBuoy }: Props) {
   const units = useUnits();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -41,14 +45,20 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
   const [on, setOn] = useState<Shown>(START);
   const [open, setOpen] = useState(() => !matchMedia('(max-width: 860px)').matches);
   const [probe, setProbe] = useState<ReturnType<CoastScene['probe']>>(null);
-  const layers = useMapLayers();
-  const [layerId, setLayer] = useState('');
+  // The temperature map is what the coast opens with, when there is one.
+  const [layerId, setLayer] = useState('sst-anomaly');
   const layer = layers.find((l) => l.id === layerId);
   const labels = useRef(new Map<string, HTMLElement>());
   const place = useRef<(project: Project) => void>(() => {});
 
   const time = gauges[0] ? Date.parse(gauges[0].startAt) + hourIndex * HOUR : Date.now();
   const { field, date, failed: fieldFailed } = useField(layer, layer && dateFor(layer, time));
+  const onMap = (p: { lon: number; lat: number }) => p.lon > BOUNDS.west && p.lon < BOUNDS.east && p.lat > BOUNDS.south && p.lat < BOUNDS.north;
+  const buoys = allBuoys.filter(onMap).map((b) => ({ ...b, warm: hourly(b.startAt, b.temperature, time), waves: hourly(b.startAt, b.waveHeight, time) }));
+  // Two cameras on one roof are one mark.
+  const spots = cameras.filter((c, i) => onMap(c) && cameras.findIndex((o) => o.lat === c.lat && o.lon === c.lon) === i);
+  // A map of heights lifts the sea, and what floats on it goes up with it.
+  const swell = (lon: number, lat: number) => (field?.unit === 'm' ? (valueAt(field, lon, lat) ?? 0) * LEVEL : 0);
   const values = gauges.map((g) => g.anomaly[hourIndex] ?? null);
 
   // Put every label on its mark. The more important one keeps its words when two would overlap.
@@ -57,9 +67,11 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
       ...(on.gauges ? gauges : []).map((g, i) => ({ id: g.id, lon: g.lon, lat: g.lat, y: (values[i] ?? 0) * LEVEL, rank: g.id === selected ? 9 : Math.abs(values[i] ?? 0) })),
       ...(on.gliders ? gliders : []).flatMap(({ line, crossing }) => {
         const end = crossing?.columns.reduce((a, b) => (b.lon < a.lon ? b : a));
-        return end ? [{ id: line.id, lon: end.lon, lat: end.lat, y: 0, rank: 5 }] : [];
+        return end ? [{ id: line.id, lon: end.lon, lat: end.lat, y: swell(end.lon, end.lat), rank: 5 }] : [];
       }),
-      ...(mooring && on.mooring ? [{ id: mooring.id, lon: mooring.lon, lat: mooring.lat, y: 0.19, rank: 4 }] : []),
+      ...(on.buoys ? buoys : []).map((b) => ({ id: b.id, lon: b.lon, lat: b.lat, y: swell(b.lon, b.lat), rank: 0.1 })),
+      ...(on.cameras ? spots : []).map((c) => ({ id: c.id, lon: c.lon, lat: c.lat, y: 0, rank: 3 })),
+      ...(mooring && on.mooring ? [{ id: mooring.id, lon: mooring.lon, lat: mooring.lat, y: 0.19 + swell(mooring.lon, mooring.lat), rank: 4 }] : []),
     ].sort((a, b) => b.rank - a.rank);
     const taken: DOMRect[] = [];
     const { width = 0, height = 0 } = box.current?.getBoundingClientRect() ?? {};
@@ -167,6 +179,17 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
                 <i /><span>{line.name} glider <small>{day(crossing.from)} to {day(crossing.to)}</small></span>
               </button>
             ))}
+            {scene && on.buoys && buoys.map((b) => (
+              <button key={b.id} type="button" ref={keep(b.id)} className="mark mark-buoy" onClick={() => onBuoy(b.id)}
+                style={{ '--mark': b.warm === null ? '#8da1af' : `rgb(${temperatureColor(b.warm).map(Math.round).join(' ')})` } as React.CSSProperties}>
+                <i /><span>{b.name} <b>{[b.warm !== null && units.formatTemperature(b.warm), b.waves !== null && `${units.formatWave(b.waves)} waves`].filter(Boolean).join(', ') || 'no data'}</b></span>
+              </button>
+            ))}
+            {scene && on.cameras && spots.map((c) => (
+              <a key={c.id} ref={keep(c.id)} className="mark mark-camera" href="#cameras">
+                <i /><span>{c.name.split(',')[0]} camera</span>
+              </a>
+            ))}
             {scene && on.mooring && mooring && (
               <a ref={keep(mooring.id)} className="mark mark-mooring" href="#chaba">
                 <i /><span>{mooring.name} <small>last good {day(mooring.newestDataAt)}</small></span>
@@ -177,7 +200,7 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
                 <>
                   <span>{probe.lat.toFixed(2)}°N&ensp;{(-probe.lon).toFixed(2)}°W</span>
                   {probe.metres < 0 ? `Seafloor ${units.formatDepth(-probe.metres)} down` : `Land, ${units.formatDepth(probe.metres)} high`}
-                  {layer && seaValue !== null && <b>{layer.title} {formatValue(seaValue, layer.unit, units)}</b>}
+                  {layer && seaValue !== null && <b>{nameOf(layer)}: {formatValue(seaValue, layer.unit, units)}</b>}
                 </>
               ) : <span>Point at the sea to read it. Drag to turn.</span>}
             </div>
@@ -189,14 +212,14 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
                     <fieldset>
                       <legend>Sea surface</legend>
                       <label><input type="radio" name="surface" checked={!layer} onChange={() => setLayer('')} />Clear water</label>
-                      {layers.map((l) => <label key={l.id}><input type="radio" name="surface" checked={l === layer} onChange={() => setLayer(l.id)} />{l.title}</label>)}
+                      {layers.map((l) => <label key={l.id}><input type="radio" name="surface" checked={l === layer} onChange={() => setLayer(l.id)} />{nameOf(l)}</label>)}
                     </fieldset>
                   )}
                   <fieldset>
                     <legend>Instruments</legend>
                     {toggle('gauges', 'Tide gauges')}
                     {on.gauges && (
-                      <Legend title="Above or below the predicted tide" background={gradient(levelColor, -LEVEL_LIMIT, LEVEL_LIMIT)}
+                      <Legend title="Against the predicted tide" background={gradient(levelColor, -LEVEL_LIMIT, LEVEL_LIMIT)}
                         ends={[units.formatDifference(-LEVEL_LIMIT), '0', units.formatDifference(LEVEL_LIMIT)]} />
                     )}
                     {toggle('gliders', 'Glider sections')}
@@ -205,6 +228,8 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
                         ends={[units.formatTemperature(TEMPERATURE[0]), units.formatTemperature(TEMPERATURE[1])]} />
                     )}
                     {toggle('mooring', 'Cha’Ba mooring')}
+                    {allBuoys.length > 0 && toggle('buoys', 'Buoys: temperature, waves')}
+                    {cameras.length > 0 && toggle('cameras', 'Beach cameras')}
                   </fieldset>
                   <fieldset>
                     <legend>Chart</legend>
@@ -230,10 +255,10 @@ export function CoastView({ gauges, gliders, mooring, hourIndex, selected, onSel
           </div>
           {layer && (
             <>
-              <Legend title={layer.title} background={gradient(differenceColor(limitOf(layer)), -limitOf(layer), limitOf(layer))}
+              <Legend title={nameOf(layer)} background={gradient(differenceColor(limitOf(layer)), -limitOf(layer), limitOf(layer))}
                 ends={[-limitOf(layer), 0, limitOf(layer)].map((v) => (v ? formatValue(v, layer.unit, units) : 'normal'))} />
               <p className="coast-hint">
-                {fieldFailed ? 'This day could not be loaded.' : field ? <>Satellite map for <b>{day(`${date}T20:00:00Z`)}</b>.</> : 'Loading…'} {layer.baseline && `Normal is the ${layer.baseline}.`} {layer.source}
+                {fieldFailed ? 'This day could not be loaded.' : field ? <>Map for <b>{day(`${date}T20:00:00Z`)}</b>.</> : 'Loading…'} {layer.baseline && `Normal is ${layer.baseline}.`} {noteOn(layer)} Source: {layer.source}.
               </p>
             </>
           )}
