@@ -78,7 +78,7 @@ function Points({ seen }: { seen: Seen }) {
   const units = useUnits();
   const waves = seen.waves.filter((w) => w.height !== null);
   if (waves.length < 3) return null;
-  const now = seen.waves.at(-1)!.time;
+  const now = Math.max(...seen.waves.map((w) => w.time));
   const highest = Math.max(1, ...waves.map((w) => w.height!)) * 1.1;
   const span = Math.max(60, Math.min(WINDOW, seen.watched)) * 1000;
   const y = (metres: number) => 130 - (metres / highest) * 120;

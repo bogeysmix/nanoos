@@ -156,7 +156,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
             <>
               {camera.photo && !down && state !== 'playing' && <img className="cam-still" src={photoUrl(camera.photo.url)} crossOrigin="anonymous" alt="" />}
               {footage && !down && (
-                <LiveVideo key={tries} src={camera.stream!} label={`Video from ${camera.name}`} on={playing} loop={footage.status !== 'live'} onState={setState} video={video} />
+                <LiveVideo key={tries} src={camera.stream!} label={`Video from ${camera.name}`} on={playing} loop={footage.status !== 'live'} keep={!!view && tracing} onState={setState} video={video} />
               )}
               {footage && !down && !playing && <button type="button" className="cam-play" onClick={() => setPlaying(true)}><Triangle />Play the video</button>}
               {(!footage || (!down && playing && state === 'loading')) && <p className="cam-note" data-quiet={!!camera.photo}>Connecting…</p>}
