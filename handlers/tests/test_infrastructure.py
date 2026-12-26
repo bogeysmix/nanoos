@@ -86,6 +86,15 @@ def test_nobody_can_sign_themselves_up(service):
     assert pool["AdminCreateUserConfig"]["AllowAdminCreateUserOnly"] is True
 
 
+def test_accounts_can_only_be_made_in_our_own_pool(service):
+    statement, = service["resources"]["Resources"]["AccountsPolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    assert statement["Resource"] == {"GetAtt": "UserPool.Arn"}
+    assert statement["Action"] == ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser"]
+    assert service["functions"]["adminApi"]["environment"]["USER_POOL_ID"] == {"Ref": "UserPool"}
+    # The pool needs the sign-in trigger and its role. If either needed the pool, AWS would refuse the deploy.
+    assert "UserPool" not in str(service["provider"]["environment"]) + str(service["provider"]["iam"])
+
+
 def test_the_invitation_says_who_to_sign_in_as_with_what_and_where(service):
     pool = service["resources"]["Resources"]["UserPool"]["Properties"]
     message = pool["AdminCreateUserConfig"]["InviteMessageTemplate"]["EmailMessage"]["Sub"][0]

@@ -8,7 +8,7 @@ The public site opens on a 3D view of the coast, drawn from data collected every
 | `public-app/` | The public site. No sign-in. |
 | `admin-app/` | The admin console. Sign-in required, and nobody can create their own account. |
 | `shared/` | Brand, components and the API client both apps use. Sign-in is a separate import that only the console loads. |
-| `handlers/` | The API: Python Lambdas. `public_api.py` is open and read-only, `admin_api.py` needs an admin. |
+| `handlers/` | The API: Python Lambdas. `public_api.py` is open and read-only, `admin_api.py` needs a sign-in. |
 | `handlers/ingest/` | The data pipeline: pulls public ocean data in every day. [How it works](docs/data-pipeline.md). |
 | `serverless.yml`, `stage-config.js` | The whole AWS stack, and everything that differs between stages. |
 | `scripts/`, `.circleci/` | Deploys and the pipeline. |
@@ -131,6 +131,23 @@ To use another model, change `INTERVIEW_MODEL`. A model this account has never u
 somebody signed in to AWS who may subscribe to it. Claude Opus 5.6 also needs 30-day data retention turned on
 for the account in Amazon Bedrock.
 
+## People and sharing
+
+| Role | What they can do | How they get it |
+|---|---|---|
+| Admin | Everything: make workspaces, ask the models, share, invite people, read the interviews | `scripts/seed-root-user.sh`, by somebody with the AWS keys |
+| Viewer | Open the dashboards of the workspaces shared with them. Nothing else | Invited by an admin, in `People` or while sharing |
+
+![The Share dialog over a workspace](docs/images/sharing.png)
+
+- Whoever makes a workspace shares it with `Share`, person by person. Stopping takes effect at once.
+- A viewer sees the dashboard as it is now, with the newest data. The chat, the queries, earlier versions and the names of
+  the other viewers are never sent to them, and they cannot ask the models anything.
+- An invitation is an email from Amazon Cognito with a temporary password that works for 7 days. `People` shows who has
+  not signed in yet, and sends it again. Cognito sends 50 emails a day at most.
+- Roles are checked by the API on every request (`handlers/common/auth.py`), not only hidden in the pages. On your
+  computer, sign in as Val Viewer to see what a viewer sees. Invitations there email nobody.
+
 ## The data workspace
 
 ![A chat beside the dashboard it built](docs/images/data-workspace.webp)
@@ -153,7 +170,7 @@ version is kept and can be brought back. `Data` is the same data as plain tables
   network, no storage and no way to reach the sign-in or the rest of the console. Its SQL runs on a copy of the
   ocean data in memory, and can only read.
 - A dashboard keeps its queries, not their results. They run again on the newest data each time it is opened.
-- Every admin can open every workspace, and only its owner can change it. The model is never sent a name or an email.
+- Every admin can open every workspace, and only its owner can change it or share it. The model is never sent a name or an email.
 - Amazon bills each question to this AWS account. A big dashboard takes a few minutes and goes on if you close the page.
 - On your computer a stand-in answers, marked "(Pretend)". `scripts/dev_api.py` says how to try the real models.
 

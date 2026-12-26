@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Link } from 'react-router';
 import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge } from '@nanoos/shared';
 import { DAY, HOUR, hourly, type Crossing, type Placed } from '../analysis';
 import { differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
@@ -195,9 +196,9 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
               </button>
             ))}
             {scene && on.cameras && spots.map((c) => (
-              <a key={c.id} ref={keep(c.id)} className="mark mark-camera" href="#cameras">
+              <Link key={c.id} ref={keep(c.id)} className="mark mark-camera" to={`/cameras?camera=${c.id}`}>
                 <i /><span>{c.name.split(',')[0]} camera</span>
-              </a>
+              </Link>
             ))}
             {scene && on.mooring && mooring && (
               <a ref={keep(mooring.id)} className="mark mark-mooring" href="#chaba">

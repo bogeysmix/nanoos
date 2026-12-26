@@ -2,7 +2,9 @@
 
 THE RULES. Each is held by handlers/tests/test_workspaces.py.
 1. A QUESTION IS NEVER LOST. It is stored before the model is asked anything (handlers/analyst.py does the asking).
-2. ONLY ITS OWNER CHANGES A WORKSPACE. Every admin can open it and read it.
+2. ONLY ITS OWNER CHANGES A WORKSPACE OR SHARES IT. Every admin can open it and read it. A viewer it is shared with gets
+   its title and its dashboard as it is now, and never the chat, the queries, earlier versions or who else can see it.
+   To any other viewer it does not exist.
 3. ONE TURN AT A TIME, so two answers never write over each other's dashboard.
 4. NO VERSION OF A DASHBOARD IS LOST. Each turn keeps the one it made, and any of them can be brought back.
 5. THE MODEL IS NOT TOLD WHO ANYBODY IS. It sees the questions and the data, never a name or an email.
@@ -15,10 +17,10 @@ from handlers import analyst
 from handlers.admin_router import router
 from handlers.analyst_model import models
 from handlers.common.audit import record
-from handlers.common.auth import ADMINS
+from handlers.common.auth import ADMIN, ADMINS, ANYONE_SIGNED_IN, VIEWER
 from handlers.common.http import HttpError
-from handlers.common.models import (DashboardChoice, DashboardData, DataCatalog, Question, QueryResult, Turn, WorkspaceList,
-                                    WorkspacePatch, WorkspaceView)
+from handlers.common.models import (DashboardChoice, DashboardData, DataCatalog, Question, QueryResult, Share, Turn,
+                                    WorkspaceList, WorkspacePatch, WorkspaceView)
 from handlers.common.store import Conflict, new_sortable_id, now_iso
 from handlers.ingest.files import get_files
 from handlers.ingest.timebins import parse
@@ -52,6 +54,18 @@ def _find(store, workspace_id):
     return row
 
 
+def _shared(principal, row):
+    return principal.user_id in row.get("sharedWith", [])
+
+
+def _readable(principal, store, workspace_id):
+    """The workspace, for an admin or for a viewer it is shared with."""
+    row = _find(store, workspace_id)
+    if principal.role != ADMIN and not _shared(principal, row):
+        raise HttpError(404, "No such workspace.")  # the same words as when there is none
+    return row
+
+
 def _mine(principal, store, workspace_id):
     row = _find(store, workspace_id)
     if row["userId"] != principal.user_id:
@@ -76,33 +90,44 @@ def _view(store, row):
     return {**row, "turns": [_turn_view(turn) for turn in store.query("turns", row["workspaceId"])]}
 
 
+def _for_viewer(row):
+    """What leaves the API when a viewer reads a workspace. The code is what draws the dashboard, so it has to go."""
+    dashboard = row["dashboard"] and {**row["dashboard"], "queries": []}
+    return {**row, "dashboard": dashboard, "sharedWith": [], "turns": [], "lastTurnId": None}
+
+
 def _busy(store, row):
     last = row["lastTurnId"] and store.get("turns", row["workspaceId"], row["lastTurnId"])
     return bool(last) and _turn_view(last)["status"] in RUNNING
 
 
 # ---------- Workspaces ----------
-@router.route("GET", "/admin/workspaces", ADMINS, returns=WorkspaceList)
-def list_workspaces(_principal, store, _params, _body, _query):
-    """Every workspace, the last changed first, and the models that can be chosen."""
-    return {"workspaces": sorted(store.all("workspaces"), key=lambda row: row["updatedAt"], reverse=True), "models": models()}
+@router.route("GET", "/admin/workspaces", ANYONE_SIGNED_IN, returns=WorkspaceList)
+def list_workspaces(principal, store, _params, _body, _query):
+    """The last changed first. An admin gets every workspace and the models that can be chosen, and a viewer gets
+    the workspaces that are shared with them and not put away."""
+    rows = sorted(store.all("workspaces"), key=lambda row: row["updatedAt"], reverse=True)
+    if principal.role != ADMIN:
+        return {"workspaces": [_for_viewer(row) for row in rows if _shared(principal, row) and not row["archived"]], "models": []}
+    return {"workspaces": rows, "models": models()}
 
 
 @router.route("POST", "/admin/workspaces", ADMINS, returns=WorkspaceView)
 def make_workspace(principal, store, _params, _body, _query):
     """Make an empty workspace."""
     row = {"workspaceId": new_sortable_id(), "userId": principal.user_id, "personName": principal.name, "title": UNTITLED,
-           "model": models()[0]["id"], "archived": False, "dashboard": None, "lastTurnId": None, "revision": 1,
-           "updatedAt": now_iso()}
+           "model": models()[0]["id"], "archived": False, "dashboard": None, "lastTurnId": None, "sharedWith": [],
+           "revision": 1, "updatedAt": now_iso()}
     store.put("workspaces", row)
     record(store, principal, "workspace.make", row["workspaceId"])
     return {**row, "turns": []}
 
 
-@router.route("GET", "/admin/workspaces/{workspaceId}", ADMINS, returns=WorkspaceView)
-def read_workspace(_principal, store, params, _body, _query):
-    """One workspace with its dashboard and everything asked in it."""
-    return _view(store, _find(store, params["workspaceId"]))
+@router.route("GET", "/admin/workspaces/{workspaceId}", ANYONE_SIGNED_IN, returns=WorkspaceView)
+def read_workspace(principal, store, params, _body, _query):
+    """One workspace with its dashboard and everything asked in it. A viewer gets the dashboard only."""
+    row = _readable(principal, store, params["workspaceId"])
+    return _view(store, row) if principal.role == ADMIN else _for_viewer(row)
 
 
 @router.route("PATCH", "/admin/workspaces/{workspaceId}", ADMINS, body=WorkspacePatch, returns=WorkspaceView)
@@ -114,6 +139,28 @@ def change_workspace(principal, store, params, body, _query):
         row = analyst.change_workspace(store, row["workspaceId"], lambda _row: fields)
         record(store, principal, "workspace.change", row["workspaceId"], fields)
     return _view(store, row)
+
+
+@router.route("POST", "/admin/workspaces/{workspaceId}/share", ADMINS, body=Share, returns=WorkspaceView)
+def share(principal, store, params, body, _query):
+    """Let one viewer open this workspace, or stop letting them. It takes effect at once."""
+    row = _mine(principal, store, params["workspaceId"])
+    if body["shared"]:
+        person = store.get("users", body["userId"])
+        if not person or person["status"] != "active":
+            raise HttpError(404, "Nobody with an active account was found. Reload the page and try again.")
+        if person["role"] != VIEWER:
+            raise HttpError(400, "They can already open every workspace.")
+
+    def change(now):
+        others = [user_id for user_id in now.get("sharedWith", []) if user_id != body["userId"]]
+        after = others + [body["userId"]] * body["shared"]
+        return None if after == now.get("sharedWith", []) else {"sharedWith": after}
+
+    after = analyst.change_workspace(store, row["workspaceId"], change)
+    if after["revision"] != row["revision"]:
+        record(store, principal, "workspace.share" if body["shared"] else "workspace.unshare", row["workspaceId"], {"userId": body["userId"]})
+    return _view(store, after)
 
 
 # ---------- Asking ----------
@@ -186,10 +233,10 @@ def choose_dashboard(principal, store, params, body, _query):
     return _view(store, analyst.change_workspace(store, row["workspaceId"], lambda _row: {"dashboard": turn["dashboard"]}))
 
 
-@router.route("GET", "/admin/workspaces/{workspaceId}/data", ADMINS, returns=DashboardData)
-def dashboard_data(_principal, store, params, _body, _query):
+@router.route("GET", "/admin/workspaces/{workspaceId}/data", ANYONE_SIGNED_IN, returns=DashboardData)
+def dashboard_data(principal, store, params, _body, _query):
     """Run the dashboard's queries against the newest data."""
-    dashboard = _find(store, params["workspaceId"])["dashboard"]
+    dashboard = _readable(principal, store, params["workspaceId"])["dashboard"]
     if not dashboard:
         raise HttpError(404, "There is no dashboard here yet.")
     house = warehouse(store)
