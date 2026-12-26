@@ -1,0 +1,38 @@
+/* What the site costs. */
+.cost-tiles { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 2rem; }
+.cost-tiles dt { font-weight: 600; }
+.cost-tiles dd { margin: 0; font: 700 1.75rem/1.25 var(--display); }
+.cost-tiles dd.muted { font: 400 0.875rem/1.45 var(--body); }
+.cost-read { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; color: var(--ink-soft); }
+.cost-read strong { color: var(--ink); }
+.cost-key { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+.cost-key i { width: 0.75rem; height: 0.75rem; border-radius: 2px; background: color-mix(in srgb, var(--nanoos-blue) 40%, var(--surface)); }
+.cost-days { display: block; touch-action: pan-y; }
+.cost-days text { fill: var(--ink-soft); font: 12px var(--body); font-variant-numeric: tabular-nums; }
+.cost-grid { stroke: var(--line); }
+.cost-hit { fill: transparent; }
+.cost-bar { fill: var(--nanoos-blue); }
+[data-counting='true'] > .cost-bar { fill: color-mix(in srgb, var(--nanoos-blue) 40%, var(--surface)); }
+[data-on='true'] > .cost-hit { fill: var(--ground); }
+.cost-table summary { display: flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; cursor: pointer; }
+.cost-table ul, .cost-services { list-style: none; margin: 0; padding: 0; }
+.cost-table li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.cost-services { display: grid; gap: 0.85rem; }
+.cost-services li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 1rem; }
+.cost-services li > span + span { font-variant-numeric: tabular-nums; }
+.cost-services i { grid-column: 1 / -1; height: 6px; }
+.cost-services b { display: block; height: 100%; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--nanoos-blue); }
+.cost-meter { height: 10px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--nanoos-blue) 18%, var(--surface)); }
+.cost-meter i { display: block; height: 100%; background: var(--nanoos-blue); }
+.cost-meter[data-over='true'] { background: #f9e9ec; }
+.cost-meter[data-over='true'] i { background: var(--danger); }
+.cost-edit { justify-self: start; }
+.cost-budget { display: grid; gap: 1rem; max-width: 24rem; }
+.cost-budget > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cost-foot { font-size: 0.875rem; }
+
+@media (max-width: 960px) { .cost-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .cost-tiles { gap: 1.25rem 1rem; }
+  .cost-tiles dd { font-size: 1.5rem; }
+}

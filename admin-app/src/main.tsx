@@ -8,6 +8,7 @@ import './pages/data/data.css';
 import './pages/share/share.css';
 import './pages/todos.css';
 import './pages/requests.css';
+import './pages/costs.css';
 import './pages/fame/fame.css';
 import { App } from './App';
 

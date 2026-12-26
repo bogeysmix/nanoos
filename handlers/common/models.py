@@ -220,6 +220,21 @@ class Todo(Model):
     doneBy: str | None = None
 
 
+class DayOfCosts(Model):
+    day: str
+    services: dict[str, float]  # dollars, by AWS's name for the service
+
+
+class CostRow(Model):
+    """Two rows (handlers/costs.py): "aws" is what AWS last said, and "budget" is what an admin set."""
+
+    costId: Literal["aws", "budget"]
+    fetchedAt: str | None = None
+    days: list[DayOfCosts] | None = None
+    monthly: float | None = None
+    setAt: str | None = None
+
+
 # ---------- Recorded wave tracking (handlers/wave_sessions.py) ----------
 class WaveSummary(Model):
     """Heights in metres, speeds in metres a second, times in seconds. All but `waves` are None until there is enough to say."""
@@ -1021,6 +1036,36 @@ class TodoTick(Request):
     done: bool
 
 
+class CostDay(Model):
+    day: str
+    amount: float
+    settled: bool  # AWS has finished counting it
+
+
+class CostService(Model):
+    name: str
+    amount: float  # this month
+
+
+class CostReport(Model):
+    """US dollars. The averages are None until there is one whole, settled day."""
+
+    today: str  # the day in UTC, which is how AWS counts days and months
+    fetchedAt: str
+    days: list[CostDay]
+    monthSoFar: float
+    dailyAverage: float | None
+    monthProjected: float | None
+    fullMonth: float | None  # thirty days at the daily average
+    services: list[CostService]
+    budget: float | None  # a month
+    pretend: bool
+
+
+class BudgetPatch(Request):
+    budget: float | None = Field(default=None, ge=1, le=100_000)
+
+
 class PublicationWall(Model):
     lead: str  # whose hall of fame it is
     publications: list[Publication]
@@ -1328,12 +1373,14 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink,
-              NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick, Publication, PublicationWall, PublicationLink,
+              NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick, CostDay, CostService, CostReport,
+              BudgetPatch, Publication, PublicationWall, PublicationLink,
               PublicationDraft, NewPublication, PublicationPatch,
               WaveSessionRow, WaveSessionList, WaveSessionView, RunningSession, RunningSessions, WaveBeat, SentReadings, BeatAnswer)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
-          "usage": Usage, "todos": Todo, "publications": Publication, "waves": WaveSession, "slots": WaveSlot}
+          "usage": Usage, "todos": Todo, "publications": Publication, "waves": WaveSession, "slots": WaveSlot,
+          "costs": CostRow}
 
 
 def validate_stored(table, item):

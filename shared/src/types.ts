@@ -5,6 +5,7 @@ export type { GliderColumn, GliderLine, GliderPanel, Mooring, MooringPanel, Tide
 export type { DashboardData, DataCatalog, DataSource, DataTable, IngestRunList, LiveDashboard, PickedPart, QueryResult, SharedDashboard, Step, Turn, WorkspaceList, WorkspaceView } from './api-types';
 export type { CameraDesk, CameraMonths, CameraState, CameraPatch, Comparison, ComparisonList, MonthForAdmins, MonthOfPhotos, NewComparison, PastPhotos, Photo, Shift, Tone } from './api-types';
 export type { Buoy, BuoyPanel, Camera, CameraList, Catalog, MapField, MapLayer, MapLayerList } from './api-types';
+export type { CostDay, CostReport } from './api-types';
 export type { Todo, TodoList } from './api-types';
 export type { CoastalWarning, FloodPanel, ForecastPanel, PlaceForecast, PlanktonMonth, PlanktonPanel, SeaPanel, SeaStretch, UpwellingPanel, UpwellingStretch, WaveForecastPanel, WarningPanel, WarningZone, WeatherPanel, WeatherStation } from './api-types';
 export type { FileFolder, FileLink, FolderEntry, Inventory, InventoryItem, InventorySource, OpenFile } from './api-types';

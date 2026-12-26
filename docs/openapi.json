@@ -353,6 +353,68 @@
         }
       }
     },
+    "/admin/costs": {
+      "get": {
+        "operationId": "read_costs",
+        "summary": "What the site costs on AWS a day, this month so far, and by the end of the month.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostReport"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "set_budget",
+        "summary": "Set the monthly budget the costs are compared with, or take it away. It never stops anything.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostReport"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetPatch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/data": {
       "get": {
         "operationId": "read_catalog",
@@ -2803,6 +2865,27 @@
         "title": "BeatAnswer",
         "type": "object"
       },
+      "BudgetPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Budget"
+          }
+        },
+        "title": "BudgetPatch",
+        "type": "object"
+      },
       "Buoy": {
         "description": "Degrees C and metres. Lists hold one mean per `stepHours` from `startAt`; null is a gap, and some buoys lack one.\n\nWith steps of 24 hours, `waveHeightMax` holds each day's highest hour.",
         "properties": {
@@ -3481,6 +3564,140 @@
           "comparisons"
         ],
         "title": "ComparisonList",
+        "type": "object"
+      },
+      "CostDay": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "settled": {
+            "title": "Settled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "amount",
+          "settled"
+        ],
+        "title": "CostDay",
+        "type": "object"
+      },
+      "CostReport": {
+        "description": "US dollars. The averages are None until there is one whole, settled day.",
+        "properties": {
+          "today": {
+            "title": "Today",
+            "type": "string"
+          },
+          "fetchedAt": {
+            "title": "Fetchedat",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/CostDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "monthSoFar": {
+            "title": "Monthsofar",
+            "type": "number"
+          },
+          "dailyAverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dailyaverage"
+          },
+          "monthProjected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthprojected"
+          },
+          "fullMonth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fullmonth"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/CostService"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "pretend": {
+            "title": "Pretend",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "today",
+          "fetchedAt",
+          "days",
+          "monthSoFar",
+          "dailyAverage",
+          "monthProjected",
+          "fullMonth",
+          "services",
+          "budget",
+          "pretend"
+        ],
+        "title": "CostReport",
+        "type": "object"
+      },
+      "CostService": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ],
+        "title": "CostService",
         "type": "object"
       },
       "DashboardChoice": {

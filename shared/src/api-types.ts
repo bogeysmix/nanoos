@@ -28,6 +28,10 @@ export interface BeatAnswer {
   lead: boolean;
 }
 
+export interface BudgetPatch {
+  budget?: number | null;
+}
+
 /** Degrees C and metres. Lists hold one mean per `stepHours` from `startAt`; null is a gap, and some buoys lack one. */
 export interface Buoy {
   id: string;
@@ -152,6 +156,31 @@ export interface Comparison {
 
 export interface ComparisonList {
   comparisons: Comparison[];
+}
+
+export interface CostDay {
+  day: string;
+  amount: number;
+  settled: boolean;
+}
+
+/** US dollars. The averages are None until there is one whole, settled day. */
+export interface CostReport {
+  today: string;
+  fetchedAt: string;
+  days: CostDay[];
+  monthSoFar: number;
+  dailyAverage: number | null;
+  monthProjected: number | null;
+  fullMonth: number | null;
+  services: CostService[];
+  budget: number | null;
+  pretend: boolean;
+}
+
+export interface CostService {
+  name: string;
+  amount: number;
 }
 
 export interface DashboardChoice {

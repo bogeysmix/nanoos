@@ -183,6 +183,20 @@ says Done, close it as not planned and it says Not planned.
   change the token, change it in CircleCI and run the newest deploy again.
 - On your computer the requests go nowhere.
 
+## What it costs
+
+`Costs` in the admin console shows what this site costs on AWS: each day, the month so far, where the month is heading, and
+which services it goes to. Admins only. A monthly budget can be set there to compare with; it never stops anything.
+
+- The AWS account runs other things too. The site's costs are told apart by the label `Service=nanoos`, which `serverless.yml`
+  puts on everything it makes, and the page never asks AWS about the rest (`handlers/costs.py`).
+- **Two labels have to be turned on once**, under Billing, then Cost allocation tags: `Service`, and `iamPrincipal/Service` for the
+  AI models. The second is listed there only after the site has asked a model something with the label in place. AWS takes up to
+  a day to list a label and up to another to use it, and does not label what was spent earlier.
+- AWS charges $0.01 for each look, so the figures are kept for six hours. AWS itself is up to a day behind.
+- Not in it, because AWS cannot label them: the domain's yearly fee, its hosted zone ($0.50 a month), tax and the looks themselves.
+- On your computer the numbers are made up.
+
 ## The hall of fame
 
 ![The wall of publications](docs/images/hall-of-fame.webp)
