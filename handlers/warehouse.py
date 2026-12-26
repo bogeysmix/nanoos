@@ -12,6 +12,7 @@ THE FILES ARE READ BY THEIR SHAPE, never by the name of a source, so a new sourc
                          <source>_<list>     any other list of rows
   maps/<layer>/<date>.json   map_<layer>     one row per cell and day, only for the days that are asked for
   DynamoDB                   latest_readings, ingest_runs
+  the hall of fame           publications
 
 A query gets a database of its own, in memory, holding only the tables it names. It may read those and do nothing
 else: no writing, no files, no other database, a limit on time and on rows.
@@ -27,6 +28,7 @@ from datetime import timedelta
 
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.timebins import iso, parse
+from handlers.publication_list import as_rows
 
 QUERY_SECONDS = 8
 ROWS_AT_MOST = 20_000
@@ -37,6 +39,13 @@ READ_ONLY = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION
 PLACE = {"id": "which station, mooring or line", "name": "its name", "lat": "latitude", "lon": "longitude",
          "newestDataAt": "when it last had good data (UTC)", "time": "UTC, as 2026-12-25T13:00:00Z",
          "date": "the day, as 2026-12-25"}
+
+PUBLISHED = {
+    "id": "publications", "title": "Published work", "provider": "The hall of fame in the console", "url": "",
+    "measures": "What the scientist who leads this dashboard has published, and with whom. Background, not measurements.",
+    "caveats": "A summary is short. Titles and summaries can be added by hand.",
+    "fields": {"id": "for read_publication", "authors": "separated by ;", "kind": "article, conference, thesis, dataset, talk or story",
+               "venue": "the journal, meeting or series", "summary": "what it found, in a few sentences", "url": "where to read it"}}
 
 
 class QueryError(Exception):
@@ -245,6 +254,7 @@ class Warehouse:
                 layer, days, map_days, map_until))
         found["latest_readings"] = (None, self._readings)
         found["ingest_runs"] = (None, self._runs)
+        found["publications"] = ("publications", lambda: as_rows(self.store))
         return found
 
     def catalog(self):
@@ -283,7 +293,7 @@ class Warehouse:
 
     @staticmethod
     def _describe(source):
-        entry = about(source) if source else {
+        entry = PUBLISHED if source == "publications" else about(source) if source else {
             "id": "pipeline", "title": "The pipeline itself", "provider": "This dashboard", "url": "", "caveats": "",
             "measures": "The newest reading of every station, and how each collection run went.",
             "fields": {"measure": "what was measured", "value": "the reading, in `unit`", "unit": "the unit",

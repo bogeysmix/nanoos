@@ -10,6 +10,7 @@ out in the visitor's browser.
 | The areas a visitor can switch between | `public-app/src/coast/areas.ts` |
 | The period a visitor looks at, and what the API is asked for it | `public-app/src/period.ts`, `usePeriod.ts` |
 | The period along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
+| The menu that stays in view: the chosen place, and the parts of the page | `public-app/src/PageMenu.tsx`, `place.ts` |
 | Every day on record, with a window to drag | `public-app/src/charts/Timeline.tsx` |
 | The choice of ocean, wind, air temperature, pressure or visibility | `public-app/src/weather.ts`, `coast/MeasureBar.tsx` |
 | Gauge, glider, mooring and weather panels, and the warnings | `public-app/src/panels/` |
@@ -41,6 +42,17 @@ area with the box of coast it covers and where the 3D views look from, and every
 An area is offered once at least three tide gauges stand in it, so a new one appears when its data does. The page
 holds every area's readings from the start, so switching waits for nothing but the map of the day, which it asks for
 with `?box=`. Areas overlap a little: an instrument near an edge shows in both.
+
+## One place, four parts
+
+The visitor chooses one place, on the map, in the strip or in the menu, and every panel reads the instrument nearest to
+it that has something to say (`nearestTo` in `place.ts`). The panel names that instrument and how far away it is
+(`panels/Whose.tsx`), so never give a panel a picker of its own. The place is kept in the address as `?at=`. Without one
+it is the gauge that stands highest above the prediction.
+
+Below the map the page answers four questions, in this order: right now, the days ahead, the long view, under the
+surface. A new panel goes into one of them (`Group` in `Home.tsx`), and a part with nothing in it leaves the menu too.
+Forecasts are always about today, whatever period is chosen.
 
 ## The period
 

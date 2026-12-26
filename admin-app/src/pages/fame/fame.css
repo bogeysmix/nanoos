@@ -1,0 +1,63 @@
+/* The hall of fame: a wall of tiles, each with its cover. */
+.fame-head { position: relative; overflow: hidden; border-radius: 8px; background: #071b31; color: #fff; }
+.fame-head > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fame-head > div { position: relative; display: grid; gap: 1rem; justify-items: start; padding: clamp(1.5rem, 4vw, 2.75rem); background: linear-gradient(90deg, rgb(7 27 49 / 0.94) 30%, rgb(7 27 49 / 0)); }
+.fame-head h1 { font-size: clamp(2rem, 4.5vw, 3rem); letter-spacing: -0.015em; }
+.fame-head p { max-width: 26rem; color: #dbe7ee; }
+.fame-head dl { display: flex; flex-wrap: wrap; gap: 0.75rem 2.25rem; margin: 0; }
+.fame-head dl div { display: grid; }
+.fame-head dt { order: 2; font-size: 0.875rem; color: #dbe7ee; }
+.fame-head dd { margin: 0; font: 700 1.75rem/1.15 var(--display); font-variant-numeric: tabular-nums; color: var(--uw-husky-gold); }
+
+.fame-people { display: grid; gap: 0.75rem; }
+.fame-people h2 { font-size: 1.0625rem; }
+.fame-people > div, .fame-filters > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+:is(.fame-people, .fame-filters) button:not(.btn) { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 400 0.9375rem/1.3 var(--body); cursor: pointer; }
+:is(.fame-people, .fame-filters) button:not(.btn):hover { border-color: var(--ink-soft); }
+:is(.fame-people, .fame-filters) button[aria-pressed='true'] { background: var(--action); border-color: var(--action); color: #fff; }
+.fame-people button span { font-weight: 700; font-size: 0.8125rem; color: var(--uw-spirit-purple); font-variant-numeric: tabular-nums; }
+.fame-people button[aria-pressed='true'] span { color: inherit; }
+.fame-people .btn { padding-block: 0.4rem; }
+.fame-filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; }
+.fame-filters input { flex: 1 1 16rem; max-width: 26rem; }
+
+.fame-wall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr)); gap: 1.25rem; align-items: start; }
+.fame-tile { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; transition: box-shadow 0.18s, translate 0.18s; }
+.fame-tile:has(h3 a:hover) { box-shadow: 0 12px 30px rgb(12 50 78 / 0.2); translate: 0 -3px; }
+.fame-cover { position: relative; aspect-ratio: 16 / 10; background: var(--nanoos-navy); overflow: hidden; }
+.fame-cover > :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fame-cover > span { position: absolute; left: 0.75rem; top: 0.75rem; padding: 0.3rem 0.6rem; border-radius: 4px; background: rgb(7 27 49 / 0.85); color: #fff; font-size: 0.8125rem; font-weight: 600; line-height: 1.2; }
+.fame-body { padding: 1rem 1.1rem 0.6rem; display: grid; gap: 0.4rem; overflow-wrap: anywhere; }
+.fame-year { font: 700 0.9375rem/1 var(--display); color: var(--uw-spirit-purple); font-variant-numeric: tabular-nums; }
+.fame-body h3 { font-size: 1.0625rem; line-height: 1.3; text-wrap: pretty; }
+.fame-body h3 a { color: var(--ink); text-decoration: none; }
+.fame-body h3 a:hover { text-decoration: underline; }
+.fame-body h3 a::after { content: ''; position: absolute; inset: 0; } /* the whole tile is the link */
+.fame-body p { font-size: 0.9375rem; line-height: 1.5; }
+.fame-authors, .fame-venue { color: var(--ink-soft); }
+.fame-authors strong { color: var(--ink); }
+.fame-venue { font-style: italic; }
+.fame-body details { position: relative; z-index: 1; margin-top: 0.25rem; border-top: 1px solid var(--line); }
+.fame-body details[open] { display: grid; gap: 0.5rem; }
+.fame-body details p { margin-bottom: 0.5rem; }
+.fame-body details .btn { padding-inline: 0; color: var(--danger); }
+:is(.fame-body, .fame-down) summary { display: flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; font-size: 0.9375rem; cursor: pointer; }
+.fame-down ul { list-style: none; margin: 0; padding: 0; }
+.fame-down li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.fame-down .btn { flex: none; }
+
+.fame-add { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.fame-add::backdrop { background: rgb(6 24 42 / 0.6); }
+.fame-add h2 { margin-bottom: 1rem; }
+.fame-add .fame-cover { border-radius: 6px; aspect-ratio: 16 / 6; }
+.fame-add .btn-quiet { justify-self: start; padding-inline: 0; }
+.fame-add select { font: 400 1rem/1.5 var(--body); color: var(--ink); padding: 0.6rem 0.75rem; border: 1px solid #8da1af; border-radius: 4px; background: #fff; width: 100%; height: 100%; }
+.fame-add-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.fame-add-foot { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+@media (pointer: coarse) { :is(.fame-people, .fame-filters) button:not(.btn) { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .fame-tile { transition: none; } .fame-tile:has(h3 a:hover) { translate: none; } }
+@media (max-width: 760px) {
+  .fame-head > div { background: linear-gradient(rgb(7 27 49 / 0.9), rgb(7 27 49 / 0.55)); }
+  .fame-filters input { max-width: none; flex-basis: 100%; }
+}

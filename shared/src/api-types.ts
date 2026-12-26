@@ -558,6 +558,18 @@ export interface NewFeatureRequest {
   details?: string;
 }
 
+export interface NewPublication {
+  title: string;
+  authors: string[];
+  year: number;
+  kind: "article" | "conference" | "thesis" | "dataset" | "talk" | "story";
+  venue?: string;
+  url: string;
+  doi?: string | null;
+  picture?: string | null;
+  summary?: string;
+}
+
 export interface NewTodo {
   title: string;
   note?: string;
@@ -630,6 +642,51 @@ export interface PlaceForecast {
   firstDataAt: string;
   latest: ForecastLatest;
   periods: ForecastPeriod[];
+}
+
+/** One tile in the hall of fame (handlers/publications.py). */
+export interface Publication {
+  publicationId: string;
+  title: string;
+  authors: string[];
+  year: number;
+  kind: "article" | "conference" | "thesis" | "dataset" | "talk" | "story";
+  venue?: string;
+  url: string;
+  doi?: string | null;
+  picture?: string | null;
+  credit?: string | null;
+  summary?: string;
+  hidden?: boolean;
+  addedAt?: string | null;
+  addedBy?: string | null;
+}
+
+/** What was found at a link, for a person to check. `note` says what was not. */
+export interface PublicationDraft {
+  title: string;
+  authors: string[];
+  year?: number | null;
+  kind: "article" | "conference" | "thesis" | "dataset" | "talk" | "story";
+  venue: string;
+  url: string;
+  doi?: string | null;
+  picture?: string | null;
+  summary: string;
+  note?: string | null;
+}
+
+export interface PublicationLink {
+  link: string;
+}
+
+export interface PublicationPatch {
+  hidden: boolean;
+}
+
+export interface PublicationWall {
+  lead: string;
+  publications: Publication[];
 }
 
 export interface QueryResult {

@@ -14,6 +14,9 @@ import { Timeline } from '../charts/Timeline';
 import { comparedTo, dayNumber, gliderPaths, lengthOf, mooringPath, noonOf, panelPath, past, PRESETS, presetsFor, sameSeason, type Period } from '../period';
 import { once, useEvery, useForPeriod, usePeriod } from '../usePeriod';
 import { Later } from '../Later';
+import { goTo, PageMenu, type Part } from '../PageMenu';
+import { nearestTo, placesOf, type Spot } from '../place';
+import { WavesAhead, WeekAhead } from '../panels/Ahead';
 import { FloodDays } from '../panels/FloodDays';
 import { SeaSince } from '../panels/SeaSince';
 import { GaugePanel } from '../panels/GaugePanel';
@@ -21,11 +24,15 @@ import { GliderLines, type LineChoice } from '../panels/GliderLines';
 import { MooringYear } from '../panels/MooringYear';
 import { Warnings } from '../panels/Warnings';
 import { WeatherPanel } from '../panels/WeatherPanel';
-import { along, clockOf, MEASURES, measures, nearest, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
+import { along, clockOf, MEASURES, measures, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
 import { NotFound } from './NotFound';
 import { between, dateRange, day, hour, inWords, UnitsProvider, UnitsSwitch, useUnits } from '../units';
 import '../home.css';
 
+const NOW: Part = { id: 'now', name: 'Right now' };
+const AHEAD: Part = { id: 'ahead', name: 'The days ahead' };
+const LONG: Part = { id: 'long-view', name: 'The long view' };
+const BELOW: Part = { id: 'below', name: 'Under the surface' };
 const ROWS = 14; // of weather stations in the strip
 const LONGEST = PRESETS.at(-1)!.days;
 
@@ -106,24 +113,27 @@ function Conditions({ area }: { area: Area }) {
     const newestHour = Math.max(lastHour(gauges.map((g) => g.anomaly)), 0);
     return gauges[0] ? Math.min(Math.max(indexAt(gauges[0], time), 0), newestHour) : 0;
   }, [gauges, time]);
-  const [gaugeChosen, setGauge] = useState<string | null>(null);
   const highestNow = gauges.reduce<typeof gauges[number] | undefined>((a, b) => ((b.latest.anomaly ?? -9) > (a?.latest.anomaly ?? -9) ? b : a), undefined);
-  const gauge = gauges.find((g) => g.id === gaugeChosen) ?? highestNow;
+  // One place for the whole page. Until someone chooses, it is where the sea stands highest above the prediction.
+  const chosen = params.get('at');
+  const place: Spot | undefined = gauges.find((g) => g.id === chosen) ?? buoysHere.find((b) => b.id === chosen) ?? stations.find((s) => s.id === chosen) ?? highestNow ?? buoysHere[0];
+  const choosePlace = useCallback((id: string) => setParams((before) => {
+    const next = new URLSearchParams(before);
+    next.set('at', id);
+    return next;
+  }, { preventScrollReset: true, replace: true }), [setParams]);
+  const places = useMemo(() => placesOf([{ label: 'On the shore', items: gauges }, { label: 'At sea', items: buoysHere }, { label: 'Weather stations', items: stations }]), [gauges, buoysHere, stations]);
+  const gauge = nearestTo(place, gauges, (g) => !live || g.id === chosen || g.latest.anomaly !== null);
 
   const readings = useMemo(() => (measure ? readingsAt(measured, measure.key, time) : []), [measured, measure, time]);
-  const [stationChosen, setStation] = useState<string | null>(null);
   const windiest = useMemo(() => strongest(stations, Date.now()), [stations]);
-  // The charts open on the station with the most to say: the windiest one, or the most notable of those that measure it.
   const shownMeasure = measure ?? MEASURES[0]!;
-  // One chosen for its wind may measure no visibility: then the nearest that does.
-  const wanted = stations.find((s) => s.id === stationChosen);
-  const station = (wanted && (measures(wanted, shownMeasure.key) ? wanted : nearest(stations.filter((s) => measures(s, shownMeasure.key)), wanted))) ?? (shownMeasure.key === 'windSpeed' ? windiest?.station : undefined)
-    ?? stations.filter((s) => s.latest[shownMeasure.key] !== null && reporting(s, Date.now())).sort((a, b) => shownMeasure.notable(b.latest[shownMeasure.key]!) - shownMeasure.notable(a.latest[shownMeasure.key]!))[0]
-    ?? stations.find((s) => measures(s, shownMeasure.key)) ?? stations[0];
+  const weatherLive = weather.period.to === today;
+  // The place itself may measure no visibility, or have gone silent: then the nearest that has something to say.
+  const station = nearestTo(place, stations, (s) => measures(s, shownMeasure.key) && (!weatherLive || s.id === chosen || (reporting(s, Date.now()) && s.latest[shownMeasure.key] !== null)));
   const rows = useMemo(() => (measure && measured.length
     ? spread(measured, measure.key, ROWS, station?.id).map((s) => ({ id: s.id, name: s.name, values: along(clockOf(measured)!, s, measure.key) }))
     : [...gauges].reverse().map((g) => ({ id: g.id, name: g.name, values: g.anomaly }))), [measured, measure, gauges, station?.id]); // the API lists gauges south to north
-  const weatherLive = weather.period.to === today;
 
   const against = useMemo(() => (water.period.preset === PRESETS[0]!.id ? undefined : (at: number) => comparedTo(water.period, at)), [water.period]);
   const lines = useMemo(() => (water.data?.items ?? []).filter((line) => line.columns.some((c) => c.lat !== null && c.lon !== null && inside(area, { lat: c.lat, lon: c.lon }))).map((line) => ({ line, all: crossings(line) })).filter(({ all }) => all.length > 0), [water.data, area]);
@@ -144,8 +154,11 @@ function Conditions({ area }: { area: Area }) {
     setSurface({ layer: months.id, date });
     goTo('coast');
   }, [months]);
-  const [buoyChosen, setBuoy] = useState<string | null>(null);
-  const toBuoy = useCallback((id: string) => { setBuoy(id); goTo('buoys'); }, []);
+  const buoysLive = buoys.period.to === today;
+  const buoy = nearestTo(place, buoysHere, (b) => b.id === chosen || (buoysLive ? b.latest.waveHeight !== null && Date.now() - Date.parse(b.newestDataAt) < 2 * DAY : b.waveHeight.some((v) => v !== null)));
+  const toBuoy = useCallback((id: string) => { choosePlace(id); goTo('buoys'); }, [choosePlace]);
+  const week = nearestTo(place, useMemo(() => (forecast?.items ?? []).filter((f) => inside(area, f)), [forecast, area]));
+  const swell = nearestTo(place, useMemo(() => (waves?.items ?? []).filter((f) => inside(area, f)), [waves, area]));
 
   // The line whose water changed most between its newest crossing and the one it is set against.
   const changed = useMemo(() => lines.flatMap(({ line, all }) => {
@@ -159,6 +172,14 @@ function Conditions({ area }: { area: Area }) {
 
   const presets = presetsFor(first, today);
   const waiting = tides.loading && !!tides.data;
+  // Only the parts that are there are in the menu.
+  const parts = [
+    { id: 'coast', name: 'Map' },
+    { ...NOW, name: live ? NOW.name : 'What was measured' },
+    ...(place && (week || swell) ? [AHEAD] : []),
+    ...((place && has('flood-days')) || has('sst-since-1981') ? [LONG] : []),
+    ...(!water.data || lines.length > 0 || mooring ? [BELOW] : []),
+  ];
   return (
     <>
       {(areas.length > 1 || presets.length > 1) && (
@@ -220,43 +241,60 @@ function Conditions({ area }: { area: Area }) {
           </MeasureBar>
         )}
         <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceShown} onSurface={setSurface}
-          onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: setStation } : null} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
+          onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: choosePlace } : null} selected={gauge?.id ?? ''} onSelect={choosePlace} onGlider={toGlider} />
         {clock && rows.length > 0 && (measure && measured.length ? (
           <CoastStrip rows={rows} clock={clock} color={measure.color} format={(v) => measure.format(units, v)} hourIndex={step} last={last} onHour={setStep}
-            when={inWords(weather.period)} live={weatherLive} selected={station?.id ?? ''} onSelect={setStation} />
+            when={inWords(weather.period)} live={weatherLive} selected={station?.id ?? ''} onSelect={choosePlace} />
         ) : (
-          <CoastStrip rows={rows} clock={clock} color={levelColor} format={units.formatDifference} hourIndex={step} last={last} onHour={setStep} when={when} live={live} selected={gauge?.id ?? ''} onSelect={setGauge} />
+          <CoastStrip rows={rows} clock={clock} color={levelColor} format={units.formatDifference} hourIndex={step} last={last} onHour={setStep} when={when} live={live} selected={gauge?.id ?? ''} onSelect={choosePlace} />
         ))}
         {gauge && presets.length > 1 && <div id="timeline"><Timeline gauge={gauge} first={first} today={today} period={period} onPeriod={choose} /></div>}
       </div>
 
+      <PageMenu parts={parts} groups={places} place={place} onPlace={choosePlace} />
       <div className="wrap panels">
-        {station && (
-          <Panel id="weather" title="Weather along the coast">
-            <WeatherPanel stations={stations} station={station} forecast={forecast} measure={shownMeasure} when={inWords(weather.period)} live={weatherLive} time={measure ? time : undefined} onChoose={setStation} onMeasure={setMeasure} />
-          </Panel>
+        <Group {...NOW} name={live ? NOW.name : 'What was measured'}>
+          {station && place && (
+            <Panel id="weather" title="Weather">
+              <WeatherPanel stations={stations} station={station} place={place} measure={shownMeasure} when={inWords(weather.period)} live={weatherLive} time={measure ? time : undefined} onMeasure={setMeasure} />
+            </Panel>
+          )}
+          {gauge && place && <GaugePanel gauges={gauges} gauge={gauge} hourIndex={hourIndex} when={when} today={today} place={place} />}
+          {buoy && place && (
+            <Panel id="buoys" title="Waves and water temperature">
+              <BuoyPair buoys={buoysHere} buoy={buoy} when={inWords(buoys.period)} live={buoysLive} place={place} />
+            </Panel>
+          )}
+          {camerasHere.length > 0 && <Panel id="cameras" title="See the coast"><CameraLinks cameras={camerasHere} /></Panel>}
+        </Group>
+        {place && (week || swell) && (
+          <Group {...AHEAD}>
+            {week && <Panel id="week" title="Weather this week"><WeekAhead forecast={week} place={place} /></Panel>}
+            {swell && <Panel id="swell" title="Waves for the next 16 days"><WavesAhead forecast={swell} place={place} /></Panel>}
+          </Group>
         )}
-        {gauge && <GaugePanel gauges={gauges} gauge={gauge} hourIndex={hourIndex} when={when} today={today} onSelect={setGauge} />}
-        {has('flood-days') && gauges.length > 0 && <Panel id="floods" title="High tide flooding"><Later><FloodDays area={area} gauge={gaugeChosen ?? undefined} /></Later></Panel>}
-        {has('sst-since-1981') && <Panel id="since-1981" title="How warm the sea has been since 1981"><Later><SeaSince area={area} onMonth={months && toMonth} /></Later></Panel>}
-        {(!water.data || lines.length > 0) && (
-          <Panel id="gliders" title="Under the surface">
-            <Loadable loading={water.loading} error={water.error}>
-              <GliderLines choices={choices} lineId={lineId} onLine={setLine} onPick={(id, choice) => setPicked((p) => ({ ...p, [id]: { ...p[id], ...choice } }))} />
-            </Loadable>
-          </Panel>
+        {((place && has('flood-days')) || has('sst-since-1981')) && (
+          <Group {...LONG}>
+            {place && has('flood-days') && <Panel id="floods" title="High tide flooding"><Later><FloodDays area={area} place={place} /></Later></Panel>}
+            {has('sst-since-1981') && <Panel id="since-1981" title="How warm the sea has been since 1981"><Later><SeaSince area={area} onMonth={months && toMonth} /></Later></Panel>}
+          </Group>
         )}
-        {buoysHere.length > 0 && (
-          <Panel id="buoys" title="Waves and water temperature at the buoys">
-            <BuoyPair buoys={buoysHere} forecast={waves} when={inWords(buoys.period)} live={buoys.period.to === today} chosen={buoyChosen} onChoose={setBuoy} />
-          </Panel>
+        {parts.includes(BELOW) && (
+          <Group {...BELOW}>
+            {(!water.data || lines.length > 0) && (
+              <Panel id="gliders" title="From the coast to deep water">
+                <Loadable loading={water.loading} error={water.error}>
+                  <GliderLines choices={choices} lineId={lineId} onLine={setLine} onPick={(id, choice) => setPicked((p) => ({ ...p, [id]: { ...p[id], ...choice } }))} />
+                </Loadable>
+              </Panel>
+            )}
+            {(mooring || (area === AREAS[0] && !chaba.data)) && (
+              <Panel id="chaba" title="At the Cha’Ba mooring">
+                <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} live={chaba.period.to === today} when={inWords(chaba.period)} chosen={chaba.period.preset !== PRESETS[0]!.id && lengthOf(chaba.period) < 365 ? chaba.period : null} />}</Loadable>
+              </Panel>
+            )}
+          </Group>
         )}
-        {(mooring || (area === AREAS[0] && !chaba.data)) && (
-          <Panel id="chaba" title="Surface temperature at the Cha’Ba mooring">
-            <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} live={chaba.period.to === today} when={inWords(chaba.period)} chosen={chaba.period.preset !== PRESETS[0]!.id && lengthOf(chaba.period) < 365 ? chaba.period : null} />}</Loadable>
-          </Panel>
-        )}
-        {camerasHere.length > 0 && <Panel id="cameras" title="See the coast"><CameraLinks cameras={camerasHere} /></Panel>}
         <Panel id="next" title="What the dashboard will cover">
           <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
         </Panel>
@@ -266,11 +304,12 @@ function Conditions({ area }: { area: Area }) {
 }
 
 export function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return <section className="panel" id={id}><h2>{title}</h2>{children}</section>;
+  return <section className="panel" id={id}><h3>{title}</h3>{children}</section>;
 }
 
-function goTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+/** One question the page answers, and the panels that do. */
+function Group({ id, name, children }: Part & { children: ReactNode }) {
+  return <section className="group" id={id} aria-labelledby={`${id}-name`}><h2 id={`${id}-name`}>{name}</h2>{children}</section>;
 }
 
 /** Lines asked for in more than one stretch of time, put together again. */

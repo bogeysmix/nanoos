@@ -104,11 +104,6 @@ export function days(forecast: PlaceForecast): ForecastDay[] {
   return found;
 }
 
-export const nearest = <T extends { lat: number; lon: number }>(places: T[], to: { lat: number; lon: number }): T | undefined => {
-  const off = (p: T) => Math.hypot(p.lat - to.lat, (p.lon - to.lon) * Math.cos((to.lat * Math.PI) / 180));
-  return places.reduce<T | undefined>((a, b) => (!a || off(b) < off(a) ? b : a), undefined);
-};
-
 // ---------- Warnings ----------
 
 export interface WarningGroup { name: string; severity: string; warnings: CoastalWarning[] }

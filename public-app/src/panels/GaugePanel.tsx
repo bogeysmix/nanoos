@@ -5,11 +5,13 @@ import { LineChart } from '../charts/LineChart';
 import { Panel } from '../pages/Home';
 import { dayNumber, hoursPath } from '../period';
 import { dateMarks, day, hour, shortDay, useUnits } from '../units';
+import type { Spot } from '../place';
 import { once } from '../usePeriod';
+import { Whose } from './Whose';
 
 const NEAR = 36; // hours either side of the chosen time
 
-export function GaugePanel({ gauges, gauge, hourIndex, when, today, onSelect }: { gauges: TideGauge[]; gauge: TideGauge; hourIndex: number; /** The period, in words. */ when: string; today: number; onSelect: (id: string) => void }) {
+export function GaugePanel({ gauges, gauge, hourIndex, when, today, place }: { gauges: TideGauge[]; gauge: TideGauge; hourIndex: number; /** The period, in words. */ when: string; today: number; place: Spot }) {
   const units = useUnits();
   const byDay = daily(gauge);
   const start = timeAt(gauge, 0);
@@ -33,13 +35,9 @@ export function GaugePanel({ gauges, gauge, hourIndex, when, today, onSelect }: 
   const tideTicks = units.system === 'us' ? wide.map((ft) => ft / 3.28084) : [-2, -1, 0, 1, 2, 3];
 
   return (
-    <Panel id="gauge" title="Water level, gauge by gauge">
+    <Panel id="gauge" title="Water level">
       <div className="picker">
-        <label>Tide gauge
-          <select value={gauge.id} onChange={(e) => onSelect(e.target.value)}>
-            {[...gauges].reverse().map((g) => <option key={g.id} value={g.id}>{g.name}, {g.state}</option>)}
-          </select>
-        </label>
+        <Whose kind="Tide gauge" item={gauge} place={place} />
         <p className="reading">
           {gap === null ? <b>No reading</b> : <><b>{units.formatLevel(Math.abs(gap))} {gap < 0 ? 'below' : 'above'}</b> the predicted tide{byDay && ', on average that day'}</>}
           <span>{byDay ? <>{day(now)}{high !== null && <>. At its highest, {units.formatDifference(high)}.</>}</> : <>{hour(now)} Pacific</>}{!byDay && observed !== null && predicted !== null && <>. Water at {units.formatLevel(observed)}, predicted {units.formatLevel(predicted)}, from mean sea level.</>}</span>
@@ -47,7 +45,7 @@ export function GaugePanel({ gauges, gauge, hourIndex, when, today, onSelect }: 
       </div>
       <div className="pair">
         <figure>
-          <figcaption><h3>Three days around that time</h3><p>What the gauge measured, and the tide NOAA predicted.</p></figcaption>
+          <figcaption><h4>Three days around that time</h4><p>What the gauge measured, and the tide NOAA predicted.</p></figcaption>
           {near ? (
             <LineChart label={`Measured and predicted water level at ${gauge.name}`} start={nearStart} step={HOUR} marker={byDay ? undefined : now}
               lines={[
@@ -59,7 +57,7 @@ export function GaugePanel({ gauges, gauge, hourIndex, when, today, onSelect }: 
           ) : <p className="empty">Reading the hours around {day(now)}…</p>}
         </figure>
         <figure>
-          <figcaption><h3>The difference {when}</h3><p>Measured minus predicted.{mean !== null && ` It averaged ${units.formatDifference(mean)}.`}</p></figcaption>
+          <figcaption><h4>The difference {when}</h4><p>Measured minus predicted.{mean !== null && ` It averaged ${units.formatDifference(mean)}.`}</p></figcaption>
           <LineChart label={`Difference from the predicted tide at ${gauge.name} ${when}`} start={start} step={(end - start) / Math.max(gauge.anomaly.length - 1, 1)} marker={now} fill={!byDay} height={245}
             lines={byDay && gauge.anomalyMax
               ? [{ name: 'Highest that day', color: '#e2a3ae', values: gauge.anomalyMax }, { name: 'Average of the day', color: 'var(--nanoos-crimson)', values: gauge.anomaly }]
