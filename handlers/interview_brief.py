@@ -31,7 +31,7 @@ OPENING = (
 # before it is.
 SITE = "\n".join([
     "THE FIRST VERSION OF THE PUBLIC SITE, TODAY",
-    "It was built from the draft plan below, not from anything this person said. They can open it from a link at the "
+    "It was built from the draft plan, not from anything this person said. They can open it from a link at the "
     "top of the interview. Its parts:",
     *(f"- {s['title']} ({'on the site now' if s['status'] == 'live' else 'not on the site yet'}): {s['summary']}"
       for s in SECTIONS),
