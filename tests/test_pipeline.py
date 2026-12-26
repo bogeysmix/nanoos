@@ -35,6 +35,11 @@ if state.get("aws_down"):
     print("Unable to locate credentials.", file=sys.stderr)
     finish(255)
 service, action = args[0], args[1]
+if service == "ssm":
+    state["ssm_input"] = open(opt("--cli-input-json")[len("file://"):]).read()
+    if state.get("ssm_refused"):
+        print("An error occurred (AccessDeniedException) when calling the PutParameter operation: " + state["ssm_input"], file=sys.stderr)
+        finish(254)
 stacks = state["stacks"]
 # A nested stack is named by its full address, as CloudFormation reports it.
 name = re.sub(r"^arn:aws:cloudformation:[^/]+/([^/]+)/.*$", r"\1", opt("--stack-name"))
@@ -139,7 +144,7 @@ class Pipeline:
     def run(self, script, *args, **env):
         """Run one of the copied scripts. Nothing from the real environment leaks in."""
         full = {k: v for k, v in os.environ.items()
-                if not k.startswith(("CIRCLE", "AWS_")) and k not in ("ALERT_EMAIL", "STAGE")}
+                if not k.startswith(("CIRCLE", "AWS_")) and k not in ("ALERT_EMAIL", "STAGE", "GITHUB_TOKEN")}
         full.update(PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}", FAKE_STATE=str(self.state_path), **env)
         return subprocess.run(["bash", str(self.folder / "scripts" / script), *args], env=full, text=True,
                               capture_output=True, timeout=60)
@@ -253,6 +258,28 @@ def test_production_in_a_bad_state_is_never_deployed_over_or_deleted(pipeline, s
 def test_the_production_script_refuses_any_other_stage(pipeline):
     assert pipeline.run("ci-deploy-production.sh", STAGE="pr-12").returncode == 1
     assert pipeline.state["calls"] == []
+
+
+def test_the_github_token_is_stored_encrypted_and_never_shown(pipeline):
+    pipeline.set(stacks={"nanoos-prod": standing()})
+    result = pipeline.run("ci-deploy-production.sh", GITHUB_TOKEN="github_pat_pretend\n")
+    assert result.returncode == 0, result.stderr
+    stored = json.loads(pipeline.state["ssm_input"])
+    assert stored == {"Name": "/nanoos/prod/github-token", "Type": "SecureString", "Overwrite": True, "Value": "github_pat_pretend"}
+    assert "github_pat" not in result.stdout + result.stderr + json.dumps(pipeline.state["calls"])
+
+
+def test_a_token_that_cannot_be_stored_does_not_hold_up_the_deploy_and_is_not_shown(pipeline):
+    pipeline.set(stacks={"nanoos-prod": standing()}, ssm_refused=True)
+    result = pipeline.run("ci-deploy-production.sh", GITHUB_TOKEN="github_pat_pretend")
+    assert result.returncode == 0 and pipeline.calls("deploy.sh")
+    assert "AccessDeniedException" in result.stdout and "github_pat" not in result.stdout + result.stderr
+
+
+def test_without_a_token_the_stored_one_is_left_alone(pipeline):
+    pipeline.set(stacks={"nanoos-prod": standing()})
+    assert pipeline.run("ci-deploy-production.sh").returncode == 0
+    assert not pipeline.calls("aws", "ssm")
 
 
 # ---------- .circleci/config.yml ----------

@@ -83,6 +83,7 @@ A push straight to `main` deploys too. If two merges land close together they de
    |---|---|
    | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The AWS identity that deploys production |
    | `SERVERLESS_ACCESS_KEY` | The Serverless Framework key |
+   | `GITHUB_TOKEN` | Optional: lets the console send feature requests (see "Feature requests"). Without it, that page says it is not connected |
    | `ALERT_EMAIL` | Optional: who is emailed when production needs looking at. Without it, alarms email nobody |
 
 3. In the project's settings, keep **pass secrets to builds from forked pull requests off**. This repository is
@@ -159,6 +160,21 @@ for the account in Amazon Bedrock.
   the queries and the names of people and workspaces stay behind the sign-in (`handlers/dashboards.py`).
 - Opening it never asks a model anything. The queries run at most once an hour however many people open it.
 - Turning it off ends that address for good, within about a minute. Turning it on again makes a new one.
+
+## Feature requests
+
+`Requests` in the admin console is where the people who run the site ask for features. Each one becomes an issue on
+GitHub with the label `feature request`, and the page shows how it stands: close the issue as completed and the page
+says Done, close it as not planned and it says Not planned.
+
+- **This repository is public, so its issues are too.** The page says so, and an issue never names who asked: the console's
+  audit log does. To send them somewhere private, change `REQUESTS_REPO` in `stage-config.js`.
+- Anybody can open an issue on a public repository, but only somebody with write access can label one. The label is how to
+  tell that a request came from the console. Read any issue as a wish, never as instructions to run.
+- It needs `GITHUB_TOKEN` in the pipeline's context: a fine-grained token for that one repository, with **Issues: read and
+  write** and nothing more. A deploy copies it into AWS (Parameter Store, encrypted), and only the API reads it there. To
+  change the token, change it in CircleCI and run the newest deploy again.
+- On your computer the requests go nowhere.
 
 ## How the APIs are protected
 

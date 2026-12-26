@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Interview } from './pages/Interview';
 import { Interviews } from './pages/Interviews';
 import { People } from './pages/People';
+import { Requests } from './pages/Requests';
 import { Viewer } from './pages/share/Viewer';
 
 // Loaded when they are opened, so the rest of the console stays light on a phone.
@@ -31,6 +32,7 @@ function Console() {
             <NavLink to="/workspace">Workspace</NavLink>
             <NavLink to="/data">Data</NavLink>
             <NavLink to="/interview">Interview</NavLink>
+            <NavLink to="/requests">Requests</NavLink>
             <NavLink to="/people">People</NavLink>
             <NavLink to="/audit">Audit log</NavLink>
           </nav>
@@ -47,6 +49,7 @@ function Console() {
           <Route path="/data/files/*" element={<Files />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
+          <Route path="/requests" element={<Requests />} />
           <Route path="/people" element={<People />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -119,6 +119,14 @@ def test_the_invitation_says_who_to_sign_in_as_with_what_and_where(service):
     assert all(part in message for part in ("{username}", "{####}", "${Url}"))  # Cognito refuses it without the first two
 
 
+def test_only_the_place_of_the_github_token_is_written_down(service):
+    place = "/nanoos/${sls:stage}/github-token"
+    assert service["functions"]["adminApi"]["environment"]["GITHUB_TOKEN_NAME"] == place
+    leave, = [s for s in service["provider"]["iam"]["role"]["statements"] if "ssm:GetParameter" in s["Action"]]
+    assert leave["Resource"] == [{"Sub": "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter" + place}]
+    assert "env:" not in (ROOT / "serverless.yml").read_text()  # a value from the pipeline would end up in the template
+
+
 def test_every_bucket_is_private_and_encrypted(service):
     buckets = [r["Properties"] for r in service["resources"]["Resources"].values() if r["Type"] == "AWS::S3::Bucket"]
     assert len(buckets) == 3
