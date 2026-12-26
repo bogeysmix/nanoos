@@ -48,6 +48,7 @@ provider:
     ANALYST_FUNCTION: nanoos-${sls:stage}-analyst # by name, like its permission below: a reference would go round in a circle
     WORKSPACES_TABLE: !Ref WorkspacesTable
     TURNS_TABLE: !Ref TurnsTable
+    USAGE_TABLE: !Ref UsageTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -82,6 +83,7 @@ provider:
             - !GetAtt RunsTable.Arn
             - !GetAtt WorkspacesTable.Arn
             - !GetAtt TurnsTable.Arn
+            - !GetAtt UsageTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -313,6 +315,22 @@ resources:
         KeySchema:
           - { AttributeName: workspaceId, KeyType: HASH }
           - { AttributeName: turnId, KeyType: RANGE }
+    # The tokens each call to a language model used, by person (handlers/common/usage.py).
+    UsageTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Usage-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: userId, AttributeType: S }
+          - { AttributeName: usageId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: userId, KeyType: HASH }
+          - { AttributeName: usageId, KeyType: RANGE }
 
     ReadingsTable:
       Type: AWS::DynamoDB::Table

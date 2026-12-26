@@ -97,6 +97,17 @@ def test_a_question_is_answered_from_a_query_and_the_steps_are_kept(desk):
     assert (turn["tokensIn"], turn["tokensOut"]) == (10, 4)
 
 
+def test_every_call_to_a_model_is_counted_and_a_count_that_fails_costs_no_answer(desk, monkeypatch):
+    desk(use("query_data", purpose="Look", sql="SELECT * FROM gauges"), "It is 1.5.")
+    rows = desk.store.query("usage", "u")
+    assert [(r["source"], r["sourceId"], r["inputTokens"], r["outputTokens"]) for r in rows] == [("workspace", "w", 5, 2)] * 2
+    assert not any(word in str(rows) for word in ("Question", "1.5", "Secret Name"))
+
+    put = desk.store.put
+    monkeypatch.setattr(desk.store, "put", lambda table, item: 1 / 0 if table == "usage" else put(table, item))
+    assert desk("Still 1.5.")[0]["status"] == "done"
+
+
 @pytest.mark.parametrize("ask", [
     {"sql": "DROP TABLE gauges"}, {}, {"sql": ["SELECT 1"]}, {"sql": "SELECT 1", "map_days": "many"}, {"sql": "SELECT 1", "map_days": 99}])
 def test_a_request_that_cannot_be_done_goes_back_to_the_model(desk, ask):
