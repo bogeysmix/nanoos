@@ -1,4 +1,4 @@
-"""Water temperature and wave height at sixteen offshore buoys, from NOAA's National Data Buoy Center.
+"""Water temperature and wave height at offshore buoys from Washington to San Diego, from NOAA's National Data Buoy Center.
 
 Read from NOAA CoastWatch's copy, which holds the past year and the past hour in one dataset. The CDIP wave buoys
 report through NDBC too, so they are here under their NDBC numbers.
@@ -15,12 +15,14 @@ ID = "buoys"
 PANEL_DAYS = 30
 SERVER = "https://coastwatch.pfeg.noaa.gov/erddap"
 DATASET = "cwwcNDBCMet"
-YEAR = 365
+DAYS = 365
+HIGHS = ("waveHeight",)  # a daily mean would hide a big swell
 COLUMNS = ("time", "WTMP", "WVHT")
 CURRENT = timedelta(hours=3)  # waves come hourly and temperature more often, so the newest of each differ a little
 PLAUSIBLE = {"WTMP": (-2.0, 35.0), "WVHT": (0.0, 30.0)}  # the dataset's own range runs from -98.7 C to 92 m
 
-# NDBC number, name, state it lies off, position. North to south within each network.
+# NDBC number, name, state it lies off, position. Southern California has dozens, so there it is a spread of those
+# that report both waves and temperature.
 STATIONS = [
     ("46087", "Neah Bay", "WA", 48.494, -124.727),
     ("46088", "New Dungeness", "WA", 48.333, -123.167),
@@ -38,15 +40,31 @@ STATIONS = [
     ("46248", "Astoria Canyon", "OR", 46.133, -124.667),  # CDIP 179
     ("46229", "Umpqua Offshore", "OR", 43.769, -124.551),  # CDIP 139
     ("46213", "Cape Mendocino", "CA", 40.294, -124.74),  # CDIP 094
+    ("46244", "Humboldt Bay", "CA", 40.888, -124.357),
+    ("46014", "Point Arena", "CA", 39.196, -123.969),
+    ("46214", "Point Reyes", "CA", 37.945, -123.47),
+    ("46026", "San Francisco", "CA", 37.759, -122.833),
+    ("46059", "West California", "CA", 38.047, -129.969),
+    ("46042", "Monterey", "CA", 36.789, -122.404),
+    ("46028", "Cape San Martin", "CA", 35.741, -121.884),
+    ("46054", "West Santa Barbara", "CA", 34.274, -120.459),
+    ("46069", "South Santa Rosa Island", "CA", 33.67, -120.2),
+    ("46025", "Santa Monica Basin", "CA", 33.749, -119.053),
+    ("46219", "San Nicolas Island", "CA", 33.221, -119.882),
+    ("46047", "Tanner Bank", "CA", 32.433, -119.533),
+    ("46222", "San Pedro", "CA", 33.618, -118.317),
+    ("46224", "Oceanside", "CA", 33.179, -117.471),
+    ("46232", "Point Loma South", "CA", 32.53, -117.431),
 ]
 
 
 def collect(now, keep_raw, days=None, get=fetch.get):
-    hours = YEAR * 24
+    hours = (days or DAYS) * 24
     start = hour_of(now) - timedelta(hours=hours - 1)
 
     def build(station, name, state, lat, lon):
         rows, raw = fetch.erddap_rows(SERVER, DATASET, COLUMNS, f'station="{station}"', f"time>={iso(start)}", fetch=get)
+        rows = list(rows)
         keep_raw(f"{station}.csv", raw)
 
         def good(column):
@@ -56,7 +74,7 @@ def collect(now, keep_raw, days=None, get=fetch.get):
 
         temperature, waves = good("WTMP"), good("WVHT")
         if not temperature and not waves:
-            raise fetch.SourceError("no water temperature or wave height in the past year")
+            raise fetch.SourceError("no water temperature or wave height in all that time")
         last = max(at for at, _ in temperature + waves)
 
         def current(series, digits):

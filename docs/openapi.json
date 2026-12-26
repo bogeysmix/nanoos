@@ -1090,7 +1090,7 @@
     "/public/maps": {
       "get": {
         "operationId": "list_maps",
-        "summary": "The map layers and the days each one has, for the past year.",
+        "summary": "The map layers and the days each one has, up to five years back.",
         "x-roles": [],
         "security": [],
         "parameters": [],
@@ -1111,7 +1111,7 @@
     "/public/maps/{layer}/{date}": {
       "get": {
         "operationId": "map_field",
-        "summary": "One day of one map layer.",
+        "summary": "One day of one map layer, or with ?box= only that part of it.",
         "x-roles": [],
         "security": [],
         "parameters": [
@@ -1376,7 +1376,7 @@
         "type": "object"
       },
       "Buoy": {
-        "description": "Degrees C and metres. Lists hold one mean per hour from `startAt`; null is a gap, and some buoys lack one.",
+        "description": "Degrees C and metres. Lists hold one mean per `stepHours` from `startAt`; null is a gap, and some buoys lack one.\n\nWith steps of 24 hours, `waveHeightMax` holds each day's highest hour.",
         "properties": {
           "id": {
             "title": "Id",
@@ -1409,6 +1409,11 @@
             "title": "Startat",
             "type": "string"
           },
+          "stepHours": {
+            "default": 1,
+            "title": "Stephours",
+            "type": "integer"
+          },
           "temperature": {
             "items": {
               "anyOf": [
@@ -1436,6 +1441,28 @@
             },
             "title": "Waveheight",
             "type": "array"
+          },
+          "waveHeightMax": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Waveheightmax"
           }
         },
         "required": [
@@ -1633,6 +1660,28 @@
             },
             "title": "Fields",
             "type": "object"
+          },
+          "firstDataAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firstdataat"
+          },
+          "newestDataAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newestdataat"
           }
         },
         "required": [
@@ -1643,7 +1692,9 @@
           "provider",
           "url",
           "caveats",
-          "fields"
+          "fields",
+          "firstDataAt",
+          "newestDataAt"
         ],
         "title": "CatalogEntry",
         "type": "object"
@@ -2489,7 +2540,7 @@
         "type": "object"
       },
       "Mooring": {
-        "description": "Degrees C near the surface. The list holds one mean per hour from `startAt`; null is a gap.",
+        "description": "Degrees C near the surface. The list holds one mean per `stepHours` from `startAt`; null is a gap.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2517,6 +2568,11 @@
           "startAt": {
             "title": "Startat",
             "type": "string"
+          },
+          "stepHours": {
+            "default": 1,
+            "title": "Stephours",
+            "type": "integer"
           },
           "temperature": {
             "items": {
@@ -2915,7 +2971,7 @@
         "type": "object"
       },
       "TideGauge": {
-        "description": "Metres above mean sea level. Lists hold one mean per hour from `startAt`; null is a gap.",
+        "description": "Metres above mean sea level. Lists hold one mean per `stepHours` from `startAt`; null is a gap.\n\nWith steps of 24 hours, `anomalyMax` holds each day's highest hour.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2947,6 +3003,11 @@
           "startAt": {
             "title": "Startat",
             "type": "string"
+          },
+          "stepHours": {
+            "default": 1,
+            "title": "Stephours",
+            "type": "integer"
           },
           "observed": {
             "items": {
@@ -2989,6 +3050,28 @@
             },
             "title": "Anomaly",
             "type": "array"
+          },
+          "anomalyMax": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Anomalymax"
           }
         },
         "required": [

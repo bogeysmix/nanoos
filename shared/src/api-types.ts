@@ -23,7 +23,7 @@ export interface AuditList {
   entries: AuditEntry[];
 }
 
-/** Degrees C and metres. Lists hold one mean per hour from `startAt`; null is a gap, and some buoys lack one. */
+/** Degrees C and metres. Lists hold one mean per `stepHours` from `startAt`; null is a gap, and some buoys lack one. */
 export interface Buoy {
   id: string;
   name: string;
@@ -33,8 +33,10 @@ export interface Buoy {
   state: string;
   latest: BuoyLatest;
   startAt: string;
+  stepHours?: number;
   temperature: (number | null)[];
   waveHeight: (number | null)[];
+  waveHeightMax?: (number | null)[] | null;
 }
 
 /** Null when that instrument has been silent for hours while the other still reports. */
@@ -78,6 +80,8 @@ export interface CatalogEntry {
   url: string;
   caveats: string;
   fields: Record<string, string>;
+  firstDataAt: string | null;
+  newestDataAt: string | null;
 }
 
 export interface DashboardChoice {
@@ -255,7 +259,7 @@ export interface Me {
   user: User;
 }
 
-/** Degrees C near the surface. The list holds one mean per hour from `startAt`; null is a gap. */
+/** Degrees C near the surface. The list holds one mean per `stepHours` from `startAt`; null is a gap. */
 export interface Mooring {
   id: string;
   name: string;
@@ -264,6 +268,7 @@ export interface Mooring {
   newestDataAt: string;
   latest: MooringLatest;
   startAt: string;
+  stepHours?: number;
   temperature: (number | null)[];
 }
 
@@ -342,7 +347,7 @@ export interface Summary {
   sections: Section[];
 }
 
-/** Metres above mean sea level. Lists hold one mean per hour from `startAt`; null is a gap. */
+/** Metres above mean sea level. Lists hold one mean per `stepHours` from `startAt`; null is a gap. */
 export interface TideGauge {
   id: string;
   name: string;
@@ -352,9 +357,11 @@ export interface TideGauge {
   state: string;
   latest: TideLatest;
   startAt: string;
+  stepHours?: number;
   observed: (number | null)[];
   predicted: (number | null)[];
   anomaly: (number | null)[];
+  anomalyMax?: (number | null)[] | null;
 }
 
 export interface TideGaugePanel {

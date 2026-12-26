@@ -90,15 +90,15 @@ def test_a_source_that_fails_completely_leaves_its_panel_alone(monkeypatch, stor
 
 # ---------- Cha'Ba ----------
 def test_chaba_uses_the_shallowest_sensor_that_has_good_data(monkeypatch, store, files):
-    body = (",".join(chaba.COLUMNS) + "\nUTC,m,degree_C,\n"
-            "2026-12-25T20:00:00Z,1.0,NaN,4\n2026-12-25T20:10:00Z,1.5,10.5,1\n"
-            "2026-12-25T21:00:00Z,1.0,11.0,1\n2026-12-25T21:10:00Z,1.5,10.0,1\n"
-            "2026-12-25T22:00:00Z,1.5,77365.0,4\n").encode()
+    body = (",".join(chaba.COLUMNS) + ",depth\nUTC,degree_C,,m\n"
+            "2026-12-25T20:00:00Z,NaN,4,1.0\n2026-12-25T20:10:00Z,10.5,1,1.5\n"
+            "2026-12-25T21:00:00Z,11.0,1,1.0\n2026-12-25T21:10:00Z,10.0,1,1.5\n"
+            "2026-12-25T22:00:00Z,77365.0,4,1.5\n").encode()
     use(monkeypatch, chaba, get=lambda url: body)
     run.ingest(chaba.ID, store, files, NOW)
     item = read_panel(files, chaba.ID)["items"][0]
     assert item["temperature"][-4:] == [10.5, 11.0, None, None]
-    assert item["newestDataAt"] == "2026-12-25T21:10:00Z" and len(item["temperature"]) == chaba.HOURS
+    assert item["newestDataAt"] == "2026-12-25T21:10:00Z" and len(item["temperature"]) == chaba.PANEL_DAYS * 24
 
 
 # ---------- Gliders ----------
@@ -126,6 +126,9 @@ def test_an_unfinished_delayed_copy_does_not_hide_newer_live_data():
 @pytest.mark.parametrize("has_qc", [True, False])
 def test_glider_dives_become_columns_of_temperature_by_depth(monkeypatch, store, files, has_qc):
     def get(url):
+        if "institution" in url:
+            return (b"datasetID,minTime,maxTime,minLongitude,maxLongitude\n,UTC,UTC,,\n"
+                    b"sp1,2026-12-01T00:00:00Z,2026-12-14T00:00:00Z,-126.0,-124.0\n")
         if "allDatasets" in url:
             return b"datasetID,minTime,maxTime\n,UTC,UTC\nsg1,2026-12-01T00:00:00Z,2026-12-14T00:00:00Z\n"
         if "/info/" in url:
@@ -140,6 +143,34 @@ def test_glider_dives_become_columns_of_temperature_by_depth(monkeypatch, store,
     run.ingest("gliders", store, files, NOW)
     line = read_panel(files, "gliders")["items"][0]
     assert line["deployments"] == ["sg1"] and line["columns"][0]["temperature"][:2] == [13.0, None]
+
+
+def test_a_glider_on_a_short_part_of_a_line_is_not_mixed_with_one_on_all_of_it():
+    kept = gliders.one_at_a_time([("part", day("2026-11-23"), day("2026-12-25"), 2.6),
+                                  ("whole", day("2026-11-23"), day("2026-12-25"), 5.4),
+                                  ("before", day("2026-08-01"), day("2026-11-25"), 5.4),
+                                  ("parked", day("2026-01-01"), day("2026-06-01"), 0.3)])
+    assert sorted(name for name, _, _ in kept) == ["before", "whole"]
+
+
+def test_when_two_gliders_overlap_a_column_comes_from_one_of_them(monkeypatch, store, files):
+    def get(url):
+        if "institution" in url:
+            return b"datasetID,minTime,maxTime,minLongitude,maxLongitude\n,UTC,UTC,,\n"
+        if "allDatasets" in url:
+            return (b"datasetID,minTime,maxTime\n,UTC,UTC\n"
+                    b"sg1,2026-11-01T00:00:00Z,2026-12-14T00:00:00Z\nsg2,2026-12-13T00:00:00Z,2026-12-20T00:00:00Z\n")
+        if "/info/" in url:
+            return b"variable,temperature,,double,\n"
+        rows = "2026-12-13T23:00:00Z,47.0,-125.0,3,12.0" if "/sg1." in url else (
+            "2026-12-13T22:00:00Z,45.0,-129.0,3,8.0\n2026-12-15T22:00:00Z,45.0,-129.0,3,8.0")
+        return f"time,latitude,longitude,depth,temperature\n,,,,\n{rows}\n".encode()
+
+    use(monkeypatch, gliders, get=get)
+    with pytest.raises(run.RunFailed):  # the California lines list no dataset here
+        run.ingest("gliders", store, files, NOW)
+    columns = read_panel(files, "gliders")["items"][0]["columns"]
+    assert [(c["lat"], c["temperature"][0]) for c in columns] == [(47.0, 12.0), (45.0, 8.0)]
 
 
 # ---------- Buoys ----------
@@ -167,7 +198,7 @@ def test_a_buoy_that_went_silent_is_not_a_failure(monkeypatch, store, files):
 
 
 # ---------- A year of history ----------
-def test_a_backfill_fills_the_year_and_leaves_the_panel_alone(monkeypatch, store, files):
+def test_a_backfill_fills_the_years_and_leaves_the_panel_alone(monkeypatch, store, files):
     use(monkeypatch, tide_gauges, get_json=noaa())
     run.ingest("tide-gauges", store, files, NOW, backfill=True)
     assert read_panel(files, "tide-gauges") is None
@@ -175,17 +206,74 @@ def test_a_backfill_fills_the_year_and_leaves_the_panel_alone(monkeypatch, store
 
 
 def test_each_day_adds_to_the_year(monkeypatch):
-    old = {"startAt": "2026-12-01T00:00:00Z", "observed": [1, 2, 3, 4]}
-    later = history.merge(old, {"startAt": "2026-12-01T02:00:00Z", "observed": [30, None, 5]})
-    assert later == {"startAt": "2026-12-01T00:00:00Z", "observed": [1, 2, 30, None, 5]}  # the fresh reading wins
-    gap = history.merge(old, {"startAt": "2026-12-01T06:00:00Z", "observed": [7]})
-    assert gap["observed"] == [1, 2, 3, 4, None, None, 7]
+    def item(start, *values):
+        return {"startAt": f"2026-12-01T{start:02}:00:00Z", "newestDataAt": f"2026-12-01T{start + len(values):02}:00:00Z",
+                "observed": list(values)}
+
+    old = item(4, 1, 2, 3, 4)
+    assert history.merge(old, item(6, 30, None, 5)) == item(4, 1, 2, 30, None, 5)  # the fresh reading wins
+    assert history.merge(old, item(10, 7))["observed"] == [1, 2, 3, 4, None, None, 7]
+    # What was read can also end before what is stored does, or before it even begins.
+    earlier = history.merge(old, item(2, 8, 8, 8))
+    assert earlier["observed"] == [8, 8, 8, 2, 3, 4] and earlier["newestDataAt"] == old["newestDataAt"]
+    assert history.merge(old, item(1, 9))["observed"] == [9, None, None, 1, 2, 3, 4]
     long = {"startAt": "2025-12-01T00:00:00Z", "observed": list(range(366 * 24))}
     assert history.newest(long, 365)["observed"][0] == 24 and history.newest(long, 365)["startAt"] == "2025-12-02T00:00:00Z"
 
 
+def test_a_day_has_its_mean_and_its_highest_hour_and_half_days_are_left_alone():
+    item = {"startAt": "2026-12-01T06:00:00Z", "wave": [9.0] * 18 + [1.0] * 23 + [7.0] + [2.0] * 11, "calm": [None] * 53}
+    days = history.daily(item, ("wave",))
+    assert days["startAt"] == "2026-12-02T00:00:00Z" and days["stepHours"] == 24
+    assert days["wave"] == [1.25, None] and days["waveMax"] == [7.0, None] and days["calm"] == [None, None]
+
+
+def test_any_period_can_be_asked_for(monkeypatch, store, files):
+    monkeypatch.setattr(public_api, "get_files", lambda: files)
+    rows = [f"{NOW - timedelta(hours=n):%Y-%m-%dT%H:00:00Z},{10 + n % 24 / 10},{1 + n % 24}" for n in range(24 * 800)]
+    use(monkeypatch, buoys, get=lambda url: buoy(*reversed(rows)))
+    run.ingest("buoys", store, files, NOW)
+    run.ingest("buoys", store, files, NOW, backfill=True)
+
+    def ask(path, **query):
+        answer = public_api.handler({"rawPath": f"/public/{path}", "queryStringParameters": query,
+                                     "requestContext": {"http": {"method": "GET"}}})
+        return answer["statusCode"], json.loads(answer["body"])
+
+    status, panel = ask("panels/buoys", **{"from": "2025-12-30", "to": "2026-01-02"})  # across two yearly files
+    item = panel["items"][0]
+    assert status == 200 and item["stepHours"] == 1 and item["startAt"] == "2025-12-30T00:00:00Z"
+    assert len(item["temperature"]) == 96 and None not in item["temperature"] and item["waveHeightMax"] is None
+    assert item["newestDataAt"] == "2026-12-25T23:00:00Z"
+    item = ask("history/buoys/46041", **{"from": "2025-01-01", "to": "2025-12-31"})[1]
+    assert item["stepHours"] == 24 and len(item["waveHeight"]) == 365 and set(item["waveHeightMax"]) == {24}
+    assert ask("panels/buoys", **{"from": "2022-01-01", "to": "2022-02-01"})[1]["items"] == []
+    assert ask("history/buoys/46041", **{"from": "2022-01-01", "to": "2022-02-01"})[0] == 404
+    for wrong in ({"from": "2025-01-01"}, {"from": "2025-02-01", "to": "2025-01-01"}, {"from": "x", "to": "y"}):
+        assert ask("panels/buoys", **wrong)[0] == 400
+    entry = next(e for e in ask("catalog")[1]["datasets"] if e["id"] == "buoys")
+    assert entry["firstDataAt"][:7] == "2024-10" and entry["newestDataAt"] == "2026-12-25T23:00:00Z"
+
+
+def test_long_glider_periods_are_thinned(files):
+    columns = [{"at": f"{NOW - timedelta(hours=12 * n):%Y-%m-%dT%H:%M:%SZ}"} for n in range(2000)][::-1]
+    item = {"id": "x", "deployments": ["a"], "newestDataAt": columns[-1]["at"], "columns": columns}
+    history.add(files, "gliders", item)
+    assert len(history.during(files, "gliders", item, NOW - timedelta(days=999), NOW)["columns"]) <= history.COLUMNS_AT_MOST
+    assert len(history.during(files, "gliders", item, NOW - timedelta(days=30), NOW)["columns"]) == 60
+
+
+def test_one_item_can_be_collected_alone(monkeypatch, store, files):
+    use(monkeypatch, tide_gauges, get_json=noaa())
+    run.ingest("tide-gauges", store, files, NOW)
+    assert run.ingest("tide-gauges", store, files, NOW, only="9439040")["itemsUpdated"] == 1
+    assert len(read_panel(files, "tide-gauges")["items"]) == len(tide_gauges.STATIONS)
+    with pytest.raises(run.RunFailed):
+        run.ingest("tide-gauges", store, files, NOW, only="nowhere")
+
+
 def test_glider_columns_join_without_repeats():
-    old = {"deployments": ["a"], "columns": [{"at": "2026-08-01T06:00:00Z"}, {"at": "2026-09-01T06:00:00Z", "v": 1}]}
+    old = {"deployments": ["a"], "newestDataAt": "2026-09-01T06:00:00Z", "columns": [{"at": "2026-08-01T06:00:00Z"}, {"at": "2026-09-01T06:00:00Z", "v": 1}]}
     fresh = {"deployments": ["a", "b"], "newestDataAt": "2026-10-01T00:00:00Z",
              "columns": [{"at": "2026-09-01T06:00:00Z", "v": 2}, {"at": "2026-09-30T18:00:00Z"}]}
     joined = history.merge(old, fresh)
@@ -223,6 +311,24 @@ def test_a_map_is_stored_from_the_north_west_and_only_missing_days_are_read(file
     written, _ = maps.update(LAYER, files, NOW, lambda *a: None, get=grid({"live": days}, asked))
     assert written == days[-maps.REFRESH_DAYS:]
     assert maps.describe(files, LAYER, NOW)["dates"] == days
+
+
+def test_a_backfill_redraws_days_stored_with_another_grid(files):
+    days = [f"2026-11-{n}" for n in range(10, 14)]
+    maps.update(LAYER, files, NOW, lambda *a: None, True, grid({"live": days, "archive": []}, []))
+    old = read_json(files, maps.map_key("ssh-anomaly", "2026-11-11"))
+    files.write(maps.map_key("ssh-anomaly", "2026-11-11"), json.dumps({**old, "width": 1}).encode(), "application/json")
+    later = [*days, *(f"2026-12-{n}" for n in range(10, 17))]
+    written, _ = maps.update(LAYER, files, NOW, lambda *a: None, True, grid({"live": later, "archive": []}, []))
+    assert written == ["2026-11-11", *later[4:]]
+
+
+def test_a_map_can_be_cropped_to_a_box():
+    field = {"west": -130, "north": 50, "step": 0.5, "width": 4, "height": 3, "values": list(range(12))}
+    part = maps.crop(field, -129.6, 49.3, -128.9, 49.6)
+    assert (part["west"], part["north"], part["width"], part["height"]) == (-129.5, 49.5, 2, 1) and part["values"] == [5, 6]
+    assert maps.crop(field, -140, 40, -100, 60) == field
+    assert maps.crop(field, -100, 40, -90, 60)["values"] == []
 
 
 def test_a_backfill_uses_the_fast_copy_for_all_it_has(files):
@@ -307,6 +413,17 @@ def test_maps_history_and_cameras_reach_the_site(call, monkeypatch, store, files
     assert all(camera["url"].startswith("https://webcoos.org/") for camera in call(None, "GET", "/public/cameras")[1]["cameras"])
     assert all(camera["stream"].startswith("https://") for camera in call(None, "GET", "/public/cameras")[1]["cameras"])
     assert [item["id"] for item in read_panel(files, "cameras")["items"]] == [c["id"] for c in call(None, "GET", "/public/cameras")[1]["cameras"]]
+
+
+def test_one_stretch_of_coast_loads_without_the_rest(call, monkeypatch, store, files):
+    monkeypatch.setattr(public_api, "get_files", lambda: files)
+    use(monkeypatch, tide_gauges, get_json=noaa())
+    run.ingest("tide-gauges", store, files, NOW)
+    ask = lambda box: public_api.handler({"rawPath": "/public/panels/tide-gauges", "queryStringParameters": {"box": box},
+                                          "requestContext": {"http": {"method": "GET"}}})
+    names = [item["name"] for item in json.loads(ask("-124.2,32,-117,37")["body"])["items"]]
+    assert "San Diego" in names and "Seattle" not in names
+    assert [ask(box)["statusCode"] for box in ("1,2,3", "-117,32,-124,37", "a,b,c,d", "nan,1,2,3")] == [400] * 4
 
 
 def test_every_source_is_in_the_catalog_with_its_real_fields(call):

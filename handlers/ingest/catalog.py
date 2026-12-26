@@ -3,9 +3,10 @@
 Read by /public/catalog and by the data chat. A new source needs an entry here: a test checks.
 `kind` says how it is stored: a "panel" has a file per source and a year per item, a "map" has a file per day.
 """
+from handlers.ingest import buoys, gliders, tide_gauges
 from handlers.ingest.maps import LAYERS
 
-_HOURLY = "Lists hold one mean per hour beginning at startAt (UTC); null is a gap."
+_HOURLY = "Lists hold one mean per hour, or per UTC day where stepHours is 24, beginning at startAt (UTC); null is a gap."
 _FIELD = {
     "date": "the day of the map, UTC",
     "values": "one list for the whole map, row by row from the north, each row west to east; null is land or no data. ",
@@ -27,36 +28,42 @@ def _map(layer_id, measures, url, caveats, value):
 CATALOG = [
     {
         "id": "tide-gauges", "title": "Coastal water level", "kind": "panel",
-        "measures": "Observed water level, predicted tide and the difference between them at 12 tide gauges",
+        "measures": f"Observed water level, predicted tide and the difference between them at {len(tide_gauges.STATIONS)} "
+                    "tide gauges from Washington to San Diego",
         "provider": "NOAA CO-OPS", "url": "https://tidesandcurrents.noaa.gov/",
         "caveats": "Preliminary readings, which NOAA may revise. Heights are above each station's mean sea level. The "
                    "difference is measured against the predicted tide, not against a seasonal or long-term average, so "
                    "it includes weather, season and sea level rise.",
         "fields": {"observed": f"water level, metres above mean sea level. {_HOURLY}",
                    "predicted": f"predicted tide, metres above mean sea level. {_HOURLY}",
-                   "anomaly": f"observed minus predicted, metres. {_HOURLY}"},
+                   "anomaly": f"observed minus predicted, metres. {_HOURLY}",
+                   "anomalyMax": "only where stepHours is 24: the highest hourly anomaly of each day, metres"},
     },
     {
         "id": "buoys", "title": "Offshore buoys", "kind": "panel",
-        "measures": "Water temperature and significant wave height at 16 buoys off Washington, Oregon and northern California",
+        "measures": f"Water temperature and significant wave height at {len(buoys.STATIONS)} buoys off Washington, Oregon "
+                    "and California",
         "provider": "NOAA National Data Buoy Center and CDIP, through NOAA CoastWatch", "url": "https://www.ndbc.noaa.gov/",
         "caveats": "Actual readings, not differences from normal. Not every buoy reports both: a list that is all null "
                    "means that instrument sent nothing. Check newestDataAt, because buoys go silent for months.",
         "fields": {"temperature": f"water temperature near the surface, degrees C. {_HOURLY}",
-                   "waveHeight": f"significant wave height (mean of the highest third of waves), metres. {_HOURLY}"},
+                   "waveHeight": f"significant wave height (mean of the highest third of waves), metres. {_HOURLY}",
+                   "waveHeightMax": "only where stepHours is 24: the highest hourly waveHeight of each day, metres"},
     },
     {
         "id": "chaba-surface-temperature", "title": "Cha'Ba mooring", "kind": "panel",
         "measures": "Water temperature near the surface at the Cha'Ba mooring off La Push, Washington",
         "provider": "University of Washington Applied Physics Laboratory and NANOOS", "url": "https://nwem.apl.uw.edu/erddap",
         "caveats": "Actual readings, not differences from normal. From the shallowest sensor with good data, within 2 "
-                   "metres of the surface. The mooring can stop reporting for weeks: check newestDataAt.",
+                   "metres of the surface. The mooring can stop reporting for weeks: check newestDataAt. "
+                   "Only some deployments had a sensor near the surface, so earlier years have readings for some summers only.",
         "fields": {"temperature": f"water temperature, degrees C. {_HOURLY}"},
     },
     {
         "id": "gliders", "title": "Underwater gliders", "kind": "panel",
-        "measures": "Water temperature by depth along three glider lines: La Push, Washington Shelf and Trinidad Head",
-        "provider": "IOOS Glider Data Assembly Center", "url": "https://gliders.ioos.us/",
+        "measures": "Water temperature by depth along glider lines from Washington to southern California: "
+                    + ", ".join(line[1] for line in gliders.LINES),
+        "provider": "IOOS Glider Data Assembly Center (California lines by Scripps Institution of Oceanography)", "url": "https://gliders.ioos.us/",
         "caveats": "Actual readings, not differences from normal. Gliders are out of the water for weeks or months "
                    "between deployments, so time is counted back from each line's own newest data. The glider moves, so a "
                    "change between columns can be a change of place as well as time.",
