@@ -2,7 +2,7 @@
 
 NANOOS copies its glider data from this archive, and its copy can be months behind, so we read the archive.
 Every deployment is a new dataset with a new name. Nothing here names one: each run asks the archive which
-datasets describe themselves as belonging to a line, and uses those that reach into its most recent 90 days.
+datasets describe themselves as belonging to a line, and uses those that reach into its most recent 90 days (or, for a backfill, year).
 """
 import re
 from collections import defaultdict
@@ -13,7 +13,7 @@ from handlers.ingest.timebins import iso, mean, parse
 
 ID = "gliders"
 SERVER = "https://gliders.ioos.us/erddap"
-DAYS = 90  # counted back from the line's own newest data, which can be months old between deployments
+PANEL_DAYS = 90  # counted back from the line's own newest data, which can be months old between deployments
 COLUMN_HOURS = 12
 PLAUSIBLE = (-2.0, 35.0)  # degrees C. The servers carry some impossible values.
 QC_GOOD = ("0", "1")  # "not checked" and "good": most of this data is never checked
@@ -27,8 +27,8 @@ LINES = [
 ]
 
 
-def choose(datasets):
-    """The datasets covering a line's newest 90 days, and that newest time. `datasets`: [(id, first, last)].
+def choose(datasets, days=PANEL_DAYS):
+    """The datasets covering a line's newest days, and that newest time. `datasets`: [(id, first, last)].
 
     A deployment can be listed twice, live and delayed. The delayed one wins once it is complete."""
     if not datasets:
@@ -39,7 +39,7 @@ def choose(datasets):
         if key not in by_deployment or last >= by_deployment[key][2] - timedelta(days=2):
             by_deployment[key] = (name, first, last)
     newest = max(last for _, _, last in by_deployment.values())
-    start = newest - timedelta(days=DAYS)
+    start = newest - timedelta(days=days)
     return sorted((d for d in by_deployment.values() if d[2] >= start), key=lambda d: d[1]), newest
 
 
@@ -56,10 +56,11 @@ def _has_qc(dataset, get):
     return any(line.startswith("variable,temperature_qc,") for line in info.splitlines())
 
 
-def collect(now, keep_raw, get=fetch.get):
+def collect(now, keep_raw, days=None, get=fetch.get):
     def build(line_id, name, words, step, deepest):
-        chosen, newest = choose(_datasets(words, get))
-        start = newest - timedelta(days=DAYS)
+        chosen, newest = choose(_datasets(words, get), days or PANEL_DAYS)
+        # Columns begin at 00:00 and 12:00, so two runs cut the days in the same places.
+        start = newest.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days or PANEL_DAYS)
         cells, places, last = defaultdict(list), defaultdict(list), None
         for dataset, _, _ in chosen:
             columns = ["time", "latitude", "longitude", "depth", "temperature"]
