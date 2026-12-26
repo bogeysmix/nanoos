@@ -2,11 +2,16 @@
 from this file: run `npm run generate:types` after changing it."""
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 Role = Literal["admin"]
 UserStatus = Literal["active", "disabled"]
 SectionStatus = Literal["planned", "live"]
+InterviewStatus = Literal["open", "finished"]
+
+# A whole interview is one row, and DynamoDB takes 400 KB in one.
+ANSWERS_AT_MOST = 50
+ANSWER_LETTERS = 4000
 
 
 class Model(BaseModel):
@@ -41,6 +46,24 @@ class AuditEntry(Model):
     target: str
     detail: dict[str, Any] = {}
     outcome: str = "ok"
+
+
+class InterviewMessage(Model):
+    by: Literal["agent", "person"]
+    text: str
+    at: str
+    covered: list[str] = []  # on the agent's: the topics covered by then (handlers/interview_brief.py)
+
+
+class Interview(Model):
+    interviewId: str
+    userId: str
+    personName: str
+    status: InterviewStatus
+    messages: list[InterviewMessage]
+    summary: str | None = None
+    revision: int
+    updatedAt: str
 
 
 # ---------- Public site ----------
@@ -80,8 +103,38 @@ class AuditList(Model):
     entries: list[AuditEntry]
 
 
-API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, AuditList)
-STORED = {"users": User, "audit": AuditEntry}
+class InterviewTopic(Model):
+    key: str
+    label: str
+    covered: bool
+
+
+class InterviewView(Interview):
+    topics: list[InterviewTopic]
+    waiting: bool  # the last word is the person's: the interviewer still owes a reply
+
+
+class InterviewRow(Model):
+    interviewId: str
+    userId: str
+    personName: str
+    status: InterviewStatus
+    answers: int
+    updatedAt: str
+
+
+class InterviewList(Model):
+    interviews: list[InterviewRow]
+
+
+class InterviewAnswer(Request):
+    text: str = Field(min_length=1, max_length=ANSWER_LETTERS, pattern=r"\S")
+    revision: int  # the interview as the person saw it when they answered
+
+
+API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, AuditList,
+              InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer)
+STORED = {"users": User, "audit": AuditEntry, "interviews": Interview}
 
 
 def validate_stored(table, item):

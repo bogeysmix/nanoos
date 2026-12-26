@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Create the first admin for a stage. Usage: bash scripts/seed-root-user.sh <stage> <email>
-# Cognito emails the temporary password to that address.
+# Create an admin for a stage. Usage: bash scripts/seed-root-user.sh <stage> <email> ["Their Name"]
+# Cognito emails the invitation (serverless.yml, InviteMessageTemplate) with a temporary password to that address.
+# With NO_EMAIL=1 the account is made and nothing is sent. To send the invitation later:
+#   aws cognito-idp admin-create-user --user-pool-id <pool> --username <email> --message-action RESEND
 # This is how every admin account is made: nobody can sign themselves up.
 # Safe to run again: if the account already exists, it makes sure its row says active admin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib/stage-stack.sh
-STAGE="${1:-}"; EMAIL="${2:-${ROOT_USER_EMAIL:-}}"; require_stage "$STAGE"
-[[ -z "$EMAIL" ]] && { echo "Usage: $0 <stage> <email>" >&2; exit 1; }
+STAGE="${1:-}"; EMAIL="${2:-${ROOT_USER_EMAIL:-}}"; NAME="${3:-Root Admin}"; require_stage "$STAGE"
+[[ -z "$EMAIL" ]] && { echo "Usage: $0 <stage> <email> [\"Their Name\"]" >&2; exit 1; }
+[[ "$NAME" == *[\"\\]* ]] && { echo "Leave quotes and backslashes out of the name." >&2; exit 1; }
 
 POOL="$(stack_output "$STAGE" UserPoolId)"
 TABLE="$(stack_output "$STAGE" UsersTableName)"
@@ -18,10 +21,11 @@ if [[ -n "$SUB" ]]; then
 else
   SUB="$(aws cognito-idp admin-create-user --region "$REGION" --user-pool-id "$POOL" --username "$EMAIL" \
     --user-attributes Name=email,Value="$EMAIL" Name=email_verified,Value=true \
-    --desired-delivery-mediums EMAIL --query "User.Attributes[?Name=='sub'].Value" --output text)"
-  DONE="Admin created. A temporary password was emailed to: $EMAIL"
+    --desired-delivery-mediums EMAIL ${NO_EMAIL:+--message-action SUPPRESS} --query "User.Attributes[?Name=='sub'].Value" --output text)"
+  if [[ -n "${NO_EMAIL:-}" ]]; then DONE="Admin created. Nothing was emailed to: $EMAIL"
+  else DONE="Admin created. A temporary password was emailed to: $EMAIL"; fi
 fi
 aws dynamodb put-item --region "$REGION" --table-name "$TABLE" --item "{
-  \"userId\": {\"S\": \"$SUB\"}, \"role\": {\"S\": \"admin\"}, \"name\": {\"S\": \"Root Admin\"},
+  \"userId\": {\"S\": \"$SUB\"}, \"role\": {\"S\": \"admin\"}, \"name\": {\"S\": \"$NAME\"},
   \"email\": {\"S\": \"$EMAIL\"}, \"status\": {\"S\": \"active\"}}"
 echo "$DONE"

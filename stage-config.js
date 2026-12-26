@@ -14,6 +14,11 @@ const ROOT_DOMAIN = '';
 const PROD_EDGE_CERT_ARN = '';
 const PREVIEW_EDGE_CERT_ARN = '';
 
+// The one model the interviewer may ask (handlers/interviews.py): an Amazon Bedrock inference profile. "us." keeps
+// every request inside the United States. A model the account has never used has to be used once by somebody who
+// may subscribe to it, and some also need data retention turned on, before a Lambda can: README, "The interview".
+const INTERVIEW_MODEL = 'us.anthropic.claude-sonnet-5';
+
 // The fixed hosted zone ID AWS uses for every CloudFront alias record.
 const CLOUDFRONT_ZONE_ID = 'Z2FDTNDATAQYW2';
 const DEV_ORIGINS = ['http://localhost:5183', 'http://localhost:5184'];
@@ -62,6 +67,8 @@ function buildStageConfig(stage, settings = {}) {
     dnsRecords: hasDomains ? [...records(publicHosts, 'PublicDistribution'), ...records([adminHost], 'AdminDistribution')] : [],
     // The API uses bearer tokens, not cookies, so "*" is safe until the domain exists.
     corsOrigins: hasDomains ? [...[...publicHosts, adminHost].map((host) => `https://${host}`), ...devOrigins] : ['*'],
+    interviewModel: INTERVIEW_MODEL,
+    interviewFoundationModel: INTERVIEW_MODEL.replace(/^[a-z]+\./, ''),
     idTokenMinutes: 60,
     refreshTokenDays: isProd ? 30 : 1,
   };

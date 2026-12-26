@@ -72,6 +72,12 @@ def test_nobody_can_sign_themselves_up(service):
     assert pool["AdminCreateUserConfig"]["AllowAdminCreateUserOnly"] is True
 
 
+def test_the_invitation_says_who_to_sign_in_as_with_what_and_where(service):
+    pool = service["resources"]["Resources"]["UserPool"]["Properties"]
+    message = pool["AdminCreateUserConfig"]["InviteMessageTemplate"]["EmailMessage"]["Sub"][0]
+    assert all(part in message for part in ("{username}", "{####}", "${Url}"))  # Cognito refuses it without the first two
+
+
 def test_every_bucket_is_private_and_encrypted(service):
     buckets = [r["Properties"] for r in service["resources"]["Resources"].values() if r["Type"] == "AWS::S3::Bucket"]
     assert len(buckets) == 2

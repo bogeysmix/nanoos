@@ -42,11 +42,13 @@ provider:
     STAGE: ${sls:stage}
     USERS_TABLE: !Ref UsersTable
     AUDIT_TABLE: !Ref AuditTable
+    INTERVIEWS_TABLE: !Ref InterviewsTable
+    INTERVIEW_MODEL: ${self:custom.stageConfig.interviewModel}
   httpApi:
     cors:
       allowedOrigins: ${self:custom.stageConfig.corsOrigins}
       allowedHeaders: [Content-Type, Authorization]
-      allowedMethods: [GET, PATCH, OPTIONS]
+      allowedMethods: [GET, POST, PATCH, OPTIONS]
       maxAge: 3600
     authorizers:
       cognitoJwt:
@@ -67,6 +69,7 @@ provider:
           Resource:
             - !GetAtt UsersTable.Arn
             - !GetAtt AuditTable.Arn
+            - !GetAtt InterviewsTable.Arn
 
 functions:
   preToken:
@@ -83,9 +86,10 @@ functions:
   # Never use method "*" here: it would also catch the browser's OPTIONS preflight, which carries no token.
   adminApi:
     handler: handlers/admin_api.handler
-    timeout: 15
+    timeout: 29 # the interview waits on a language model (handlers/model_api.py). API Gateway stops at 30.
     events:
       - httpApi: { method: GET, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
+      - httpApi: { method: POST, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: PATCH, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
 
 resources:
@@ -106,6 +110,19 @@ resources:
         # Nobody can sign themselves up. Admins are made with scripts/seed-root-user.sh.
         AdminCreateUserConfig:
           AllowAdminCreateUserOnly: true
+          # What a new admin is emailed. Amazon's own wording gives a password and does not say what it is for.
+          InviteMessageTemplate:
+            EmailSubject: Your sign-in for the coastal ocean dashboard
+            EmailMessage: !Sub
+              - >-
+                You have been invited to the admin console of the Washington and Oregon Coastal Ocean Dashboard,
+                a draft site in development.<br><br>
+                Sign in at: <a href="${Url}">${Url}</a><br>
+                Email: {username}<br>
+                Temporary password: {####}<br><br>
+                The password works for 7 days, and you choose your own the first time you sign in.
+                If you were asked to do the interview, choose Interview in the menu.
+              - Url: !If [HasDomains, "https://${self:custom.stageConfig.adminHost}", !Sub "https://${AdminDistribution.DomainName}"]
         Policies:
           PasswordPolicy:
             MinimumLength: 12
@@ -166,6 +183,42 @@ resources:
           - { AttributeName: auditId, AttributeType: S }
         KeySchema:
           - { AttributeName: auditId, KeyType: HASH }
+
+    # One row is one whole interview (handlers/interviews.py).
+    InterviewsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Interviews-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: interviewId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: interviewId, KeyType: HASH }
+
+    # ---------- The interviewer: leave to ask one model ----------
+    # One model through one inference profile, and nothing else of Amazon Bedrock. A profile passes the request
+    # to the model in one of a few regions, so the model is named in any region, but only when reached that way.
+    InterviewModelPolicy:
+      Type: AWS::IAM::Policy
+      Properties:
+        PolicyName: nanoos-${sls:stage}-interview-model
+        Roles: [!Ref IamRoleLambdaExecution]
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource: !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${self:custom.stageConfig.interviewModel}
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource: arn:aws:bedrock:*::foundation-model/${self:custom.stageConfig.interviewFoundationModel}
+              Condition:
+                StringLike:
+                  bedrock:InferenceProfileArn: !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${self:custom.stageConfig.interviewModel}
 
     # ---------- Told when something is wrong ----------
     AlertsTopic:
