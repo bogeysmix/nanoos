@@ -1,6 +1,7 @@
 import pytest
 
 from handlers import admin_api, public_api
+from handlers.common import models
 from handlers.common.http import Router
 from handlers.sections import SECTIONS
 
@@ -71,3 +72,8 @@ def test_a_change_the_api_does_not_know_is_refused(call, body):
 def test_the_summary_counts_accounts(call):
     body = call("u-admin", "GET", "/admin/summary")[1]
     assert (body["usersActive"], body["usersTotal"]) == (4, 5)
+
+
+def test_every_shape_a_route_names_reaches_the_apps():
+    named = {shape for api in (admin_api, public_api) for route in api.router.routes for shape in (route.returns, route.body) if shape}
+    assert named <= set(models.API_MODELS)

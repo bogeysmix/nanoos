@@ -882,6 +882,7 @@ class FileLink(Model):
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, Invitation, AuditList,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
+              FloodPanel, WaveForecastPanel, SeaPanel, WeatherPanel, ForecastPanel, WarningPanel,
               MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList,
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
