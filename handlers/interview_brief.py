@@ -32,8 +32,8 @@ SITE = "\n".join([
     *(f"- {s['title']} ({'on the site now' if s['status'] == 'live' else 'not on the site yet'}): {s['summary']}"
       for s in SECTIONS),
     "Already collected every day: water levels at tide gauges, temperature from the three glider lines, and surface "
-    "temperature at the Cha'Ba mooring. You cannot see the site. When they describe something on it that is not "
-    "listed here, take their word for it.",
+    "temperature at the Cha'Ba mooring. Anything described as still to come is not on the site. You cannot see the "
+    "site. When they describe something on it that is not listed here, take their word for it.",
 ])
 
 PLAN = """\
