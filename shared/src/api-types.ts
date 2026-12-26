@@ -278,6 +278,22 @@ export interface MooringPanel {
   items: Mooring[];
 }
 
+/** A part of the dashboard that a question is about, as the page read it off the screen. */
+export interface PickedPart {
+  kind: "hero" | "panel" | "number" | "other";
+  title: string;
+  text?: string;
+}
+
+export interface Picture {
+  picture: string | null;
+}
+
+export interface PictureOf {
+  turnId: string;
+  picture: string;
+}
+
 export interface QueryResult {
   columns?: string[];
   rows?: unknown[][];
@@ -289,6 +305,7 @@ export interface Question {
   text: string;
   model: string;
   kind?: "question" | "repair";
+  about?: PickedPart | null;
 }
 
 /** The newest good reading of one station, mooring or glider line. */
@@ -375,6 +392,7 @@ export interface Turn {
   turnId: string;
   kind: "question" | "repair";
   question: string;
+  about?: PickedPart | null;
   model: string;
   status: "queued" | "working" | "done" | "failed" | "stopped";
   steps?: Step[];
@@ -426,6 +444,7 @@ export interface WorkspaceRow {
   archived: boolean;
   sharedWith?: string[];
   updatedAt: string;
+  picture?: string | null;
 }
 
 export interface WorkspaceView {

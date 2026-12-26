@@ -134,3 +134,10 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 th { position: sticky; top: 0; background: var(--panel); color: var(--soft); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Picking a part to ask about (parts.ts). */
+.part-ring { position: absolute; z-index: 40; pointer-events: none; border: 1.5px solid #7ed0ec; border-radius: 8px; }
+.part-ring.chosen { border-width: 2px; border-color: #ffd27a; }
+.part-ask { position: absolute; z-index: 41; font: 600 13px/1 'Open Sans Variable', sans-serif; color: #0c324e; background: #7ed0ec; border: 0; border-radius: 4px; padding: 9px 12px; cursor: pointer; box-shadow: 0 4px 14px rgb(2 10 18 / 0.5); }
+.part-ask:hover { background: #b5e6f7; }
+.part-ring[hidden], .part-ask[hidden] { display: none; }

@@ -142,3 +142,34 @@ def test_the_data_page_lists_and_opens_the_tables(call):
 def test_what_is_there_can_be_listed(call, made):
     listed = call(OTHER, "GET", AT)[1]
     assert [row["workspaceId"] for row in listed["workspaces"]] == [made["workspaceId"]] and listed["models"]
+
+
+def test_a_dashboard_has_a_picture_for_its_card_that_only_its_owner_can_make(store, call, made, ask):
+    path = f"{AT}/{made['workspaceId']}/pictures"
+    assert call(ME, "GET", AT)[1]["workspaces"][0]["picture"] is None
+    ask()
+    version = finish(store, made, DASHBOARD)
+    before = store.get("workspaces", made["workspaceId"])
+    picture = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+    assert call(OTHER, "POST", path, {"turnId": version, "picture": picture})[0] == 403
+    assert call(ME, "GET", f"{path}/{version}") == (200, {"picture": None})
+    assert call(ME, "POST", path, {"turnId": version, "picture": picture})[0] == 200
+    assert call(OTHER, "GET", f"{path}/{version}") == (200, {"picture": picture})
+    assert call(ME, "GET", AT)[1]["workspaces"][0]["picture"] == version
+    assert store.get("workspaces", made["workspaceId"]) == before  # looking at it does not count as changing it
+    for wrong in ("data:image/jpeg;base64,PHN2Zz4=", "data:image/svg+xml;base64,PHN2Zz4=", "https://example.com/a.jpg"):
+        assert call(ME, "POST", path, {"turnId": version, "picture": wrong})[0] == 400
+    assert call(ME, "POST", path, {"turnId": "../../panels/gauges", "picture": picture})[0] == 404
+
+
+def test_a_question_can_be_about_one_part_of_the_dashboard(store, ask):
+    part = {"kind": "panel", "title": "Now, by gauge", "text": "Garibaldi 0.59"}
+    turn = ask("Why is this so high?", about=part)[1]["turns"][0]
+    assert turn["about"] == part and turn["question"] == "Why is this so high?"
+    said = analyst.conversation([], turn, None)[-1]["content"][0]["text"]
+    assert "Now, by gauge" in said and "that part only" in said and said.endswith("Why is this so high?")
+    assert "picked" not in analyst.conversation([], {**turn, "about": None}, None)[-1]["content"][0]["text"]
+
+
+def test_a_part_that_is_not_put_right_is_refused(ask):
+    assert ask(about={"kind": "panel", "title": ""})[0] == 400 and ask(about={"kind": "x", "title": "A"})[0] == 400

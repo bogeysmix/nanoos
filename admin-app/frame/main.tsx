@@ -2,7 +2,8 @@
 //
 // THE CODE IS WRITTEN BY A MODEL, SO NOTHING HERE TRUSTS IT. The frame has no origin of its own (src/pages/
 // workspace/Frame.tsx sets the sandbox), so it cannot read the console's page, its storage or the sign-in, and its
-// content policy lets it reach no network. All it can do is draw, and tell the page "shown" or "broken".
+// content policy lets it reach no network. All it can do is draw, and tell the page a few things in plain words: "shown"
+// or "broken", which part was picked, and a small picture of itself. The page believes none of it (Frame.tsx).
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { createRoot } from 'react-dom/client';
@@ -13,19 +14,23 @@ import bodyFont from '@fontsource-variable/open-sans/files/open-sans-latin-wght-
 import headFont from '@fontsource-variable/encode-sans/files/encode-sans-latin-wght-normal.woff2?inline';
 import * as kit from './kit';
 import css from './frame.css?inline';
+import { offerParts, parts, type Part } from './parts';
+import { picture } from './picture';
 
 interface Show {
   kind: 'show';
   id: number;
   code: string;
   data: Record<string, Record<string, unknown>[]>;
+  pick: boolean; // the person may pick a part to ask about
 }
+type Asked = Show | { kind: 'mark'; n: number | null } | { kind: 'picture' };
 
 const MODULES: Record<string, unknown> = { react: React, kit, recharts, d3 };
 // flint.tsx and coast3d.tsx are built apart and draw with this same React: two would not understand each other.
 Object.assign(globalThis, { FrameReact: React, FrameJsx: jsxRuntime });
 let showing = 0;
-const tell = (message: { kind: 'ready' | 'shown' | 'broken'; problem?: string }) =>
+const tell = (message: { kind: 'ready' | 'shown' | 'broken' | 'parts' | 'picked' | 'picture'; problem?: string; parts?: Part[]; part?: Part; picture?: string }) =>
   parent.postMessage({ ...message, id: showing }, '*'); // it says nothing worth hiding, and a frame with no origin cannot name one
 const broken = (problem: unknown) =>
   tell({ kind: 'broken', problem: (problem instanceof Error ? `${problem.name}: ${problem.message}` : String(problem)).slice(0, 600) });
@@ -56,7 +61,11 @@ class Catch extends React.Component<{ children: React.ReactNode }, { failed: boo
 }
 
 function Shown({ children }: { children: React.ReactNode }) {
-  React.useEffect(() => tell({ kind: 'shown' }), []);
+  React.useEffect(() => {
+    tell({ kind: 'shown' });
+    const soon = setTimeout(() => tell({ kind: 'parts', parts: parts() }), 600);
+    return () => clearTimeout(soon);
+  }, []);
   return <>{children}</>;
 }
 
@@ -68,10 +77,16 @@ ${css}`;
 document.head.append(style);
 const root = createRoot(document.body.appendChild(document.createElement('div')), { onUncaughtError: broken });
 
+const offered = offerParts((part) => tell({ kind: 'picked', part }));
+
 addEventListener('error', (event) => broken(event.error ?? event.message));
 addEventListener('unhandledrejection', (event) => broken(event.reason));
-addEventListener('message', (event: MessageEvent<Show>) => {
-  if (event.source !== parent || event.data?.kind !== 'show') return;
+addEventListener('message', (event: MessageEvent<Asked>) => {
+  if (event.source !== parent || !event.data) return;
+  if (event.data.kind === 'mark') return offered.mark(event.data.n);
+  if (event.data.kind === 'picture') return void picture().then((made) => made && tell({ kind: 'picture', picture: made }), () => {});
+  if (event.data.kind !== 'show') return;
+  offered.offer(event.data.pick);
   showing = event.data.id;
   try {
     const Dashboard = compile(event.data.code);

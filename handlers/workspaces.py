@@ -9,6 +9,7 @@ THE RULES. Each is held by handlers/tests/test_workspaces.py.
 4. NO VERSION OF A DASHBOARD IS LOST. Each turn keeps the one it made, and any of them can be brought back.
 5. THE MODEL IS NOT TOLD WHO ANYBODY IS. It sees the questions and the data, never a name or an email.
 """
+import base64
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -19,7 +20,7 @@ from handlers.analyst_model import models
 from handlers.common.audit import record
 from handlers.common.auth import ADMIN, ADMINS, ANYONE_SIGNED_IN, VIEWER
 from handlers.common.http import HttpError
-from handlers.common.models import (DashboardChoice, DashboardData, DataCatalog, Question, QueryResult, Share, Turn,
+from handlers.common.models import (DashboardChoice, DashboardData, DataCatalog, Picture, PictureOf, Question, QueryResult, Share, Turn,
                                     WorkspaceList, WorkspacePatch, WorkspaceView)
 from handlers.common.store import Conflict, new_sortable_id, now_iso
 from handlers.ingest.files import get_files
@@ -96,6 +97,10 @@ def _for_viewer(row):
     return {**row, "dashboard": dashboard, "sharedWith": [], "turns": [], "lastTurnId": None}
 
 
+def _card(row):
+    return {**row, "picture": row["dashboard"] and row["dashboard"]["turnId"]}
+
+
 def _busy(store, row):
     last = row["lastTurnId"] and store.get("turns", row["workspaceId"], row["lastTurnId"])
     return bool(last) and _turn_view(last)["status"] in RUNNING
@@ -108,8 +113,8 @@ def list_workspaces(principal, store, _params, _body, _query):
     the workspaces that are shared with them and not put away."""
     rows = sorted(store.all("workspaces"), key=lambda row: row["updatedAt"], reverse=True)
     if principal.role != ADMIN:
-        return {"workspaces": [_for_viewer(row) for row in rows if _shared(principal, row) and not row["archived"]], "models": []}
-    return {"workspaces": rows, "models": models()}
+        return {"workspaces": [_card(_for_viewer(row)) for row in rows if _shared(principal, row) and not row["archived"]], "models": []}
+    return {"workspaces": [_card(row) for row in rows], "models": models()}
 
 
 @router.route("POST", "/admin/workspaces", ADMINS, returns=WorkspaceView)
@@ -174,7 +179,7 @@ def ask(principal, store, params, body, _query):
         raise HttpError(409, "The last question is still being answered.")
     question, now = body["text"].strip(), now_iso()
     turn = {"workspaceId": row["workspaceId"], "turnId": new_sortable_id(), "kind": body.get("kind", "question"),
-            "question": question, "model": body["model"], "status": "queued", "steps": [], "writing": None, "answer": "",
+            "question": question, "about": body.get("about"), "model": body["model"], "status": "queued", "steps": [], "writing": None, "answer": "",
             "problem": None, "dashboard": None, "askedAt": now, "updatedAt": now, "tokensIn": 0, "tokensOut": 0, "revision": 1}
     title = _title(question) if row["title"] == UNTITLED and not row["lastTurnId"] else row["title"]
     store.put("turns", turn)
@@ -254,6 +259,40 @@ def dashboard_data(principal, store, params, _body, _query):
         if cells > CELLS_AT_MOST:
             results[name] = {"problem": "This dashboard asks for more data than can be sent at once. Ask for it to be thinned."}
     return {"turnId": dashboard["turnId"], "results": results}
+
+
+def _picture_key(workspace_id, turn_id):
+    return f"pictures/{workspace_id}/{turn_id}.jpg"  # not one of the folders the analyst may read
+
+
+@router.route("POST", "/admin/workspaces/{workspaceId}/pictures", ADMINS, body=PictureOf, returns=Picture)
+def keep_picture(principal, store, params, body, _query):
+    """Keep a small picture of one version of the dashboard, for its card. The owner's page makes it."""
+    row = _mine(principal, store, params["workspaceId"])
+    turn = _find_turn(store, row["workspaceId"], body["turnId"])
+    if not turn["dashboard"]:
+        raise HttpError(400, "That question did not change the dashboard.")
+    try:
+        picture = base64.b64decode(body["picture"].partition(",")[2], validate=True)
+    except ValueError:
+        picture = b""
+    if not picture.startswith(b"\xff\xd8\xff"):
+        raise HttpError(400, "That is not a picture.")
+    get_files().write(_picture_key(row["workspaceId"], turn["turnId"]), picture, "image/jpeg")
+    return {"picture": None}
+
+
+@router.route("GET", "/admin/workspaces/{workspaceId}/pictures/{turnId}", ANYONE_SIGNED_IN, returns=Picture)
+def read_picture(principal, store, params, _body, _query):
+    """The picture of one version of the dashboard, if one was made. A viewer gets the version they can see, only."""
+    row = _readable(principal, store, params["workspaceId"])
+    now = row["dashboard"] and row["dashboard"]["turnId"]
+    if principal.role == ADMIN and params["turnId"] != now:
+        _find_turn(store, row["workspaceId"], params["turnId"])
+    elif params["turnId"] != now:
+        raise HttpError(404, "No such picture.")
+    picture = get_files().read(_picture_key(row["workspaceId"], params["turnId"]))
+    return {"picture": picture and "data:image/jpeg;base64," + base64.b64encode(picture).decode()}
 
 
 # ---------- The data itself ----------

@@ -88,6 +88,7 @@ export function Sea({ points, cells, sections, unit, cellsUnit, limit, cellsLimi
   const [probe, setProbe] = useState<ReturnType<CoastScene['probe']>>(null);
   const labels = useRef<(HTMLElement | null)[]>([]);
   const place = useRef<(project: Project) => void>(() => {});
+  const wanted = useRef<(() => void) | null>(null); // somebody waits to read the canvas (picture.ts)
 
   const known = useMemo(() => points.filter(onMap), [points]);
   const field = useMemo(() => fieldOf(cells, cellsUnit), [cells, cellsUnit]);
@@ -137,10 +138,16 @@ export function Sea({ points, cells, sections, unit, cellsUnit, limit, cellsLimi
     let made: CoastScene | undefined;
     const watch = new ResizeObserver(([entry]) => made?.resize(entry!.contentRect.width, entry!.contentRect.height));
     try {
-      made = new CoastScene(canvas.current!, (project) => place.current(project), matchMedia('(prefers-reduced-motion: reduce)').matches, 0, 1.3);
+      made = new CoastScene(canvas.current!, (project) => { wanted.current?.(); wanted.current = null; place.current(project); }, matchMedia('(prefers-reduced-motion: reduce)').matches, 0, 1.3);
       watch.observe(box.current!);
       setScene(made);
       made.load().catch(() => !gone && onFail());
+      // What is drawn can only be read in the same moment, so a picture is taken when the scene has just drawn.
+      canvas.current!.addEventListener('picture', (event) => {
+        event.preventDefault();
+        wanted.current = (event as CustomEvent<() => void>).detail;
+        made?.draw();
+      });
     } catch {
       onFail(); // no WebGL here
     }
