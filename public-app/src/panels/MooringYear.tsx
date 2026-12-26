@@ -4,6 +4,12 @@ import { LineChart } from '../charts/LineChart';
 import { noonOf, type Period } from '../period';
 import { dateMarks, day, dayAndYear, hour, monthAndYear, useUnits } from '../units';
 
+/** The mooring in one line, for what opens its chart. */
+export function MooringLine({ mooring }: { mooring: Mooring }) {
+  const units = useUnits();
+  return <>Cha’Ba mooring off La Push: {units.formatTemperature(mooring.latest.temperature)} at its last good reading, {day(mooring.newestDataAt)}</>;
+}
+
 /** At least a year, so that the season shows. `chosen` marks a shorter period in it. */
 export function MooringYear({ mooring, live, when, chosen }: { mooring: Mooring; live: boolean; when: string; chosen: Period | null }) {
   const units = useUnits();
@@ -33,24 +39,21 @@ export function MooringYear({ mooring, live, when, chosen }: { mooring: Mooring;
         chosen={chosen ? { from: noonOf(chosen.from), to: noonOf(chosen.to) } : undefined} ticks={dateMarks(start, end, 6)} yTicks={units.temperatureTicks}
         formatTick={(v) => `${Math.round(units.temperature(v))} ${units.temperatureUnit}`} formatValue={units.formatTemperature} formatTime={byDay ? day : hour} />
       {chosen && <p className="chart-under">The marked part is the period you chose. This chart never shows less than a year, so that the season can be seen.</p>}
-      <details>
-        <summary>Monthly averages as a table</summary>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Month</th><th>Average</th><th>{byDay ? 'Days' : 'Hours'} with good data</th></tr></thead>
-            <tbody>
-              {[...months].map(([name, values]) => {
-                const mean = average(values);
-                return mean === null ? null : <tr key={name}><td data-label="Month">{name}</td><td data-label="Average">{units.formatTemperature(mean)}</td><td data-label={byDay ? 'Days' : 'Hours'}>{values.filter((v) => v !== null).length} of {values.length}</td></tr>;
-              })}
-            </tbody>
-          </table>
-        </div>
-      </details>
       <p className="source">
         <b>Newest good reading {dayAndYear(mooring.newestDataAt)}.</b> Cha’Ba mooring, University of Washington, <a href="https://nwem.apl.uw.edu/erddap/tabledap/chaba_ctd_nrt.html">near-real-time data</a>,
         hourly averages of the readings that passed quality checks. Gaps are times without a good reading.
       </p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Month</th><th>Average</th><th>{byDay ? 'Days' : 'Hours'} with good data</th></tr></thead>
+          <tbody>
+            {[...months].map(([name, values]) => {
+              const mean = average(values);
+              return mean === null ? null : <tr key={name}><td data-label="Month">{name}</td><td data-label="Average">{units.formatTemperature(mean)}</td><td data-label={byDay ? 'Days' : 'Hours'}>{values.filter((v) => v !== null).length} of {values.length}</td></tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

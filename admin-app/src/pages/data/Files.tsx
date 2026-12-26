@@ -36,13 +36,13 @@ function Trail({ path }: { path: string }) {
 
 // ---------- A folder ----------
 type By = 'name' | 'bytes' | 'modified';
-const dated = (entries: FolderEntry[]) => entries.length > 0 && entries.every((entry) => /^\d{4}-\d\d-\d\d/.test(entry.name));
+const dated = (entries: FolderEntry[]) => entries.length > 0 && entries.every((entry) => /^\d{4}-\d\d/.test(entry.name));
 
 function sorted(entries: FolderEntry[], by: By, down: boolean) {
   const order = (a: FolderEntry, b: FolderEntry) => (by === 'bytes' ? a.bytes - b.bytes : a[by].localeCompare(b[by], undefined, { numeric: true }));
   return [...entries].sort((a, b) => Number(b.folder) - Number(a.folder) || (down ? -1 : 1) * order(a, b));
 }
-/** The order a folder opens in: the newest day on top. */
+/** The order a folder opens in: the newest day or month on top. */
 const usual = (entries: FolderEntry[]) => sorted(entries, 'name', dated(entries));
 
 function Folder({ path }: { path: string }) {

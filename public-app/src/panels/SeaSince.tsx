@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loadable, useFetch, type SeaPanel, type SeaStretch } from '@nanoos/shared';
+import { More } from '../More';
 import { BarChart } from '../charts/BarChart';
 import type { Area } from '../coast/areas';
 import { rankOf } from '../analysis';
@@ -25,7 +26,7 @@ export function SeaSince({ area, onMonth }: { area: Area; /** Shows a month on t
         const over = last.days < 28 ? ' so far' : '';
         const ticks = units.system === 'us' ? [-9, -6, -3, 0, 3, 6, 9, 12, 15].map((f) => f / 1.8) : [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8];
         const said = (v: number) => `${units.formatWarming(v)} ${v < 0 ? 'cooler' : 'warmer'} than normal`;
-        const tens = months.flatMap((m, i) => (m.month.endsWith('-01') && Number(m.month.slice(0, 4)) % (months.length > 240 ? 10 : 1) === 0 ? [{ at: i, text: m.month.slice(0, 4) }] : []));
+        const tens = months.flatMap((m, i) => (m.month.endsWith('-01') && Number(m.month.slice(0, 4)) % (months.length > 240 ? 10 : months.length > 96 ? 5 : 1) === 0 ? [{ at: i, text: m.month.slice(0, 4) }] : []));
         const byYear = new Map<string, number[]>();
         for (const m of months) byYear.set(m.month.slice(0, 4), [...(byYear.get(m.month.slice(0, 4)) ?? []), m.anomaly]);
         return (
@@ -46,19 +47,18 @@ export function SeaSince({ area, onMonth }: { area: Area; /** Shows a month on t
                 ticks={tens} yTicks={ticks} formatTick={(v) => (v ? `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * (units.system === 'us' ? 1.8 : 1))} ${units.temperatureUnit}` : 'normal')}
                 onPick={onMonth && ((i) => onMonth(`${months[i]!.month}-01`))} />
             </figure>
-            <details>
-              <summary>Every year as a table</summary>
+            <More label="Every year, and where this comes from">
+              <p className="source">
+                <b>NOAA OISST v2.1</b>, from satellites, ships and buoys, within about 120 km of the shore between {stretch.south}° and {stretch.north}° north. Normal here is
+                the 1971 to 2000 average, which was cooler than the years the daily map compares with, so the two can’t be set side by side.
+              </p>
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>Year</th><th>Average against normal</th><th>Months</th></tr></thead>
                   <tbody>{[...byYear].reverse().map(([year, all]) => <tr key={year}><td data-label="Year">{year}</td><td data-label="Average">{said(all.reduce((a, b) => a + b, 0) / all.length)}</td><td data-label="Months">{all.length}</td></tr>)}</tbody>
                 </table>
               </div>
-            </details>
-            <p className="source">
-              <b>NOAA OISST v2.1</b>, from satellites, ships and buoys, within about 120 km of the shore between {stretch.south}° and {stretch.north}° north. Normal here is
-              the 1971 to 2000 average, which was cooler than the years the daily map compares with, so the two can’t be set side by side.
-            </p>
+            </More>
           </>
         );
       })()}

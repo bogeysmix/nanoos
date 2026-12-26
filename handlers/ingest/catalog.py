@@ -3,7 +3,7 @@
 Read by /public/catalog and by the data chat. A new source needs an entry here: a test checks.
 `kind` says how it is stored: a "panel" has a file per source and a year per item, a "map" has a file per day.
 """
-from handlers.ingest import buoys, flood_days, gliders, oisst, tide_gauges, waves, weather
+from handlers.ingest import buoys, chlorophyll, flood_days, gliders, oisst, tide_gauges, waves, weather
 from handlers.ingest.maps import LAYERS
 
 _HOURLY = "Lists hold one mean per hour, or per UTC day where stepHours is 24, beginning at startAt (UTC); null is a gap."
@@ -19,7 +19,7 @@ _FIELD = {
 
 
 def _map(layer_id, measures, url, caveats, value, **fields):
-    layer = next(layer for layer in (*LAYERS, oisst.MAP, waves.MAP) if layer.ID == layer_id)
+    layer = next(layer for layer in (*LAYERS, oisst.MAP, waves.MAP, chlorophyll.MAP) if layer.ID == layer_id)
     normal = f"Normal is {layer.baseline}. " if layer.baseline else ""
     return {"id": layer.ID, "title": layer.title, "kind": "map", "measures": measures, "provider": layer.source,
             "url": url, "caveats": normal + caveats,
@@ -173,4 +173,48 @@ CATALOG = [
                              "above normal, and days, how many daily maps went into it",
                    "south": "southern edge of the stretch, latitude", "north": "northern edge, latitude"},
     },
+    {
+        "id": "upwelling", "title": "Upwelling along the coast", "kind": "panel",
+        "measures": "How strongly deep, cold, nutrient-rich water rises near the shore, by month and by season since 1988, "
+                    "averaged along four stretches of coast",
+        "provider": "NOAA Southwest Fisheries Science Center (CUTI, Jacox and others 2018)",
+        "url": "https://upwell.pfeg.noaa.gov/erddap/griddap/erdCUTIdaily.html",
+        "caveats": "An estimate from ocean models and winds, not a measurement. Normal is the 1991 to 2020 average. The index "
+                   "stops at 47 N, so Washington rests on that one latitude, off Grays Harbor. NOAA adds to it every few "
+                   "weeks or months: check newestDataAt. A strong season does not by itself mean more fish. Another NOAA "
+                   "index, the daily files named erd_upwell_daily, had its latitudes in reverse in December 2026: do not use it.",
+        "fields": {"months": "one entry per month: month (as 2026-07), upwelling in square metres a second (cubic metres a second for "
+                             "each metre of coast; above zero water rises, below zero it is pushed down), normal for "
+                             "that calendar month, and days, how many went into it",
+                   "seasons": "one entry per year: mean upwelling from April 1 to the day in seasonTo, or to September 30",
+                   "latest": "season and normalSeason, the newest season and its 1991 to 2020 mean, and against: stronger or weaker "
+                             "when it is outside the middle third of those 30 years, else usual",
+                   "latitudes": "the latitudes of the index that were averaged",
+                   "south": "southern edge of the stretch, latitude", "north": "northern edge, latitude"},
+    },
+    _map(chlorophyll.MAP.ID, "How much more or less plankton than normal the surface water holds, month by month since 2003, "
+                             "from its chlorophyll",
+         "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.html",
+         "Its date is the first of the month. Its makers call it highly experimental and meant for marine scientists. "
+         "Satellites cannot see through cloud, so winter months rest on few clear days. Some months do not exist. "
+         "Chlorophyll says how much plant plankton there is, not which kind: a toxic bloom counts as more. "
+         "Differences near the shore are many times larger than those at sea.",
+         "Milligrams of chlorophyll per cubic metre above normal"),
+    {
+        "id": chlorophyll.PANEL, "title": "Plankton since 2003", "kind": "panel",
+        "measures": "Monthly chlorophyll against normal near the shore, along four stretches of coast",
+        "provider": chlorophyll.MAP.source, "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.html",
+        "caveats": f"The cells within about 40 km of the shore. Normal is {chlorophyll.MAP.baseline}, so it lies inside the "
+                   "record. Highly experimental, and least certain from November to February, when it is cloudy. Some "
+                   "months are missing.",
+        "fields": {"months": "one entry per month: month (as 2026-07), anomaly, the median cell in milligrams of chlorophyll per cubic "
+                             "metre above normal, and above, the share of cells above normal, 0 to 1",
+                   "south": "southern edge of the stretch, latitude", "north": "northern edge, latitude"},
+    },
+    _map("toxic-algae", "How likely a model thinks it is that algae hold the toxin domoic acid, off California and southern Oregon",
+         "https://coastwatch.pfeg.noaa.gov/erddap/griddap/wvcharmV4_0day.html",
+         "An experimental model, not a measurement, and NEVER a sign that shellfish are safe to eat: only the state health "
+         "departments say that. It covers 31.3 to 43 N, so not Washington or most of Oregon. Many days are missing. Since "
+         "June 2024.",
+         "Chance, 0 to 1, of more than 10 picograms of domoic acid in each cell of Pseudo-nitzschia"),
 ]

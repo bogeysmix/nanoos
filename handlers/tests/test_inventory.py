@@ -27,6 +27,7 @@ def files(tmp_path, monkeypatch):
     monkeypatch.setattr(inventory, "get_files", lambda: held)
     monkeypatch.setattr(inventory, "_listing", None)
     monkeypatch.setattr(inventory, "_spans", {})
+    monkeypatch.setattr(inventory, "_months", {})
     return held
 
 
@@ -99,3 +100,47 @@ def test_nothing_but_our_own_files_can_be_opened(get, path, key):
 @pytest.mark.parametrize("path", ["/admin/inventory", "/admin/files", "/admin/files/open", "/admin/files/link"])
 def test_only_an_admin_sees_the_files(call, path):
     assert call(None, "GET", path)[0] in (401, 403) and call("u-viewer", "GET", path)[0] == 403
+
+
+def add_photos(files):
+    for month, stamp in (("2025-12", "20251225T2007"), ("2026-12", "20261225T2007"), ("2026-12", "20261225T2107")):
+        for folder, kind in (("photos", "jpg"), ("photos-small", "webp")):
+            files.write(f"{folder}/siuslaw/{month}/{stamp}.{kind}", b"picture", "image/jpeg")
+    files.write("photos/buoy-46029/2026-12/20261224T2010.jpg", b"picture", "image/jpeg")
+    for kind in ("jpg", "webp"):
+        files.write(f"photos-hidden/siuslaw/2026-12/20261226T2007.{kind}", b"picture", "image/jpeg")
+
+
+def test_photos_are_counted_by_camera_and_hidden_ones_are_marked(files, get):
+    add_photos(files)
+    source = next(source for source in get("/admin/inventory")[1]["sources"] if source["id"] == "cameras")
+    beach, buoy = sorted(source["items"], key=lambda item: item["name"], reverse=True)
+    assert (beach["photos"], beach["hidden"], beach["since"], beach["until"]) == (4, 1, "2025-12-25T20:07:00Z", "2026-12-26T20:07:00Z")
+    assert (buoy["name"], buoy["photos"], buoy["hidden"]) == ("Columbia River Bar", 1, 0)
+    assert (source["photos"], source["hidden"], source["places"]) == (5, 1, ["photos/", "photos-hidden/"])
+
+
+def test_photos_are_stepped_through_by_camera_and_month(files, get):
+    add_photos(files)
+    top = {entry["key"]: entry["files"] for entry in get("/admin/files")[1]["entries"]}
+    assert top["photos/"] == 4 and top["photos-hidden/"] == 2 and "photos-small/" not in top
+    assert {e["key"]: (e["label"], e["files"]) for e in get("/admin/files", **{"in": "photos/"})[1]["entries"]} == {
+        "photos/siuslaw/": ("Siuslaw River mouth", 3), "photos/buoy-46029/": ("Columbia River Bar", 1)}
+    assert [e["key"] for e in get("/admin/files", **{"in": "photos/siuslaw/"})[1]["entries"]] == ["photos/siuslaw/2025-12/", "photos/siuslaw/2026-12/"]
+    month = get("/admin/files", **{"in": "photos/siuslaw/2026-12/"})[1]["entries"]
+    assert [(e["name"], e["label"], e["folder"]) for e in month] == [
+        ("20261225T2007.jpg", "Dec 25, 12:07 PM Pacific", False), ("20261225T2107.jpg", "Dec 25, 1:07 PM Pacific", False)]
+
+
+def test_a_hidden_photo_opens_for_an_admin_and_says_so(files, get):
+    add_photos(files)
+    seen = get("/admin/files/open", key="photos/siuslaw/2026-12/20261225T2007.jpg")[1]
+    hidden = get("/admin/files/open", key="photos-hidden/siuslaw/2026-12/20261226T2007.jpg")[1]
+    assert seen["kind"] == hidden["kind"] == "image" and seen["url"] and (seen["hidden"], hidden["hidden"]) == (False, True)
+
+
+def test_a_station_begins_with_the_oldest_of_its_years(files, get):
+    write_json(files, "years/buoys/b1/2022.json", {**BUOY, "startAt": "2022-05-01T00:00:00Z"})
+    write_json(files, "years/buoys/b1/2026.json", BUOY)
+    buoys = next(source for source in get("/admin/inventory")[1]["sources"] if source["id"] == "buoys")
+    assert (buoys["since"], buoys["until"], buoys["readings"]) == ("2022-05-01T01:00:00Z", "2026-01-01T02:00:00Z", 3)

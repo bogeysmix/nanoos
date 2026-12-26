@@ -187,3 +187,42 @@ test('one place finds its instruments: itself, or the nearest with something to 
   const groups = placesOf([{ label: 'shore', items: [at('a', 45), at('c', 46)] }, { label: 'sea', items: [at('e', 45.01)] }]);
   assert.deepEqual(groups.map((g) => g.items.map((s) => s.id)), [['c', 'a']]); // one that stands with another is listed once
 });
+
+test('a warning card holds every area, by the hours they share, and knows the place', async () => {
+  const { cardOf, grouped, middles } = await import('../public-app/src/weather.ts');
+  const box = { west: -128, east: -122, south: 40, north: 49 };
+  const zone = (id, south, north) => ({ id, name: id, west: -125, east: -124, south, north, lat: (south + north) / 2, lon: -124.5 });
+  const warn = (id, areas, zones, startsAt, endsAt) => ({ id, name: 'Gale Warning', severity: 'Moderate', areas, zones, startsAt, endsAt });
+  const [a, b] = ['2026-10-31T06:00:00Z', '2026-11-02T00:00:00Z'];
+  const [group] = grouped([warn(1, 'North; Middle', [zone('n', 46, 47), zone('m', 44, 45)], a, b), warn(2, 'South', [zone('s', 41, 42)], a, b), warn(3, 'South', [zone('s', 41, 42)], b, '2026-11-03T00:00:00Z')], box, NOW);
+  const card = cardOf(group, { lat: 41.5, lon: -124.2 });
+  assert.deepEqual(card.windows.map((w) => w.areas), [['North', 'Middle', 'South'], ['South']]);
+  assert.deepEqual([card.areas, card.here.length], [3, 2]);
+  assert.equal(cardOf(group, { lat: 48.5, lon: -124.2 }).here.length, 0);
+  assert.equal(cardOf({ ...group, warnings: [warn(4, 'Somewhere', [], a, b)] }, { lat: 48, lon: -124 }).here.length, 1); // nobody could place it
+  assert.deepEqual(middles(group).map((z) => z.id), ['n', 'm', 's']);
+});
+
+test('a place reads the stretch of coast it lies on, or the nearest', async () => {
+  const { stretchAt } = await load();
+  const stretches = [{ id: 'oregon', south: 42, north: 46.25 }, { id: 'washington', south: 46.25, north: 48.5 }];
+  assert.deepEqual([44.6, 47, 49.2, 40.8].map((lat) => stretchAt(stretches, lat).id), ['oregon', 'washington', 'washington', 'oregon']);
+  assert.equal(stretchAt([], 45), undefined);
+});
+
+test('a growing season needs four of its six months, and is placed among the others', async () => {
+  const { growingSeasons, thirdOf } = await load();
+  const months = (year, list, above) => list.map((n) => ({ month: `${year}-${String(n).padStart(2, '0')}`, above }));
+  assert.deepEqual(growingSeasons([...months(2024, [1, 4, 5, 6], 0.9), ...months(2025, [3, 4, 5, 7, 9, 10], 0.25)]), [{ year: 2025, above: 0.25, months: 4 }]);
+  const all = Array.from({ length: 12 }, (_, i) => i);
+  assert.deepEqual([0, 5, 11].map((v) => thirdOf(all, v)), ['less', 'usual', 'more']);
+  assert.equal(thirdOf([1, 2, 3], 3), null);
+});
+
+test('a map is averaged around a place, and says nothing where it has nothing', async () => {
+  const { meanNear } = await load();
+  const field = { west: -125, north: 41, step: 1, width: 2, values: [0.2, null, 0.6, 0.8] };
+  assert.equal(meanNear(field, { lat: 41, lon: -125 }, 40), 0.2);
+  assert.ok(Math.abs(meanNear(field, { lat: 40.5, lon: -125 }, 60) - 0.4) < 1e-9);
+  assert.equal(meanNear(field, { lat: 47, lon: -124 }, 40), null);
+});

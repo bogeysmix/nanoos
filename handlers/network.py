@@ -26,6 +26,8 @@ SAME_PLACE_KM = 1
 MEASURES = (("temperature", "Water temperature", r"temperature|warmer"),
             ("waves", "Waves", r"wave"),
             ("level", "Water level", r"water level|tide|flood|surface height"),
+            ("upwelling", "Upwelling", r"upwelling"),
+            ("plankton", "Plankton and algae", r"plankton|chlorophyll|algae"),
             ("weather", "Weather", r"wind|rain|pressure|visibility|air ?temperature"))
 
 
@@ -111,22 +113,22 @@ def read_network(_principal, store, _params, _body, _query):
         here, found = f"source/{source['id']}", set()
         for held in source["items"]:
             item = items.get(held["id"], {})
-            if "endsAt" in item:
-                continue  # a warning is not a place: it comes and goes
             measures = _measured(item, held.get("fields"), entry["fields"])
             found |= set(measures)
             station = node(f"station/{source['id']}/{held['id']}", "station", held["name"], measures=measures, lat=item.get("lat"),
                            lon=item.get("lon"), since=held.get("since"), until=held.get("until"),
-                           readings=held.get("readings", 0), file=held["key"])
+                           readings=held.get("readings", 0),
+                           photos=held.get("photos", 0), hidden=held.get("hidden", 0), file=held["key"])
             stations.append({**station, "source": source["id"]})
             link(here, station["id"], "station")
         if not any(station["source"] == source["id"] for station in stations):  # maps and warnings
             found |= set(_measures(entry["title"] if source["mapDays"] else entry["measures"]))
         node(here, "source", source["title"], about=entry["measures"], measures=[name for name in titles if name in found],
              since=source["since"], until=source["until"], readings=source["readings"], mapDays=source["mapDays"],
+             photos=source["photos"], hidden=source["hidden"],
              bytes=source["bytes"], file=source["places"][0])
-        provider = entry["provider"] or next((item["credit"] for item in items.values() if item.get("credit")), None)
-        if provider:
+        credits = dict.fromkeys(item["credit"] for item in items.values() if item.get("credit"))
+        for provider in [entry["provider"]] if entry["provider"] else credits:
             link(node(f"provider/{provider}", "provider", provider, url=entry["url"] or None)["id"], here, "provides")
         for name in nodes[here]["measures"]:
             link(here, node(f"measure/{name}", "measure", titles[name], measures=[name])["id"], "measures")

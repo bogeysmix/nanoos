@@ -1,5 +1,6 @@
 import { Loadable, useFetch, type FloodPanel } from '@nanoos/shared';
 import { inside, type Area } from '../coast/areas';
+import { More } from '../More';
 import { BarChart } from '../charts/BarChart';
 import { nearestTo, type Spot } from '../place';
 import { day, dayAndYear, monthAndYear, useUnits } from '../units';
@@ -37,20 +38,20 @@ export function FloodDays({ area, place }: { area: Area; place: Spot }) {
                 </span>
               </p>
             </div>
-            <div className="pair pair-wide">
-              <figure>
-                <figcaption><h4>Flood days in each year since {years[0]!.year}</h4><p>Days when the water at the gauge passed the level at which low ground begins to flood. This chart always shows the whole record.</p></figcaption>
-                <BarChart label={`Flood days a year at ${item.name}`} height={260}
-                  legend={LEVELS.filter((l, i) => !i || years.some((y) => y[l.id] > 0))}
-                  bars={years.map((y) => ({
-                    title: String(y.year),
-                    parts: [{ value: y.minor - y.moderate, color: LEVELS[0].color }, { value: y.moderate - y.major, color: LEVELS[1].color }, { value: y.major, color: LEVELS[2].color }],
-                    lines: [`${y.minor} flood ${y.minor === 1 ? 'day' : 'days'}`, ...(y.moderate ? [`${y.moderate} of them moderate or higher`] : []), ...(y.daysMeasured < 330 ? [`Measured on ${y.daysMeasured} days`] : [])],
-                  }))}
-                  ticks={years.flatMap((y, i) => (y.year % every === 0 ? [{ at: i, text: String(y.year) }] : []))}
-                  yTicks={Array.from({ length: 12 }, (_, i) => i * step)} include={[4]} formatTick={String} />
-              </figure>
-              <figure>
+            <figure className="alone">
+              <figcaption><h4>Flood days in each year since {years[0]!.year}</h4><p>Days when the water at the gauge passed the level at which low ground begins to flood. This chart always shows the whole record.</p></figcaption>
+              <BarChart label={`Flood days a year at ${item.name}`} height={260}
+                legend={LEVELS.filter((l, i) => !i || years.some((y) => y[l.id] > 0))}
+                bars={years.map((y) => ({
+                  title: String(y.year),
+                  parts: [{ value: y.minor - y.moderate, color: LEVELS[0].color }, { value: y.moderate - y.major, color: LEVELS[1].color }, { value: y.major, color: LEVELS[2].color }],
+                  lines: [`${y.minor} flood ${y.minor === 1 ? 'day' : 'days'}`, ...(y.moderate ? [`${y.moderate} of them moderate or higher`] : []), ...(y.daysMeasured < 330 ? [`Measured on ${y.daysMeasured} days`] : [])],
+                }))}
+                ticks={years.flatMap((y, i) => (y.year % every === 0 ? [{ at: i, text: String(y.year) }] : []))}
+                yTicks={Array.from({ length: 12 }, (_, i) => i * step)} include={[4]} formatTick={String} />
+            </figure>
+            <More label="The latest floods, every year, and where this comes from">
+              <figure className="alone">
                 <figcaption><h4>The latest floods</h4><p>The highest water of each day, from mean sea level.{item.levels.minor !== null && ` Minor flooding begins at ${units.formatLevel(item.levels.minor)}.`}</p></figcaption>
                 {!item.floods.length ? <p className="empty">None on record.</p> : (
                   <ol className="floods">
@@ -58,20 +59,17 @@ export function FloodDays({ area, place }: { area: Area; place: Spot }) {
                   </ol>
                 )}
               </figure>
-            </div>
-            <details>
-              <summary>Every year as a table</summary>
+              <p className="source">
+                <b>Checked through {monthAndYear(until)}.</b> <a href="https://tidesandcurrents.noaa.gov/high-tide-flooding/">NOAA’s high tide flooding record</a>, which adds a month once it has been checked. It counts the
+                water level at the gauge, without waves running up the beach, and does not say that a street flooded. A higher sea makes later years flood more easily.
+              </p>
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>Year</th><th>Flood days</th><th>Moderate or higher</th><th>Major</th><th>Days measured</th></tr></thead>
                   <tbody>{[...years].reverse().map((y) => <tr key={y.year}><td data-label="Year">{y.year}</td><td data-label="Flood days">{y.minor}</td><td data-label="Moderate">{y.moderate}</td><td data-label="Major">{y.major}</td><td data-label="Measured">{y.daysMeasured}</td></tr>)}</tbody>
                 </table>
               </div>
-            </details>
-            <p className="source">
-              <b>Checked through {monthAndYear(until)}.</b> <a href="https://tidesandcurrents.noaa.gov/high-tide-flooding/">NOAA’s high tide flooding record</a>, which adds a month once it has been checked. It counts the
-              water level at the gauge, without waves running up the beach, and does not say that a street flooded. A higher sea makes later years flood more easily.
-            </p>
+            </More>
           </>
         );
       })()}

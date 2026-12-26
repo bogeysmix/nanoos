@@ -1,5 +1,5 @@
 // What the map and the charts can show of the weather, and how each measure is written and colored.
-import type { CoastalWarning, PlaceForecast, WeatherStation } from '@nanoos/shared';
+import type { CoastalWarning, WarningZone, PlaceForecast, WeatherStation } from '@nanoos/shared';
 import { HOUR, indexAt, timeAt, valueAround, type Listed } from './analysis.ts';
 import { PRESSURE, pressureColor, TEMPERATURE, temperatureColor, VISIBILITY, visibilityColor, WIND, windColor } from './colors.ts';
 import type { Units } from './units';
@@ -125,3 +125,28 @@ export function grouped(all: CoastalWarning[], box: Box, now: number): WarningGr
 /** The list is read again every ten minutes. Older than this it may miss a warning. */
 export const STALE = 30 * 60_000;
 export const recent = (at: string, now: number) => now - Date.parse(at) < STALE;
+
+/** Some areas under one kind of warning that share their hours. */
+export interface WarnedAreas { startsAt: string; endsAt: string; areas: string[]; /** One of them is at the place. */ here: boolean }
+export interface WarningCard { name: string; severity: string; windows: WarnedAreas[]; areas: number; /** The hours at the place, when it is among the areas. */ here: WarnedAreas[] }
+const NEAR = 0.05; // degrees around a zone. A place on its edge counts as in it: better one warning too many
+/** Only the outer edges of a zone are known, so this can be true just outside it. A warning that nobody could place counts as here. */
+export const reaches = (warning: CoastalWarning, place: { lat: number; lon: number }) => !warning.zones.length
+  || warning.zones.some((z) => place.lon >= z.west - NEAR && place.lon <= z.east + NEAR && place.lat >= z.south - NEAR && place.lat <= z.north + NEAR);
+
+/** Each group as a card. Every area of every warning is in it, once for each time it is warned of. */
+export function cardOf(group: WarningGroup, place: { lat: number; lon: number } | undefined): WarningCard {
+  const windows = new Map<string, WarnedAreas>();
+  for (const w of group.warnings) {
+    const key = `${w.startsAt} ${w.endsAt}`;
+    const window = windows.get(key) ?? { startsAt: w.startsAt, endsAt: w.endsAt, areas: [], here: false };
+    window.areas = [...new Set([...window.areas, ...w.areas.split(';').map((a) => a.trim()).filter(Boolean)])];
+    window.here ||= !!place && reaches(w, place);
+    windows.set(key, window);
+  }
+  const sorted = [...windows.values()].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || Date.parse(a.endsAt) - Date.parse(b.endsAt));
+  return { name: group.name, severity: group.severity, windows: sorted, areas: new Set(sorted.flatMap((w) => w.areas)).size, here: sorted.filter((w) => w.here) };
+}
+
+/** The middle of every zone a group covers, each once. */
+export const middles = (group: WarningGroup): WarningZone[] => [...new Map(group.warnings.flatMap((w) => w.zones).map((z) => [z.id, z])).values()];

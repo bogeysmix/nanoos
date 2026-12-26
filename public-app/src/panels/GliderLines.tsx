@@ -1,6 +1,7 @@
 import type { GliderLine } from '@nanoos/shared';
 import { atDepth, UPPER, warming, type Crossing } from '../analysis';
 import { Legend } from '../coast/CoastView';
+import { More } from '../More';
 import { Section } from '../charts/Section';
 import { gradient, TEMPERATURE, temperatureColor } from '../colors';
 import { dateRange, dayAndYear, useUnits } from '../units';
@@ -48,8 +49,12 @@ export function GliderLines({ choices, lineId, onLine, onPick }: { choices: Choi
         ))}
       </div>
       <Legend title="Water temperature" background={gradient(temperatureColor, ...TEMPERATURE)} ends={[units.formatTemperature(TEMPERATURE[0]), '', units.formatTemperature(TEMPERATURE[1])]} />
-      <details>
-        <summary>Average temperature by depth as a table</summary>
+      <More label="Temperature by depth, and where this comes from">
+        <p className="source">
+          <b>Newest data {dayAndYear(line.newestDataAt)}.</b> {line.name} line, {line.deployments.map((d, i) => <span key={d}>{i > 0 && ', '}<a href={`https://gliders.ioos.us/erddap/tabledap/${d}.html`}>{d}</a></span>)}, from
+          the IOOS glider archive. Averaged over 12 hours and {units.formatDepth(line.depthStep)} of depth. Depth is stretched near the surface. Most of these readings
+          have had no quality check.
+        </p>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Depth</th>{both.map((c) => <th key={c.id}>{dateRange(c.from, c.to)}</th>)}</tr></thead>
@@ -63,12 +68,7 @@ export function GliderLines({ choices, lineId, onLine, onPick }: { choices: Choi
             </tbody>
           </table>
         </div>
-      </details>
-      <p className="source">
-        <b>Newest data {dayAndYear(line.newestDataAt)}.</b> {line.name} line, {line.deployments.map((d, i) => <span key={d}>{i > 0 && ', '}<a href={`https://gliders.ioos.us/erddap/tabledap/${d}.html`}>{d}</a></span>)}, from
-        the IOOS glider archive. Averaged over 12 hours and {units.formatDepth(line.depthStep)} of depth. Depth is stretched near the surface. Most of these readings
-        have had no quality check.
-      </p>
+      </More>
     </>
   );
 }

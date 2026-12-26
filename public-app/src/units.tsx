@@ -42,6 +42,10 @@ function build(system: System) {
     formatWind: (v: number) => (us ? `${Math.round(v * 2.23694)} mph` : `${Math.round(v)} m/s`),
     formatWindFully: (v: number) => (us ? `${Math.round(v * 2.23694)} mph (${Math.round(v * 1.94384)} knots)` : `${v.toFixed(1)} m/s`),
     windTicks: us ? [0, 10, 20, 30, 40, 50, 60, 80, 100].map((mph) => mph / 2.23694) : [0, 5, 10, 15, 20, 25, 30, 40],
+    /** Upwelling, m³ a second for each metre of coast. */
+    formatRising: (v: number) => (us ? `${(v * 10.7639).toFixed(1)} cu ft/s per foot of coast` : `${v.toFixed(2)} m³/s per metre of coast`).replace('-', '−'),
+    risingTicks: us ? [-20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30].map((v) => v / 10.7639) : [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3],
+    formatRisingTick: (v: number) => String(us ? Math.round(v * 10.7639) : v).replace('-', '−'),
     formatPressure: (v: number) => `${Math.round(v)} ${us ? 'mb' : 'hPa'}`,
     pressureTicks: [960, 970, 980, 990, 1000, 1010, 1020, 1030, 1040],
     /** The instruments stop counting at 10 miles, 16.1 km. */
@@ -111,6 +115,16 @@ const longHour = pacific({ month: 'short', day: 'numeric', year: 'numeric', hour
 export const hour = (at: number | string) => (thisYear(at) ? shortHour(at) : longHour(at));
 export const weekday = pacific({ weekday: 'long' });
 export const clock = pacific({ hour: 'numeric', minute: '2-digit' });
+const clockHour = pacific({ hour: 'numeric' });
+const shortWeekday = pacific({ weekday: 'short' });
+const roundClock = (at: number) => (new Date(at).getUTCMinutes() ? clock(at) : clockHour(at));
+/** "Until Sat 3 PM", "Sat 4 AM to 10 AM". Days a week or more away get their date. */
+export function hoursBetween(from: string, to: string, now: number): string {
+  const [start, end] = [Date.parse(from), Date.parse(to)];
+  const at = (t: number) => `${Math.abs(t - now) < 6 * 86_400_000 ? shortWeekday(t) : day(t)} ${roundClock(t)}`;
+  if (start <= now) return `Until ${at(end)}`;
+  return `${at(start)} to ${day(start) === day(end) ? roundClock(end) : at(end)}`;
+}
 /** Two dates of one year name it once. */
 const two = (word: string) => (from: number | string, to: number | string) => `${year(from) === year(to) ? shortDay(from) : day(from)} ${word} ${day(to)}`;
 export const between = two('and');

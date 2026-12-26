@@ -81,6 +81,8 @@
 .map-scale { height: 12px; border-radius: 3px; }
 .map-ends { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--ink-soft); }
 
+.inside-photo { display: block; max-width: 100%; height: auto; margin-inline: auto; border-radius: 4px; }
+
 @media (pointer: coarse) {
   .data-tabs a { min-height: 44px; display: flex; align-items: center; }
   .files th button, .files-name a, .trail :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; }

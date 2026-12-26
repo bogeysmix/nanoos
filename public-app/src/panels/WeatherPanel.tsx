@@ -1,5 +1,6 @@
 import type { WeatherStation } from '@nanoos/shared';
 import { average, daily, HOUR, highest, timeAt } from '../analysis';
+import { More } from '../More';
 import { LineChart } from '../charts/LineChart';
 import { MeasureSwitch } from '../coast/MeasureBar';
 import { dateMarks, day, dayAndYear, hour, useUnits } from '../units';
@@ -62,24 +63,25 @@ export function WeatherPanel({ stations, station, place, measure, when, live, ti
           )}
         </p>
       </div>
-      <div className="solo">
-        <figure>
-          <figcaption>
-            <h4>{measure.name} {when}</h4>
-            <p>{measure.about}{peak && ` The strongest was ${units.formatWind(peak.value)}, on ${day(peak.at)}.`}</p>
-          </figcaption>
-          {!known.length ? <p className="empty">{station.name} has no {measure.name.toLowerCase()} readings {when}.</p> : (
-            <LineChart label={`${measure.name} at ${station.name} ${when}`} start={start} step={(end - start) / Math.max(values.length - 1, 1)} height={260} marker={time}
-              lines={wind && gusts && average(gusts) !== null
-                ? [{ name: byDay ? 'Strongest gust that day' : 'Strongest gust', color: '#9fcbb4', values: gusts }, { name: 'Average', color: measure.line, values }]
-                : [{ name: measure.name, color: measure.line, values }]}
-              ticks={dateMarks(start, end, 6)} yTicks={measure.ticks(units, low, high)} include={wind || measure.key === 'visibility' ? [0] : []}
-              formatTick={(v) => (measure.key === 'pressure' ? String(v) : measure.format(units, v))} formatValue={(v) => (wind ? units.formatWindFully(v) : measure.format(units, v))} formatTime={byDay ? day : hour} />
-          )}
-        </figure>
-      </div>
-      <details>
-        <summary>All {stations.length} stations as a table</summary>
+      <figure className="alone">
+        <figcaption>
+          <h4>{measure.name} {when}</h4>
+          <p>{measure.about}{peak && ` The strongest was ${units.formatWind(peak.value)}, on ${day(peak.at)}.`}</p>
+        </figcaption>
+        {!known.length ? <p className="empty">{station.name} has no {measure.name.toLowerCase()} readings {when}.</p> : (
+          <LineChart label={`${measure.name} at ${station.name} ${when}`} start={start} step={(end - start) / Math.max(values.length - 1, 1)} height={260} marker={time}
+            lines={wind && gusts && average(gusts) !== null
+              ? [{ name: byDay ? 'Strongest gust that day' : 'Strongest gust', color: '#9fcbb4', values: gusts }, { name: 'Average', color: measure.line, values }]
+              : [{ name: measure.name, color: measure.line, values }]}
+            ticks={dateMarks(start, end, 6)} yTicks={measure.ticks(units, low, high)} include={wind || measure.key === 'visibility' ? [0] : []}
+            formatTick={(v) => (measure.key === 'pressure' ? String(v) : measure.format(units, v))} formatValue={(v) => (wind ? units.formatWindFully(v) : measure.format(units, v))} formatTime={byDay ? day : hour} />
+        )}
+      </figure>
+      <More label={`All ${stations.length} stations, and where this comes from`}>
+        <p className="source">
+          <b>Newest reading {dayAndYear(station.newestDataAt)}.</b> {measures(station, 'visibility') ? 'Hourly airport reports, from NOAA’s Aviation Weather Center' : 'Buoys and shore stations, from NOAA’s National Data Buoy Center'}, collected
+          every 20 minutes. Buoys measure wind a few metres above the water, where it is weaker than on a headland.
+        </p>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Station</th><th>Newest reading</th><th>Wind</th><th>Gust</th><th>Air</th><th>Pressure</th><th>Visibility</th></tr></thead>
@@ -98,11 +100,7 @@ export function WeatherPanel({ stations, station, place, measure, when, live, ti
             </tbody>
           </table>
         </div>
-      </details>
-      <p className="source">
-        <b>Newest reading {dayAndYear(station.newestDataAt)}.</b> {measures(station, 'visibility') ? 'Hourly airport reports, from NOAA’s Aviation Weather Center' : 'Buoys and shore stations, from NOAA’s National Data Buoy Center'}, collected
-        every 20 minutes. Buoys measure wind a few metres above the water, where it is weaker than on a headland.
-      </p>
+      </More>
     </>
   );
 }
