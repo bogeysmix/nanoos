@@ -48,6 +48,7 @@ provider:
     ANALYST_FUNCTION: nanoos-${sls:stage}-analyst # by name, like its permission below: a reference would go round in a circle
     WORKSPACES_TABLE: !Ref WorkspacesTable
     TURNS_TABLE: !Ref TurnsTable
+    LINKS_TABLE: !Ref LinksTable
     USAGE_TABLE: !Ref UsageTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
@@ -83,6 +84,7 @@ provider:
             - !GetAtt RunsTable.Arn
             - !GetAtt WorkspacesTable.Arn
             - !GetAtt TurnsTable.Arn
+            - !GetAtt LinksTable.Arn
             - !GetAtt UsageTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
@@ -100,11 +102,14 @@ functions:
     handler: handlers/auth/pre_token.handler
     timeout: 5
 
-  # The public site's API. NO authorizer, on purpose: the site has no sign-in. GET only.
+  # The public site's API. There is no sign-in, but nobody can call it directly either: it answers requests that the
+  # public site's CloudFront has signed (PublicApiUrl, below), and CloudFront keeps the answers and counts the visitors.
   publicApi:
     handler: handlers/public_api.handler
-    timeout: 15
+    timeout: 29
+    memorySize: 2048 # a public link builds SQL tables in memory, like the data workspace
     events:
+      # The old address, for pages that were open when the one above came. Take it out with the next change here.
       - httpApi: { method: GET, path: "/public/{proxy+}" }
 
   # Never use method "*" here: it would also catch the browser's OPTIONS preflight, which carries no token.
@@ -143,6 +148,14 @@ functions:
 resources:
   Conditions:
     HasDomains: !Equals ["${self:custom.stageConfig.hasDomains}", "true"]
+
+  # What is added to resources that Serverless makes by itself.
+  extensions:
+    # The whole API Gateway, which is the console's API: more than this many requests a second are refused before they
+    # reach a Lambda.
+    HttpApiStage:
+      Properties:
+        DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 }
 
   Resources:
     # ---------- Sign-in (admin console only) ----------
@@ -348,6 +361,21 @@ resources:
           - { AttributeName: userId, KeyType: HASH }
           - { AttributeName: usageId, KeyType: RANGE }
 
+    # Public links: from the random word in the address to the workspace it shows (handlers/dashboards.py).
+    LinksTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Links-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: linkId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: linkId, KeyType: HASH }
+
     ReadingsTable:
       Type: AWS::DynamoDB::Table
       DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
@@ -433,6 +461,80 @@ resources:
         TreatMissingData: notBreaching
         AlarmActions: [!Ref AlertsTopic]
 
+    # ---------- The gate in front of the APIs ----------
+    # The public API's own address. AWS_IAM: AWS refuses a request unless it is signed by somebody who may call it,
+    # and the only one who may is the public site's CloudFront. Both permissions are needed for that.
+    PublicApiUrl:
+      Type: AWS::Lambda::Url
+      Properties:
+        TargetFunctionArn: !GetAtt PublicApiLambdaFunction.Arn
+        AuthType: AWS_IAM
+    EdgeMayCallPublicApiUrl:
+      Type: AWS::Lambda::Permission
+      Properties:
+        Action: lambda:InvokeFunctionUrl
+        FunctionName: !GetAtt PublicApiLambdaFunction.Arn
+        FunctionUrlAuthType: AWS_IAM
+        Principal: cloudfront.amazonaws.com
+        SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${PublicDistribution}
+    EdgeMayCallPublicApi:
+      Type: AWS::Lambda::Permission
+      Properties:
+        Action: lambda:InvokeFunction
+        FunctionName: !GetAtt PublicApiLambdaFunction.Arn
+        InvokedViaFunctionUrl: true
+        Principal: cloudfront.amazonaws.com
+        SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${PublicDistribution}
+    PublicApiAccessControl:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: nanoos-${sls:stage}-public-api
+          OriginAccessControlOriginType: lambda
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    # How long an answer is kept is up to the answer (cache-control). Only the query settings listed here reach the
+    # API: anything else is dropped, so nobody gets past the kept answers by adding ?x=1, ?x=2...
+    PublicApiCachePolicy:
+      Type: AWS::CloudFront::CachePolicy
+      Properties:
+        CachePolicyConfig:
+          Name: nanoos-${sls:stage}-public-api
+          MinTTL: 0
+          DefaultTTL: 60
+          MaxTTL: 3600
+          ParametersInCacheKeyAndForwardedToOrigin:
+            EnableAcceptEncodingGzip: true
+            EnableAcceptEncodingBrotli: false
+            CookiesConfig: { CookieBehavior: none }
+            HeadersConfig: { HeaderBehavior: none }
+            QueryStringsConfig: { QueryStringBehavior: whitelist, QueryStrings: [box, from, to] }
+    # One internet address may ask the public API this often, and then is refused until it slows down. A page load is
+    # about ten requests. A school or an office can share one address, so leave plenty of room.
+    PublicFirewall:
+      Type: AWS::WAFv2::WebACL
+      Properties:
+        Name: nanoos-${sls:stage}-public
+        Scope: CLOUDFRONT # only possible in us-east-1, where this stack is
+        DefaultAction: { Allow: {} }
+        VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: "nanoos-${sls:stage}-public" }
+        Rules:
+          - Name: too-many-data-requests
+            Priority: 0
+            Action: { Block: { CustomResponse: { ResponseCode: 429 } } }
+            VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: "nanoos-${sls:stage}-too-many" }
+            Statement:
+              RateBasedStatement:
+                AggregateKeyType: IP
+                EvaluationWindowSec: 300
+                Limit: 2000
+                ScopeDownStatement:
+                  ByteMatchStatement:
+                    FieldToMatch: { UriPath: {} }
+                    PositionalConstraint: STARTS_WITH
+                    SearchString: /public/
+                    TextTransformations: [{ Priority: 0, Type: URL_DECODE }]
+
     # ---------- Web apps: private buckets behind CloudFront ----------
     WebOriginAccessControl:
       Type: AWS::CloudFront::OriginAccessControl
@@ -449,10 +551,9 @@ resources:
         HostedZoneName: ${self:custom.stageConfig.hostedZoneName}
         RecordSets: ${self:custom.stageConfig.dnsRecords}
 
-    # Sends every other address to the real one (edge-redirect.js).
+    # Sends every other address to the real one, and answers any page's address with the app (edge-redirect.js).
     PublicRedirect:
       Type: AWS::CloudFront::Function
-      Condition: HasDomains
       Properties:
         Name: nanoos-${sls:stage}-public-redirect
         AutoPublish: true
@@ -484,6 +585,7 @@ resources:
           DefaultRootObject: index.html
           HttpVersion: http2and3
           PriceClass: PriceClass_100
+          WebACLId: !GetAtt PublicFirewall.Arn
           Aliases: !If [HasDomains, "${self:custom.stageConfig.publicHosts}", !Ref "AWS::NoValue"]
           ViewerCertificate: !If
             - HasDomains
@@ -496,20 +598,26 @@ resources:
               DomainName: !GetAtt PublicBucket.RegionalDomainName
               OriginAccessControlId: !Ref WebOriginAccessControl
               S3OriginConfig: { OriginAccessIdentity: "" }
+            - Id: api
+              DomainName: !Select [2, !Split ["/", !GetAtt PublicApiUrl.FunctionUrl]]
+              OriginAccessControlId: !Ref PublicApiAccessControl
+              CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+          CacheBehaviors:
+            - PathPattern: /public/*
+              TargetOriginId: api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD]
+              Compress: false # the API compresses its own answers
+              CachePolicyId: !Ref PublicApiCachePolicy
+              ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # AWS managed: SecurityHeadersPolicy
           DefaultCacheBehavior:
             TargetOriginId: web
             ViewerProtocolPolicy: redirect-to-https
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
             ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # AWS managed: SecurityHeadersPolicy
-            FunctionAssociations: !If
-              - HasDomains
-              - [{ EventType: viewer-request, FunctionARN: !GetAtt PublicRedirect.FunctionARN }]
-              - !Ref "AWS::NoValue"
-          # The apps do their own routing, so any address that is not a file is answered with the app.
-          CustomErrorResponses:
-            - { ErrorCode: 403, ResponseCode: 200, ResponsePagePath: /index.html, ErrorCachingMinTTL: 0 }
-            - { ErrorCode: 404, ResponseCode: 200, ResponsePagePath: /index.html, ErrorCachingMinTTL: 0 }
+            FunctionAssociations: [{ EventType: viewer-request, FunctionARN: !GetAtt PublicRedirect.FunctionARN }]
+          # No CustomErrorResponses here: they would also answer a "not found" from the API with the app's page.
     PublicBucketPolicy:
       Type: AWS::S3::BucketPolicy
       Properties:

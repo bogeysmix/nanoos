@@ -17,6 +17,6 @@ for value in "$VITE_API_URL" "$POOL" "$CLIENT" "$PUBLIC_URL"; do
   fi
 done
 
-# The public site has no sign-in, so it is told nothing about one.
-npm run build -w public-app
+# The public site has no sign-in, so it is told nothing about one. Its API is at its own address (/public/*).
+VITE_API_URL="" npm run build -w public-app
 VITE_PUBLIC_URL="$PUBLIC_URL" VITE_AUTH_MODE="cognito" VITE_COGNITO_USER_POOL_ID="$POOL" VITE_COGNITO_CLIENT_ID="$CLIENT" npm run build -w admin-app

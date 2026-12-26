@@ -41,7 +41,10 @@ test('a test copy never takes the domain', () => {
 test('every other address is sent to the real one, on the same page', () => {
   const c = buildStageConfig('prod', DOMAIN);
   const ask = (code, host, uri) => new Function(`${code}; return handler;`)()({ request: { uri, headers: { host: { value: host } } } });
-  assert.equal(ask(c.publicRedirect, 'example.org', '/about').uri, '/about', 'the real address is let through');
+  assert.equal(ask(c.publicRedirect, 'example.org', '/shared/a-b_c').uri, '/index.html', 'a page is answered with the app');
+  assert.equal(ask(c.publicRedirect, 'example.org', '/assets/index-1.js').uri, '/assets/index-1.js', 'a file is itself');
+  assert.equal(ask(c.adminRedirect, 'admin.example.org', '/people').uri, '/people');
+  assert.equal(ask(buildStageConfig('pr-7', DOMAIN).publicRedirect, 'abc.cloudfront.net', '/about').uri, '/index.html', 'a test copy sends nobody away');
   assert.equal(ask(c.publicRedirect, 'www.example.org', '/about').headers.location.value, 'https://example.org/about');
   assert.equal(ask(c.adminRedirect, 'admin.example.org', '/').uri, '/');
   assert.equal(ask(c.adminRedirect, 'abc.cloudfront.net', '/interview').headers.location.value, 'https://admin.example.org/interview');
