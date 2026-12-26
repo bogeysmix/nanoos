@@ -175,6 +175,22 @@ export interface DataTable {
   meanings: Record<string, string>;
 }
 
+/** One issue on GitHub that was sent from the console (handlers/feature_requests.py). */
+export interface FeatureRequest {
+  number: number;
+  title: string;
+  details: string;
+  url: string;
+  status: "open" | "done" | "declined";
+  askedAt: string;
+}
+
+export interface FeatureRequestList {
+  connected: boolean;
+  public: boolean;
+  requests: FeatureRequest[];
+}
+
 export interface FileFolder {
   key: string;
   about: string;
@@ -401,6 +417,11 @@ export interface NewComparison {
   mode?: "slide" | "fade" | "flip" | "difference";
   shift?: Shift;
   tone?: Tone;
+}
+
+export interface NewFeatureRequest {
+  title: string;
+  details?: string;
 }
 
 export interface NewTodo {

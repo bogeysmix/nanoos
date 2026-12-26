@@ -45,6 +45,10 @@ if ! stack_is_standing "$status"; then
 fi
 
 echo ""
+echo "---- The key for feature requests ----"
+bash scripts/store-github-token.sh prod
+
+echo ""
 echo "---- Backend stack and both web apps ----"
 bash scripts/deploy.sh prod
 

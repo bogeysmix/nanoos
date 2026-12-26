@@ -812,6 +812,68 @@
         }
       }
     },
+    "/admin/requests": {
+      "get": {
+        "operationId": "list_requests",
+        "summary": "The requests sent from the console, newest first, and how each one stands.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureRequestList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "send_request",
+        "summary": "Ask for a feature. It becomes an issue on GitHub.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureRequest"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFeatureRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/summary": {
       "get": {
         "operationId": "summary",
@@ -3127,6 +3189,76 @@
         "title": "DataTable",
         "type": "object"
       },
+      "FeatureRequest": {
+        "description": "One issue on GitHub that was sent from the console (handlers/feature_requests.py).",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "details": {
+            "title": "Details",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "done",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "askedAt": {
+            "title": "Askedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "details",
+          "url",
+          "status",
+          "askedAt"
+        ],
+        "title": "FeatureRequest",
+        "type": "object"
+      },
+      "FeatureRequestList": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connected",
+          "public",
+          "requests"
+        ],
+        "title": "FeatureRequestList",
+        "type": "object"
+      },
       "FileFolder": {
         "properties": {
           "key": {
@@ -4261,6 +4393,29 @@
           "second"
         ],
         "title": "NewComparison",
+        "type": "object"
+      },
+      "NewFeatureRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "details": {
+            "default": "",
+            "maxLength": 6000,
+            "title": "Details",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "NewFeatureRequest",
         "type": "object"
       },
       "NewTodo": {
