@@ -13,6 +13,12 @@
 .now h1 { max-width: 19em; }
 .deck-note { padding: 1.5rem var(--gutter) 0; }
 
+/* The areas of the coast, from north to south. On a phone they share the width, a word to a line. */
+.areas { display: flex; gap: 0.35rem; padding: 1rem var(--gutter) 0; }
+.areas a { flex: none; padding: 0.55rem 1rem; min-height: 44px; display: flex; align-items: center; border-radius: 4px; color: #fff; text-decoration: none; font: 600 1rem/1.2 var(--display); }
+.areas a:hover { background: rgb(255 255 255 / 0.09); }
+.areas a.active { background: #fff; color: var(--nanoos-navy); }
+
 .switch { display: inline-flex; flex-wrap: wrap; border: 1px solid #8da1af; border-radius: 4px; overflow: hidden; justify-self: start; }
 .switch button { font: 600 0.875rem/1.2 var(--body); padding: 0.6rem 0.85rem; min-height: 40px; border: 0; background: none; color: inherit; cursor: pointer; }
 .switch button + button { border-left: 1px solid #8da1af; }
@@ -151,6 +157,7 @@
   .coast-stage { height: min(78svh, 36rem); }
   /* The headline, then the coast, then the facts. */
   .deck { display: flex; flex-direction: column; }
+  .areas a { flex: 1; min-width: 0; padding: 0.5rem 0.25rem; justify-content: center; text-align: center; background: rgb(255 255 255 / 0.09); }
   .now { display: contents; }
   .now-head { padding: 1.5rem var(--gutter) 1rem; }
   .now .switch { order: 3; align-self: flex-start; margin: 1.25rem var(--gutter) 0; }

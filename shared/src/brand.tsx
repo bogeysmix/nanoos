@@ -1,5 +1,5 @@
 // The names and the co-brand, in one place. docs/brand.md has the colors, the fonts and what still needs approval.
-export const SITE_NAME = 'Washington & Oregon Coastal Ocean Dashboard';
+export const SITE_NAME = 'Pacific Coast Ocean Dashboard';
 export const NANOOS = { short: 'NANOOS', long: 'Northwest Association of Networked Ocean Observing Systems', url: 'https://www.nanoos.org' };
 export const UW = { short: 'UW', long: 'University of Washington', url: 'https://www.washington.edu' };
 

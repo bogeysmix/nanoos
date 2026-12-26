@@ -68,3 +68,15 @@ test('an hour a buoy skipped is filled from just before it, and no further', asy
   const values = [5, null, null, null, null, 0];
   assert.deepEqual([0, 2, 3, 4, 5].map((h) => hourly('2026-10-01T00:00:00Z', values, at(h))), [5, 5, 5, null, 0]);
 });
+
+test('opens on the Pacific Northwest, and offers another area once it has gauges', async () => {
+  const { AREAS, inside, offered } = await import('../public-app/src/coast/areas.ts');
+  const north = { lon: -124.6, lat: 48.4 };
+  const south = [{ lon: -117.2, lat: 32.7 }, { lon: -118.3, lat: 33.7 }, { lon: -120.8, lat: 35.2 }];
+  assert.equal(AREAS[0].path, '/');
+  assert.deepEqual(offered([]).map((a) => a.id), ['pacific-northwest']);
+  assert.deepEqual(offered([north, ...south.slice(1)]).map((a) => a.id), ['pacific-northwest']);
+  assert.deepEqual(offered([north, ...south]).map((a) => a.id), ['pacific-northwest', 'southern-california']);
+  // Humboldt Bay stands in both the first two areas.
+  assert.deepEqual(AREAS.map((a) => inside(a, { lon: -124.2, lat: 40.8 })), [true, true, false]);
+});

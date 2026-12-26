@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import type { GliderLine, MapField } from '@nanoos/shared';
 import { crossings, type Placed } from '../../public-app/src/analysis';
 import { css, differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../../public-app/src/colors';
-import { BOUNDS, LEVEL } from '../../public-app/src/coast/geo';
+import { AREAS, inside } from '../../public-app/src/coast/areas';
+import { LEVEL } from '../../public-app/src/coast/geo';
 import { CoastScene, type Project, type View } from '../../public-app/src/coast/scene';
 
 interface Place { lat: number; lon: number; value?: number | null; label?: string; detail?: ReactNode }
@@ -28,7 +29,9 @@ export interface SeaWish {
 
 const VIEWS: [View, string][] = [['sea', 'From the sea'], ['above', 'From above'], ['below', 'Under the surface']];
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const onMap = (p: Place) => isNumber(p.lat) && isNumber(p.lon) && p.lon > BOUNDS.west && p.lon < BOUNDS.east && p.lat > BOUNDS.south && p.lat < BOUNDS.north;
+const isPlace = (p: Place) => isNumber(p.lat) && isNumber(p.lon);
+/** The part of the coast that holds the most of these places. The Pacific Northwest when it is a tie. */
+const areaOf = (places: Place[]) => AREAS.map((area) => ({ area, count: places.filter((p) => inside(area, p)).length })).reduce((a, b) => (b.count > a.count ? b : a)).area;
 const written = (value: number, unit = '', sign = false) =>
   `${sign && value > 0 ? '+' : ''}${value.toLocaleString('en-US', { maximumFractionDigits: 2 }).replace('-', '−')}${unit && ` ${unit}`}`;
 /** A round number a little above the largest value, so that the scale's ends read well. */
@@ -90,12 +93,16 @@ export function Sea({ points, cells, sections, unit, cellsUnit, limit, cellsLimi
   const place = useRef<(project: Project) => void>(() => {});
   const wanted = useRef<(() => void) | null>(null); // somebody waits to read the canvas (picture.ts)
 
-  const known = useMemo(() => points.filter(onMap), [points]);
   const field = useMemo(() => fieldOf(cells, cellsUnit), [cells, cellsUnit]);
   const curtains = useMemo(() => (sections ?? []).flatMap(({ label = 'Glider', rows = [] }) => {
     const curtain = curtainOf(rows);
     return curtain ? [{ label, ...curtain }] : [];
   }), [sections]);
+  const area = useMemo(() => {
+    const standing = points.filter(isPlace);
+    return areaOf(standing.length ? standing : curtains.length ? curtains.flatMap((c) => c.track) : cells.filter(isPlace));
+  }, [points, curtains, cells]);
+  const known = useMemo(() => points.filter((p) => isPlace(p) && inside(area, p)), [points, area]);
   const values = known.map((p) => p.value).filter(isNumber);
   const most = limit ?? reach(values);
   const mostOnMap = cellsLimit ?? reach(cells.map((c) => c.value).filter(isNumber));
@@ -140,6 +147,7 @@ export function Sea({ points, cells, sections, unit, cellsUnit, limit, cellsLimi
     try {
       made = new CoastScene(canvas.current!, (project) => { wanted.current?.(); wanted.current = null; place.current(project); }, matchMedia('(prefers-reduced-motion: reduce)').matches, 0, 1.3);
       watch.observe(box.current!);
+      made.start(area);
       setScene(made);
       made.load().catch(() => !gone && onFail());
       // What is drawn can only be read in the same moment, so a picture is taken when the scene has just drawn.
@@ -157,6 +165,7 @@ export function Sea({ points, cells, sections, unit, cellsUnit, limit, cellsLimi
       made?.dispose();
     };
   }, []);
+  useEffect(() => { scene?.setArea(area).catch(onFail); }, [scene, area]);
   const drawn = useRef(0);
   useEffect(() => {
     if (!scene) return;
