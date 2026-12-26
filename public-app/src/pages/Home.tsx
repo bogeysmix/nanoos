@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useParams, useSearchParams } from 'react-router';
-import { api, Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type ForecastPanel, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel, type WarningPanel, type WaveForecastPanel, type WeatherPanel as Weather } from '@nanoos/shared';
+import { api, Loadable, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type ForecastPanel, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type TideGaugePanel, type WarningPanel, type WaveForecastPanel, type WeatherPanel as Weather } from '@nanoos/shared';
 import { coastNow, coastOver, crossings, earlierThan, DAY, indexAt, middle, overMap, peakAlong, timeAt, UPPER, warming, type Standing } from '../analysis';
 import { AREAS, inside, offered, type Area, type Box } from '../coast/areas';
 import { dateFor, mapPath, useMapLayers } from '../coast/layers';
 import { BuoyPair } from '../panels/BuoyPair';
-import { CameraLinks } from '../panels/CameraLinks';
+import { CameraPhotos } from '../panels/CameraPhotos';
 import { CoastView, type Surface } from '../coast/CoastView';
 import { MeasureBar } from '../coast/MeasureBar';
 import { levelColor } from '../colors';
@@ -14,17 +14,19 @@ import { Timeline } from '../charts/Timeline';
 import { comparedTo, dayNumber, gliderPaths, lengthOf, mooringPath, noonOf, panelPath, past, PRESETS, presetsFor, sameSeason, type Period } from '../period';
 import { once, useEvery, useForPeriod, usePeriod } from '../usePeriod';
 import { Later } from '../Later';
+import { More } from '../More';
 import { goTo, PageMenu, type Part } from '../PageMenu';
 import { nearestTo, placesOf, type Spot } from '../place';
 import { WavesAhead, WeekAhead } from '../panels/Ahead';
+import { Ecosystem } from '../panels/Ecosystem';
 import { FloodDays } from '../panels/FloodDays';
 import { SeaSince } from '../panels/SeaSince';
 import { GaugePanel } from '../panels/GaugePanel';
 import { GliderLines, type LineChoice } from '../panels/GliderLines';
-import { MooringYear } from '../panels/MooringYear';
+import { MooringLine, MooringYear } from '../panels/MooringYear';
 import { Warnings } from '../panels/Warnings';
 import { WeatherPanel } from '../panels/WeatherPanel';
-import { along, clockOf, MEASURES, measures, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
+import { along, clockOf, grouped, MEASURES, middles, measures, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
 import { NotFound } from './NotFound';
 import { between, dateRange, day, hour, inWords, UnitsProvider, UnitsSwitch, useUnits } from '../units';
 import '../home.css';
@@ -32,6 +34,7 @@ import '../home.css';
 const NOW: Part = { id: 'now', name: 'Right now' };
 const AHEAD: Part = { id: 'ahead', name: 'The days ahead' };
 const LONG: Part = { id: 'long-view', name: 'The long view' };
+const LIFE: Part = { id: 'ecosystem', name: 'Ecosystem' };
 const BELOW: Part = { id: 'below', name: 'Under the surface' };
 const ROWS = 14; // of weather stations in the strip
 const LONGEST = PRESETS.at(-1)!.days;
@@ -67,8 +70,9 @@ function Conditions({ area }: { area: Area }) {
   const warnings = useNow<WarningPanel>('/public/panels/warnings', hasWeather, turn);
   const waves = useNow<WaveForecastPanel>('/public/panels/wave-forecast', has('wave-forecast'), 0);
   const cameras = useFetch<CameraList>('/public/cameras');
-  const sections = useFetch<Sections>('/public/sections');
-  const layers = useMapLayers();
+  const allLayers = useMapLayers();
+  // The toxic algae model ends off southern Oregon. On a map of Washington its blank would read as good news.
+  const layers = useMemo(() => allLayers.filter((l) => l.id !== 'toxic-algae' || area.box.north <= 43), [allLayers, area]);
   const when = inWords(tides.period);
   const live = tides.period.to === today;
   const surface = useMapOf(layers.find((l) => l.id === 'sst-anomaly'), tides.period, area.box);
@@ -149,11 +153,14 @@ function Conditions({ area }: { area: Area }) {
   // The temperature map is what the coast opens with, when there is one.
   const [surfaceShown, setSurface] = useState<Surface>({ layer: 'sst-anomaly' });
   const months = layers.find((l) => l.id === 'sst-anomaly-monthly');
-  const toMonth = useCallback((date: string) => {
-    if (!months?.dates.includes(date)) return;
-    setSurface({ layer: months.id, date });
+  const toLayer = useCallback((id: string, date?: string) => {
+    if (date && !layers.find((l) => l.id === id)?.dates.includes(date)) return;
+    setSurface({ layer: id, date });
     goTo('coast');
-  }, [months]);
+  }, [layers]);
+  const toMonth = useCallback((date: string) => toLayer('sst-anomaly-monthly', date), [toLayer]);
+  // A layer this area does not have gives way to the one the coast opens with.
+  const surfaceHere = surfaceShown.layer && layers.length && !layers.some((l) => l.id === surfaceShown.layer) ? { layer: 'sst-anomaly' } : surfaceShown;
   const buoysLive = buoys.period.to === today;
   const buoy = nearestTo(place, buoysHere, (b) => b.id === chosen || (buoysLive ? b.latest.waveHeight !== null && Date.now() - Date.parse(b.newestDataAt) < 2 * DAY : b.waveHeight.some((v) => v !== null)));
   const toBuoy = useCallback((id: string) => { choosePlace(id); goTo('buoys'); }, [choosePlace]);
@@ -170,15 +177,27 @@ function Conditions({ area }: { area: Area }) {
     return by === null ? [] : [{ line, later: later!, earlier: earlier!, by }];
   }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0], [lines, against, water.period]);
 
+  // One kind of warning at a time can stand on the map.
+  const [warnedName, setWarned] = useState<string | null>(null);
+  const warned = useMemo(() => {
+    const group = warnings && warnedName ? grouped(warnings.items, area.box, Date.now()).find((g) => g.name === warnedName) : undefined;
+    return group ? { name: group.name, zones: middles(group).filter((z) => inside(area, z)), all: middles(group).length } : null;
+  }, [warnings, warnedName, area]);
+  const toWarning = useCallback((name: string | null) => { setWarned(name); if (name) goTo('coast'); }, []);
+
   const presets = presetsFor(first, today);
   const waiting = tides.loading && !!tides.data;
+  // What the headline rests on. On a phone it stands with the facts below the map, so that the map comes sooner.
+  const basis = !live ? (over.reporting ? `Averaged ${when}, at ${over.reporting} tide gauges.` : `${when[0]!.toUpperCase()}${when.slice(1)}.`)
+    : newest.data && now.state !== 'silent' ? `Averaged over the 24 hours to ${hour(now.newestAt)} Pacific, at ${now.reporting} tide gauges.${record ? '' : ' How rare that is, we can’t say yet: these records go back only a month.'}` : null;
   // Only the parts that are there are in the menu.
   const parts = [
     { id: 'coast', name: 'Map' },
     { ...NOW, name: live ? NOW.name : 'What was measured' },
     ...(place && (week || swell) ? [AHEAD] : []),
     ...((place && has('flood-days')) || has('sst-since-1981') ? [LONG] : []),
-    ...(!water.data || lines.length > 0 || mooring ? [BELOW] : []),
+    ...(place && has('upwelling') ? [LIFE] : []),
+    ...(!water.data || lines.length > 0 ? [BELOW] : []),
   ];
   return (
     <>
@@ -199,48 +218,29 @@ function Conditions({ area }: { area: Area }) {
         </div>
       )}
       <div className="deck">
-        {warnings && <Warnings panel={warnings} area={area} />}
+        {warnings && <Warnings panel={warnings} area={area} place={place} mapped={warned?.name ?? null} onMap={toWarning} />}
         <section className="now">
           <div className="now-head">
             {live ? (
               <>
                 <h1>{newest.data ? headline(now, units, area) : newest.error ? `Ocean conditions along the ${area.coast} coast` : 'Reading the coast…'}</h1>
-                {newest.data && now.state !== 'silent' && <p>Averaged over the 24 hours to {hour(now.newestAt)} Pacific, at {now.reporting} tide gauges.{!record && ' How rare that is, we can’t say yet: these records go back only a month.'}</p>}
+                {basis && <p>{basis}</p>}
               </>
             ) : (
               <>
                 <h1>{headlineOver(over, units, area)}</h1>
-                <p>{over.reporting ? `Averaged ${when}, at ${over.reporting} tide gauges.` : `${when[0]!.toUpperCase()}${when.slice(1)}.`}</p>
+                <p>{basis}</p>
               </>
             )}
           </div>
-          <ul className="now-facts">
-            {surface && (
-              <li>
-                <b>{units.formatWarming(surface.mean)} {surface.mean < 0 ? 'cooler' : 'warmer'} than normal</b> was the average for the sea surface on this map
-                on {day(`${surface.date}T20:00:00Z`)}. {surface.above === 1 ? 'All of it was above normal.' : surface.above > 0.99 ? 'Nearly all of it was above normal.' : `${Math.round(surface.above * 100)}% of it was above normal.`}
-              </li>
-            )}
-            {peak && peak.value > 0 && (
-              <li><b>{units.formatLevel(peak.value)} above prediction</b> was the most {when}, at {peak.gauge.name} on {day(peak.at)}.</li>
-            )}
-            {changed && Math.abs(changed.by) >= 0.3 && (
-              <li>
-                <b>{units.formatWarming(changed.by)} {changed.by > 0 ? 'warmer' : 'cooler'}</b> in the top {units.formatDepth(UPPER)} of water
-                off {changed.line.name} between {between(changed.later.from, changed.later.to)} than at the same places
-                between {between(changed.earlier.from, changed.earlier.to)}.
-              </li>
-            )}
-          </ul>
-          <UnitsSwitch />
         </section>
         {tides.error && <div className="deck-note"><Loadable loading={false} error={tides.error}>{null}</Loadable></div>}
-        {stations.length > 0 && (
+        {stations.length === 0 ? <div className="measure-bar"><UnitsSwitch /></div> : (
           <MeasureBar chosen={measure} onChoose={setMeasure}>
-            {weatherLive && windiest && <>Strongest wind now: <b>{units.formatWind(windiest.gust)}</b> at {windiest.station.name}</>}
+            <UnitsSwitch />
           </MeasureBar>
         )}
-        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceShown} onSurface={setSurface}
+        <CoastView area={area} warned={warned} onUnwarn={() => setWarned(null)} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceHere} onSurface={setSurface}
           onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: choosePlace } : null} selected={gauge?.id ?? ''} onSelect={choosePlace} onGlider={toGlider} />
         {clock && rows.length > 0 && (measure && measured.length ? (
           <CoastStrip rows={rows} clock={clock} color={measure.color} format={(v) => measure.format(units, v)} hourIndex={step} last={last} onHour={setStep}
@@ -249,11 +249,33 @@ function Conditions({ area }: { area: Area }) {
           <CoastStrip rows={rows} clock={clock} color={levelColor} format={units.formatDifference} hourIndex={step} last={last} onHour={setStep} when={when} live={live} selected={gauge?.id ?? ''} onSelect={choosePlace} />
         ))}
         {gauge && presets.length > 1 && <div id="timeline"><Timeline gauge={gauge} first={first} today={today} period={period} onPeriod={choose} /></div>}
+        <ul className="now-facts">
+          {basis && <li className="small-only">{live ? 'The headline: ' : ''}{live ? basis[0]!.toLowerCase() + basis.slice(1) : basis}</li>}
+          {weatherLive && windiest && <li><b>{units.formatWind(windiest.gust)}</b> is the strongest wind now, at {windiest.station.name}.</li>}
+          {surface && (
+            <li>
+              <b>{units.formatWarming(surface.mean)} {surface.mean < 0 ? 'cooler' : 'warmer'} than normal</b> was the average for the sea surface on this map
+              on {day(`${surface.date}T20:00:00Z`)}. {surface.above === 1 ? 'All of it was above normal.' : surface.above > 0.99 ? 'Nearly all of it was above normal.' : `${Math.round(surface.above * 100)}% of it was above normal.`}
+            </li>
+          )}
+          {peak && peak.value > 0 && (
+            <li><b>{units.formatLevel(peak.value)} above prediction</b> was the most {when}, at {peak.gauge.name} on {day(peak.at)}.</li>
+          )}
+          {changed && Math.abs(changed.by) >= 0.3 && (
+            <li>
+              <b>{units.formatWarming(changed.by)} {changed.by > 0 ? 'warmer' : 'cooler'}</b> in the top {units.formatDepth(UPPER)} of water
+              off {changed.line.name} between {between(changed.later.from, changed.later.to)} than at the same places
+              between {between(changed.earlier.from, changed.earlier.to)}.
+            </li>
+          )}
+        </ul>
+        <div className="small-only units-below"><UnitsSwitch /></div>
       </div>
 
       <PageMenu parts={parts} groups={places} place={place} onPlace={choosePlace} />
       <div className="wrap panels">
         <Group {...NOW} name={live ? NOW.name : 'What was measured'}>
+          {camerasHere.length > 0 && <Panel id="cameras" title="What the cameras see"><CameraPhotos cameras={camerasHere} place={place} /></Panel>}
           {station && place && (
             <Panel id="weather" title="Weather">
               <WeatherPanel stations={stations} station={station} place={place} measure={shownMeasure} when={inWords(weather.period)} live={weatherLive} time={measure ? time : undefined} onMeasure={setMeasure} />
@@ -263,9 +285,13 @@ function Conditions({ area }: { area: Area }) {
           {buoy && place && (
             <Panel id="buoys" title="Waves and water temperature">
               <BuoyPair buoys={buoysHere} buoy={buoy} when={inWords(buoys.period)} live={buoysLive} place={place} />
+              {mooring && (
+                <More id="chaba" label={<MooringLine mooring={mooring} />}>
+                  <MooringYear mooring={mooring} live={chaba.period.to === today} when={inWords(chaba.period)} chosen={chaba.period.preset !== PRESETS[0]!.id && lengthOf(chaba.period) < 365 ? chaba.period : null} />
+                </More>
+              )}
             </Panel>
           )}
-          {camerasHere.length > 0 && <Panel id="cameras" title="See the coast"><CameraLinks cameras={camerasHere} /></Panel>}
         </Group>
         {place && (week || swell) && (
           <Group {...AHEAD}>
@@ -279,25 +305,20 @@ function Conditions({ area }: { area: Area }) {
             {has('sst-since-1981') && <Panel id="since-1981" title="How warm the sea has been since 1981"><Later><SeaSince area={area} onMonth={months && toMonth} /></Later></Panel>}
           </Group>
         )}
-        {parts.includes(BELOW) && (
-          <Group {...BELOW}>
-            {(!water.data || lines.length > 0) && (
-              <Panel id="gliders" title="From the coast to deep water">
-                <Loadable loading={water.loading} error={water.error}>
-                  <GliderLines choices={choices} lineId={lineId} onLine={setLine} onPick={(id, choice) => setPicked((p) => ({ ...p, [id]: { ...p[id], ...choice } }))} />
-                </Loadable>
-              </Panel>
-            )}
-            {(mooring || (area === AREAS[0] && !chaba.data)) && (
-              <Panel id="chaba" title="At the Cha’Ba mooring">
-                <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} live={chaba.period.to === today} when={inWords(chaba.period)} chosen={chaba.period.preset !== PRESETS[0]!.id && lengthOf(chaba.period) < 365 ? chaba.period : null} />}</Loadable>
-              </Panel>
-            )}
+        {place && parts.includes(LIFE) && (
+          <Group {...LIFE} name="Ecosystem response">
+            <Later><Ecosystem area={area} place={place} layers={layers} onLayer={toLayer} /></Later>
           </Group>
         )}
-        <Panel id="next" title="What the dashboard will cover">
-          <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
-        </Panel>
+        {parts.includes(BELOW) && (
+          <Group {...BELOW}>
+            <Panel id="gliders" title="From the coast to deep water">
+              <Loadable loading={water.loading} error={water.error}>
+                <GliderLines choices={choices} lineId={lineId} onLine={setLine} onPick={(id, choice) => setPicked((p) => ({ ...p, [id]: { ...p[id], ...choice } }))} />
+              </Loadable>
+            </Panel>
+          </Group>
+        )}
       </div>
     </>
   );

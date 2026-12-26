@@ -23,14 +23,14 @@ out in the visitor's browser.
 
 - **Sentences come from the data.** The headline and the facts beside it are chosen by `analysis.ts`. Never type a
   number or a date into the page.
-- **"Above" at a tide gauge means above the predicted tide.** Only the two map layers have a normal to compare with, and
+- **"Above" at a tide gauge means above the predicted tide.** Only the map layers and the ecosystem part have a normal to compare with, and
   the page names it wherever it says "normal". Nothing on the page says how rare a reading is.
 - **Old data is dated.** Gauges silent for two days are left out of the headline. Every panel shows its newest reading.
 - **One color, one meaning.** Crimson and blue are water level against the prediction. The purple to yellow scale is
   temperature, on the same limits everywhere, so any two pictures can be compared.
 - **The map never traps the page.** The wheel and one finger still scroll. Dragging moves the map, Shift or the right
-  button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under the
-  map: change that list in `CoastView.tsx` whenever they change in `scene.ts`.
+  button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under
+  "How to move the map": change that list in `CoastView.tsx` whenever they change in `scene.ts`.
 - **Only a playing video is called live.** The readings beside it are collected once a day, so they carry their time. A
   camera that sends nothing says so. Phones play one camera at a time, and a video off the screen stops loading.
 - **The page works without the 3D view.** It loads separately, and everything on it is also in a chart or table.
@@ -43,16 +43,25 @@ An area is offered once at least three tide gauges stand in it, so a new one app
 holds every area's readings from the start, so switching waits for nothing but the map of the day, which it asks for
 with `?box=`. Areas overlap a little: an instrument near an edge shows in both.
 
-## One place, four parts
+## One place, five parts
 
 The visitor chooses one place, on the map, in the strip or in the menu, and every panel reads the instrument nearest to
 it that has something to say (`nearestTo` in `place.ts`). The panel names that instrument and how far away it is
 (`panels/Whose.tsx`), so never give a panel a picker of its own. The place is kept in the address as `?at=`. Without one
 it is the gauge that stands highest above the prediction.
 
-Below the map the page answers four questions, in this order: right now, the days ahead, the long view, under the
-surface. A new panel goes into one of them (`Group` in `Home.tsx`), and a part with nothing in it leaves the menu too.
+Below the map the page answers five questions, in this order: right now, the days ahead, the long view, what it does to
+life in the sea, under the surface. A new panel goes into one of them (`Group` in `Home.tsx`), and a part with nothing in it leaves the menu too.
 Forecasts are always about today, whatever period is chosen.
+
+Each panel shows its main number and one chart. Further charts, the table and the source are inside `More.tsx`, which is
+only built once it is opened, so its label must say what is there. A link to its id opens it. The number that a panel
+opens with carries the time it was read, so nobody has to open the rest to know how old it is.
+
+Above the map stand only the warnings, the headline and the choice of measure. On a phone what the headline rests on and
+the units go below the map. Keep it so: a phone should show the map on its first screen.
+
+The cameras show the newest saved photo of the four nearest to the place (`panels/CameraPhotos.tsx`).
 
 ## The period
 
@@ -85,6 +94,14 @@ way to write it and a line color there.
 - The buoy that floats at the Cha'Ba mooring is drawn with it, as one mark.
 - **Warnings are never said to be absent unless the list is under 30 minutes old.** When it is older, the page gives
   its time. The page asks again every ten minutes while it is looked at.
+
+- **A warning is never left out.** Each kind is one card (`cardOf` in `weather.ts`), those at the chosen place first,
+  and its areas are listed by the hours they share. Only the outer edges of a zone are known, so the page says "at or near" the place,
+  and a warning that nobody could place counts as near. On the map a mark stands in the middle of each zone.
+
+## Playing
+
+Whatever plays uses `Player.tsx`, which has the button and the speeds. One speed holds for the whole site and is kept in the browser.
 
 ## The seafloor
 
@@ -134,9 +151,27 @@ holds them, are at the top of `handlers/wave_sessions.py`.
 opens with the temperature map. Color scales end at 6 °C and 0.5 m, wide enough for the days seen so far. A layer measured in metres also lifts the sea surface, on the same scale
 as the tide gauge columns. The day shown follows the time slider.
 
-Two layers have days of their own, and bring a slider for them (`coast/LayerTime.tsx`): sea temperature by month since
-1981, and the wave forecast. The page's period does not move them. The wave forecast is a height and not a difference,
+Three layers have days of their own, and bring a slider for them (`coast/LayerTime.tsx`): sea temperature by month since
+1981, plankton by month since 2003, and the wave forecast. The page's period does not move them. The wave forecast is a height and not a difference,
 so it has its own colors, from zero up, and does not lift the sea.
+
+Plankton is green above normal and purple below, on a scale that opens up the small values, because a few blooms are
+many times larger than the rest. The toxic algae layer is only offered in the California areas, because the model stops
+at 43 N.
+
+## Ecosystem
+
+`panels/Ecosystem.tsx` goes from wind to whales: how strongly deep water rose, whether plankton followed, toxic algae,
+and what is known to follow for marine life. It always shows its whole record, whatever period is chosen.
+
+- "Usual" is the middle third of the seasons on record: 1991 to 2020 for upwelling, every year since 2003 for plankton.
+- The verdict is about April to September, when upwelling feeds the coast. It gives its dates, because NOAA's index can
+  end weeks or months ago. Plankton is left out of it when the season has too few maps.
+- **Never say that shellfish are safe, and never copy a closure onto the page.** Link the state's own list. A copy that is
+  hours old could make someone ill.
+- **A claim about animals needs a published source, linked beside it.** The data here does not count fish.
+- The toxic algae number is the chance that algae cells hold the toxin. The model's other number, toxin in the water, is
+  high all year and says little.
 
 ## Records that go back further than the period
 

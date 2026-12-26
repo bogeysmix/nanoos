@@ -11,6 +11,8 @@ export function size(bytes: number): string {
 }
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+/** "1,204 photos, 3 of them hidden" */
+export const photos = (all: number, hidden = 0) => count(all, 'photo') + (hidden ? `, ${hidden.toLocaleString()} of them hidden` : '');
 export const short = (n: number) => n.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 /** The data's own days are UTC, whatever clock the reader has. */
 export const day = (at: string | number) => new Date(at).toLocaleDateString(undefined, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });

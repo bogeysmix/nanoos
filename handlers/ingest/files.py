@@ -53,7 +53,10 @@ class LocalFiles:
 
     def entries(self, prefix):
         """The same, with the size of each file and when it was written."""
-        found = ((path.relative_to(self.root).as_posix(), path.stat()) for path in self.root.rglob("*") if path.is_file())
+        if ".." in prefix.split("/"):
+            return []  # as in S3, where it is only a name and leads nowhere
+        folder = self.root / prefix.rpartition("/")[0]
+        found = ((path.relative_to(self.root).as_posix(), path.stat()) for path in folder.rglob("*") if path.is_file())
         return [_entry(key, stat.st_size, datetime.fromtimestamp(stat.st_mtime, timezone.utc))
                 for key, stat in sorted(found) if key.startswith(prefix)]
 

@@ -414,6 +414,8 @@ export interface InventoryItem {
   since?: string | null;
   until?: string | null;
   readings?: number;
+  photos?: number;
+  hidden?: number;
 }
 
 export interface InventorySource {
@@ -425,6 +427,8 @@ export interface InventorySource {
   until: string | null;
   mapDays: number;
   readings: number;
+  photos: number;
+  hidden: number;
   items: InventoryItem[];
   places: string[];
 }
@@ -540,6 +544,8 @@ export interface NetworkNode {
   until?: string | null;
   readings?: number;
   mapDays?: number;
+  photos?: number;
+  hidden?: number;
   bytes?: number;
   file?: string | null;
   url?: string | null;
@@ -584,7 +590,7 @@ export interface OpenFile {
   key: string;
   bytes: number;
   modified: string;
-  kind: "table" | "json" | "text" | "none";
+  kind: "table" | "json" | "text" | "image" | "none";
   columns?: string[];
   rows?: string[][];
   first?: number;
@@ -592,6 +598,8 @@ export interface OpenFile {
   value?: unknown;
   text?: string;
   cut?: boolean;
+  url?: string;
+  hidden?: boolean;
 }
 
 export interface PastCamera {
@@ -647,6 +655,36 @@ export interface PlaceForecast {
   firstDataAt: string;
   latest: ForecastLatest;
   periods: ForecastPeriod[];
+}
+
+export interface PlanktonLatest {
+  anomaly: number;
+  above: number;
+}
+
+/** `anomaly` is the median near the shore, mg of chlorophyll per cubic metre. `above` is the share above normal. */
+export interface PlanktonMonth {
+  month: string;
+  anomaly: number;
+  above: number;
+}
+
+export interface PlanktonPanel {
+  id: string;
+  generatedAt: string;
+  items: PlanktonStretch[];
+}
+
+export interface PlanktonStretch {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  south: number;
+  north: number;
+  latest: PlanktonLatest;
+  months: PlanktonMonth[];
 }
 
 /** One tile in the hall of fame (handlers/publications.py). */
@@ -921,6 +959,50 @@ export interface Turn {
   tokensIn?: number;
   tokensOut?: number;
   revision: number;
+}
+
+/** `against` is "usual" inside the middle third of the 1991 to 2020 seasons. */
+export interface UpwellingLatest {
+  season: number;
+  normalSeason: number;
+  against: "stronger" | "usual" | "weaker";
+}
+
+/** Square metres a second: above zero deep water rises, below zero surface water is pushed down. */
+export interface UpwellingMonth {
+  month: string;
+  upwelling: number;
+  normal: number;
+  days: number;
+}
+
+export interface UpwellingPanel {
+  id: string;
+  generatedAt: string;
+  items: UpwellingStretch[];
+}
+
+export interface UpwellingSeason {
+  year: number;
+  upwelling: number;
+}
+
+/** Every season runs from April 1 to the same day of the year, which is the one in `seasonTo`. */
+export interface UpwellingStretch {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  south: number;
+  north: number;
+  latitudes: number[];
+  firstDataAt: string;
+  latest: UpwellingLatest;
+  seasonFrom: string;
+  seasonTo: string;
+  months: UpwellingMonth[];
+  seasons: UpwellingSeason[];
 }
 
 export interface User {

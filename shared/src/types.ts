@@ -6,7 +6,7 @@ export type { DashboardData, DataCatalog, DataSource, DataTable, IngestRunList, 
 export type { CameraDesk, CameraMonths, CameraState, CameraPatch, Comparison, ComparisonList, MonthForAdmins, MonthOfPhotos, NewComparison, PastPhotos, Photo, Shift, Tone } from './api-types';
 export type { Buoy, BuoyPanel, Camera, CameraList, Catalog, MapField, MapLayer, MapLayerList } from './api-types';
 export type { Todo, TodoList } from './api-types';
-export type { CoastalWarning, FloodPanel, ForecastPanel, PlaceForecast, SeaPanel, SeaStretch, WaveForecastPanel, WarningPanel, WeatherPanel, WeatherStation } from './api-types';
+export type { CoastalWarning, FloodPanel, ForecastPanel, PlaceForecast, PlanktonMonth, PlanktonPanel, SeaPanel, SeaStretch, UpwellingPanel, UpwellingStretch, WaveForecastPanel, WarningPanel, WarningZone, WeatherPanel, WeatherStation } from './api-types';
 export type { FileFolder, FileLink, FolderEntry, Inventory, InventoryItem, InventorySource, OpenFile } from './api-types';
 export type { Network, NetworkLink, NetworkNode } from './api-types';
 export type { FeatureRequest, FeatureRequestList } from './api-types';

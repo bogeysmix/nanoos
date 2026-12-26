@@ -12,10 +12,10 @@ import pytest
 from PIL import Image
 
 from handlers import public_api
-from handlers.ingest import (buoys, chaba, fetch, flood_days, forecast, gliders, grib, history, maps, oisst, run,
-                             tide_gauges, timebins, warnings, waves, weather)
+from handlers.ingest import (buoys, chaba, chlorophyll, fetch, flood_days, forecast, gliders, grib, history, maps, oisst, run,
+                             tide_gauges, timebins, upwelling, warnings, waves, weather)
 from handlers.ingest.catalog import CATALOG
-from handlers.ingest.files import LocalFiles, history_key, read_json, read_panel
+from handlers.ingest.files import LocalFiles, history_key, panel_key, read_json, read_panel
 
 NOW = datetime(2026, 12, 25, 23, 18, tzinfo=timezone.utc)
 
@@ -624,6 +624,82 @@ def test_months_since_1981_are_averaged_and_only_missing_ones_are_read(monkeypat
     assert len(read_panel(files, oisst.PANEL)["items"][0]["months"]) == 4  # the earlier months are still there
 
 
+# ---------- What feeds the coast ----------
+def cuti(until, value):
+    """A pretend index: `value` gives a day's number at one latitude."""
+    day, rows = datetime(1988, 1, 1), []
+    while day <= until:
+        rows += [f"{day:%Y-%m-%d}T00:00:00Z,{latitude}.0,{value(day, latitude)}" for latitude in range(31, 48)]
+        day += timedelta(days=1)
+    return "\n".join(["time,latitude,CUTI", "UTC,degrees_north,m2 s-1", *rows, ""]).encode()
+
+
+def test_a_season_of_upwelling_is_compared_up_to_the_same_day(files):
+    # 1.0 each day, 2.0 in 2026, and a surge every late September that a season still under way must not be held against.
+    body = cuti(datetime(2026, 7, 31), lambda day, latitude: "NaN" if latitude == 46 else
+                9 if (day.month, day.day) > (9, 20) else 2 if day.year == 2026 else 1)
+    kept, asked = [], []
+    items = [build() for _, build in upwelling.collect(NOW, lambda *a: kept.append(a), get=lambda url: asked.append(url) or body)]
+    assert len(asked) == len(kept) == 1  # one answer holds every stretch
+    oregon = next(item for item in items if item["id"] == "oregon")
+    assert oregon["latitudes"] == [42.0, 43.0, 44.0, 45.0] and items[-1]["latitudes"] == [47.0]
+    assert (oregon["seasonFrom"], oregon["seasonTo"]) == ("2026-04-01", "2026-07-31")
+    assert oregon["latest"] == {"season": 2, "normalSeason": 1, "against": "stronger"}
+    assert oregon["months"][-1] == {"month": "2026-07", "upwelling": 2, "normal": 1, "days": 31}
+
+
+def test_early_in_the_year_the_last_whole_season_is_shown():
+    body = cuti(datetime(2026, 4, 20), lambda day, latitude: 0.5 if day.year == 2025 else 1 + day.year % 3 / 10)
+    item = next(upwelling.collect(NOW, lambda *a: None, get=lambda url: body))[1]()
+    assert (item["seasonFrom"], item["seasonTo"], item["latest"]["against"]) == ("2025-04-01", "2025-09-30", "weaker")
+    with pytest.raises(fetch.SourceError):
+        next(upwelling.collect(NOW, lambda *a: None, get=lambda url: b"<html>moved"))[1]()
+
+
+def test_plankton_maps_are_kept_by_month_and_read_near_the_shore(monkeypatch, files):
+    monkeypatch.setattr(chlorophyll, "WIDTH", 4)
+    monkeypatch.setattr(chlorophyll, "CELLS_FROM_SHORE", 2)
+    monkeypatch.setattr(chlorophyll, "CLOUDLESS", "2026-09-01")
+    asked = []
+
+    def get(url):
+        if url.endswith("csv?time"):
+            return b"time\nUTC\n2026-07-16T00:00:00Z\n2026-09-16T00:00:00Z\n2026-10-16T00:00:00Z\n"
+        asked.append(urllib.parse.unquote(url).split("[(")[1][:7])
+        rows = [f"{asked[-1]}-16T00:00:00Z,0.0,{chlorophyll.SOUTH + row * chlorophyll.STEP},{228 + column * chlorophyll.STEP},{value}"
+                for row in range(chlorophyll.HEIGHT) for column, value in enumerate((-9, "NaN" if asked[-1] == "2026-10" and row % 4 else 0.5, -0.1, "NaN"))]
+        return "\n".join([f"time,altitude,latitude,longitude,{chlorophyll.VARIABLE}", "UTC,m,,,", *rows, ""]).encode()
+
+    assert chlorophyll.update_maps(files, NOW, lambda *a: None, get=get) == (["2026-09-01", "2026-10-01"], {})
+    october = read_panel(files, chlorophyll.PANEL)["items"][0]["months"][-1]
+    assert october["month"] == "2026-10" and october["anomaly"] == -0.1  # a hole left by cloud is not the shore
+    asked.clear()
+    assert chlorophyll.update_maps(files, NOW, lambda *a: None, True, get)[0] == ["2026-07-01", "2026-09-01", "2026-10-01"]
+    assert asked == ["2026-10", "2026-09", "2026-07"]
+    assert read_json(files, maps.map_key(chlorophyll.MAP.ID, "2026-07-01"))["values"][:4] == [-9, 0.5, -0.1, None]
+    oregon = next(item for item in read_panel(files, chlorophyll.PANEL)["items"] if item["id"] == "oregon")
+    assert oregon["months"][0] == {"month": "2026-07", "anomaly": 0.2, "above": 0.5} and len(oregon["months"]) == 3
+    files.delete(panel_key(chlorophyll.PANEL))  # a run cut short keeps its maps but not its panel
+    asked.clear()
+    assert len(chlorophyll.update_maps(files, NOW, lambda *a: None, True, get)[0]) == 3 and asked == ["2026-10", "2026-09"]
+    assert maps.describe(files, chlorophyll.MAP, NOW)["newestDataAt"] == "2026-10-01T00:00:00Z"
+
+
+def test_a_server_that_counts_longitude_eastward_is_asked_its_way(files):
+    layer = maps.Layer("toxic-algae", "t", "chance", "s", "", "sla", 40, 41, -125, -124, 1, 1, 2, LIVE, eastward=True, starts="2026-12-20T12:00:00Z")
+    asked = []
+
+    def get(url):
+        asked.append(urllib.parse.unquote(url))
+        return grid({"live": ["2026-12-24"]}, [])(url).replace(b"-125", b"235").replace(b"-124", b"236")
+
+    assert maps.update(layer, files, NOW, lambda *a: None, get=get) == (["2026-12-24"], {})
+    assert "[(235):1:(236)]" in asked[-1]
+    maps.update(layer, files, NOW, lambda *a: None, True, get)
+    assert any("time[(2026-12-20T12:00:00Z):(last)]" in url for url in asked)  # and never for what it does not have
+    assert read_json(files, maps.map_key("toxic-algae", "2026-12-24"))["west"] == -125
+
+
 # ---------- Reading the servers ----------
 def http_error(code, body=b"busy"):
     return urllib.error.HTTPError("https://x", code, "x", {}, io.BytesIO(body))
@@ -694,7 +770,7 @@ def test_one_stretch_of_coast_loads_without_the_rest(call, monkeypatch, store, f
 
 
 def test_every_source_is_in_the_catalog_with_its_real_fields(call):
-    assert sorted(entry["id"] for entry in CATALOG) == sorted([*run.SOURCES, oisst.PANEL])  # drawn along with its maps
+    assert sorted(entry["id"] for entry in CATALOG) == sorted([*run.SOURCES, oisst.PANEL, chlorophyll.PANEL])  # drawn along with their maps
     assert {entry["id"] for entry in CATALOG if entry["kind"] == "map"} == set(run.LAYERS)
     assert call(None, "GET", "/public/catalog")[1]["datasets"][0]["caveats"]
 

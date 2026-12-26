@@ -1,7 +1,7 @@
 // The map layers the API serves: /public/maps lists them, /public/maps/{layer}/{date} is one day.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type MapField, type MapLayer, type MapLayerList } from '@nanoos/shared';
-import { WAVES, waveColor } from '../colors';
+import { differenceColor, PLANKTON, planktonColor, toxicColor, WAVES, waveColor } from '../colors';
 import type { Units } from '../units';
 import type { Box } from './areas';
 
@@ -17,8 +17,10 @@ export function useMapLayers(): MapLayer[] {
 }
 
 /** Plain names for the layers we know. */
-const NAMES: Record<string, string> = { 'sst-anomaly': 'Temperature, against normal', 'ssh-anomaly': 'Height, against normal', 'sst-anomaly-monthly': 'Temperature, by month', 'wave-height-forecast': 'Wave height, forecast' };
-const NOTES: Record<string, string> = { 'wave-height-forecast': 'It shows the highest waves of each day, and is much less certain after a week.', 'ssh-anomaly': 'It includes the usual rise and fall with the seasons.' };
+const NAMES: Record<string, string> = { 'sst-anomaly': 'Temperature, against normal', 'ssh-anomaly': 'Height, against normal', 'sst-anomaly-monthly': 'Temperature, by month', 'chlorophyll-anomaly-monthly': 'Plankton, by month', 'toxic-algae': 'Toxic algae, model estimate', 'wave-height-forecast': 'Wave height, forecast' };
+const NOTES: Record<string, string> = { 'wave-height-forecast': 'It shows the highest waves of each day, and is much less certain after a week.', 'ssh-anomaly': 'It includes the usual rise and fall with the seasons.',
+  'chlorophyll-anomaly-monthly': 'Satellites read it from the color of the water. It is experimental, and least certain in cloudy winter months.',
+  'toxic-algae': 'It is the chance that algae hold the toxin domoic acid. It is experimental, and never a sign that shellfish are safe to eat.' };
 export const noteOn = (layer: MapLayer) => NOTES[layer.id] ?? '';
 export const nameOf = (layer: MapLayer) => NAMES[layer.id] ?? layer.title;
 
@@ -73,12 +75,18 @@ export function useField(layer: MapLayer | undefined, date: string | undefined, 
 }
 
 /** Where the color scale ends. Fixed for each kind of layer, so one day can be compared with another. */
-export const limitOf = (layer: MapLayer) => (layer.id === 'wave-height-forecast' ? WAVES[1] : layer.unit === 'degC' ? 6 : layer.unit === 'm' ? 0.5 : 1);
+export const limitOf = (layer: MapLayer) => (layer.id === 'wave-height-forecast' ? WAVES[1] : layer.unit === 'degC' ? 6 : layer.unit === 'm' ? 0.5 : layer.unit === 'mg/m3' ? PLANKTON : 1);
 
-/** Its colors, when its values are not differences from normal. */
-export const colorOf = (layer: MapLayer) => (layer.baseline ? null : waveColor);
+/** Its values are not differences from normal, so they start at zero. */
+export const isPlain = (layer: MapLayer) => !layer.baseline;
+
+/** Its own colors. null: the blue and crimson of any difference. */
+export const colorOf = (layer: MapLayer) => (layer.unit === 'mg/m3' ? planktonColor : layer.unit === 'chance' ? toxicColor : isPlain(layer) ? waveColor : null);
+export const paintOf = (layer: MapLayer) => colorOf(layer) ?? differenceColor(limitOf(layer));
 
 export function formatValue(value: number, unit: string, units: Units, plain = false): string {
+  if (unit === 'chance') return `${Math.round(value * 100)}%`;
+  if (unit === 'mg/m3') return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)} mg/m³`;
   if (plain) return units.formatWave(value);
   if (unit === 'm') return units.formatDifference(value);
   if (unit === 'degC') return `${value > 0 ? '+' : value < 0 ? '−' : ''}${units.formatWarming(value)}`;

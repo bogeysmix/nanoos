@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link } from 'react-router';
-import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge } from '@nanoos/shared';
+import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge, WarningZone } from '@nanoos/shared';
 import { DAY, valueAround, type Crossing, type Placed } from '../analysis';
-import { css, differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
+import { css, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
 import { day, monthAndYear, useUnits } from '../units';
 import { inside, type Area } from './areas';
 import { BLOCKS, LEVEL } from './geo';
 import type { Measure, Now } from '../weather';
 import { LayerTime } from './LayerTime';
-import { colorOf, dateFor, formatValue, limitOf, nameOf, noteOn, opensAt, ownTime, useField, valueAt } from './layers';
+import { colorOf, dateFor, formatValue, isPlain, limitOf, nameOf, noteOn, opensAt, ownTime, paintOf, useField, valueAt } from './layers';
 import type { CoastScene, Project, View } from './scene';
 
 export interface GliderShown { line: GliderLine; crossing: Crossing | undefined }
@@ -31,6 +31,9 @@ interface Props {
   hourIndex: number;
   /** The weather, when it is what the map shows. It takes the place of what the instruments in the water say. */
   weather: { measure: Measure; readings: Now[]; selected: string; onSelect: (station: string) => void } | null;
+  /** A kind of weather warning, and the middle of each zone it covers here. */
+  warned: { name: string; zones: WarningZone[]; all: number } | null;
+  onUnwarn: () => void;
   selected: string;
   onSelect: (gauge: string) => void;
   onGlider: (line: string) => void;
@@ -50,7 +53,7 @@ const START = { gauges: true, gliders: true, mooring: true, buoys: true, cameras
 type Shown = typeof START;
 const placed = (line: GliderLine) => line.columns.filter((c): c is Placed => c.lat !== null && c.lon !== null);
 
-export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cameras, layers, surface: onSea, onSurface, ahead, time, hourIndex, weather, selected, onSelect, onGlider, onBuoy }: Props) {
+export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cameras, layers, surface: onSea, onSurface, ahead, time, hourIndex, weather, warned, onUnwarn, selected, onSelect, onGlider, onBuoy }: Props) {
   const units = useUnits();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -63,6 +66,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   const layer = layers.find((l) => l.id === onSea.layer);
   const own = !!layer && ownTime(layer);
   const color = layer ? colorOf(layer) : null;
+  const plain = !!layer && isPlain(layer);
   const setLayer = (id: string) => onSurface({ layer: id });
   const start = useRef(area);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -74,7 +78,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   // Two cameras on one roof are one mark.
   const spots = cameras.filter((c, i) => onMap(c) && cameras.findIndex((o) => o.lat === c.lat && o.lon === c.lon) === i);
   // A map of heights lifts the sea, and what floats on it goes up with it.
-  const swell = (lon: number, lat: number) => (field?.unit === 'm' && !color ? (valueAt(field, lon, lat) ?? 0) * LEVEL : 0);
+  const swell = (lon: number, lat: number) => (field?.unit === 'm' && !plain ? (valueAt(field, lon, lat) ?? 0) * LEVEL : 0);
   // The buoy at the mooring is the mooring's own: one mark for both.
   const surface = mooring && on.mooring ? buoys.find((b) => Math.hypot(b.lat - mooring.lat, b.lon - mooring.lon) < 0.03) : undefined;
   const hidden = useRef<HTMLParagraphElement>(null);
@@ -84,6 +88,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   place.current = (project) => {
     const items: Item[] = [
       ...(weather ? weather.readings : []).map(({ station: s, value, from }) => ({ id: s.id, lon: s.lon, lat: s.lat, y: 0, rank: s.id === weather!.selected ? 9999 : weather!.measure.notable(value), many: true, from })),
+      ...(warned?.zones ?? []).map((z) => ({ id: `zone-${z.id}`, lon: z.lon, lat: z.lat, y: 0, rank: 99999 })),
       ...(on.gauges && !weather ? gauges : []).map((g, i) => ({ id: g.id, lon: g.lon, lat: g.lat, y: (values[i] ?? 0) * LEVEL, rank: g.id === selected ? 9 : Math.abs(values[i] ?? 0) })),
       ...(on.gliders ? gliders : []).flatMap(({ line, crossing }) => {
         const end = crossing?.columns.reduce((a, b) => (b.lon < a.lon ? b : a));
@@ -170,7 +175,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   useEffect(() => {
     scene?.setColumns(gauges.map((g, i) => ({ id: g.id, lon: g.lon, lat: g.lat, value: values[i] ?? null })));
   }, [scene, gauges, hourIndex]);
-  useEffect(() => scene?.draw(), [scene, selected, units, on, weather]);
+  useEffect(() => scene?.draw(), [scene, selected, units, on, weather, warned]);
   useEffect(() => {
     scene?.setMooring(mooring ?? null);
   }, [scene, mooring]);
@@ -239,6 +244,11 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
                 <span><b>{weather.measure.format(units, value)}</b> <em>{s.name}</em></span>
               </button>
             ))}
+            {scene && warned?.zones.map((z) => (
+              <span key={z.id} ref={keep(`zone-${z.id}`)} className="mark mark-warning">
+                <svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 1 19 17H1Z" /><path d="M10 7v4.5M10 13.4v1.6" /></svg><span>{z.name}</span>
+              </span>
+            ))}
             {scene && !weather && on.gauges && gauges.map((g, i) => (
               <button key={g.id} type="button" ref={keep(g.id)} className="mark" aria-pressed={g.id === selected} onClick={() => onSelect(g.id)}
                 style={{ '--mark': `rgb(${levelColor(values[i] ?? 0).map(Math.round).join(' ')})` } as React.CSSProperties}>
@@ -266,12 +276,18 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
                 <i /><span>{mooring.name} {surface && (surface.warm !== null || surface.waves !== null) ? <b>{said(surface)}</b> : <small>last good {day(mooring.newestDataAt)}</small>}</span>
               </a>
             )}
+            {warned && (
+              <p className="warned" role="status">
+                <span><b>{warned.name}</b> A mark stands in the middle of each area{warned.all > warned.zones.length && `. ${warned.all - warned.zones.length} more lie outside this map`}.</span>
+                <button type="button" onClick={onUnwarn}>Remove</button>
+              </p>
+            )}
             <div className="readout" aria-hidden="true">
               {probe ? (
                 <>
                   <span>{probe.lat.toFixed(2)}°N&ensp;{(-probe.lon).toFixed(2)}°W</span>
                   {probe.metres < 0 ? `Seafloor ${units.formatDepth(-probe.metres)} down` : `Land, ${units.formatDepth(probe.metres)} high`}
-                  {layer && seaValue !== null && <b>{nameOf(layer)}: {formatValue(seaValue, layer.unit, units, !!color)}</b>}
+                  {layer && seaValue !== null && <b>{nameOf(layer)}: {formatValue(seaValue, layer.unit, units, plain)}</b>}
                 </>
               ) : <span><span className="with-mouse">Point at</span><span className="with-touch">Tap</span> the sea to read it.</span>}
             </div>
@@ -320,15 +336,18 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
       {!failed && (
         <div className="coast-bar">
           <p className="coast-more" ref={hidden} />
-          <div className="controls" id="coast-keys">
-            <p className="with-mouse"><b>Move</b> Drag, or {ARROWS}</p>
-            <p className="with-mouse"><b>Turn</b> Right-drag, <kbd>Shift</kbd> and drag, or <kbd>Shift</kbd> {ARROWS}</p>
-            <p className="with-mouse"><b>Zoom</b> Pinch, <kbd>Ctrl</kbd> and scroll, or <kbd>+</kbd> <kbd>−</kbd></p>
-            <p className="with-mouse"><b>Views</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></p>
-            <p className="with-mouse">Click the map before using keys.</p>
-            <p className="with-touch"><b>Move and zoom</b> Two fingers</p>
-            <p className="with-touch"><b>Turn</b> One finger, sideways</p>
-          </div>
+          <details className="how">
+            <summary>How to move the map</summary>
+            <div className="controls" id="coast-keys">
+              <p className="with-mouse"><b>Move</b> Drag, or {ARROWS}</p>
+              <p className="with-mouse"><b>Turn</b> Right-drag, <kbd>Shift</kbd> and drag, or <kbd>Shift</kbd> {ARROWS}</p>
+              <p className="with-mouse"><b>Zoom</b> Pinch, <kbd>Ctrl</kbd> and scroll, or <kbd>+</kbd> <kbd>−</kbd></p>
+              <p className="with-mouse"><b>Views</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></p>
+              <p className="with-mouse">Click the map before using keys.</p>
+              <p className="with-touch"><b>Move and zoom</b> Two fingers</p>
+              <p className="with-touch"><b>Turn</b> One finger, sideways</p>
+            </div>
+          </details>
           <div className="switch" role="group" aria-label="View">
             {VIEWS.map(({ id, label }) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => look(id)}>{label}</button>
@@ -336,8 +355,8 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
           </div>
           {layer && (
             <>
-              {color ? <Legend title={nameOf(layer)} background={gradient(color, 0, limitOf(layer))} ends={[0, limitOf(layer)].map((v) => formatValue(v, layer.unit, units, true))} /> : (
-                <Legend title={nameOf(layer)} background={gradient(differenceColor(limitOf(layer)), -limitOf(layer), limitOf(layer))}
+              {plain ? <Legend title={nameOf(layer)} background={gradient(paintOf(layer), 0, limitOf(layer))} ends={[0, limitOf(layer)].map((v) => formatValue(v, layer.unit, units, true))} /> : (
+                <Legend title={nameOf(layer)} background={gradient(paintOf(layer), -limitOf(layer), limitOf(layer))}
                   ends={[-limitOf(layer), 0, limitOf(layer)].map((v) => (v ? formatValue(v, layer.unit, units) : 'normal'))} />
               )}
               {own && <LayerTime key={layer.id} layer={layer} date={onSea.date ?? opensAt(layer, Date.now())} onDate={(date) => onSurface({ layer: layer.id, date })} />}

@@ -17,14 +17,15 @@ export function MeasureSwitch({ chosen, onChoose, ocean, label }: { chosen: Meas
 }
 
 /** Over the map: the choice, and what its colors mean. */
-export function MeasureBar({ chosen, onChoose, children }: { chosen: Measure | null; onChoose: (measure: Measure | null) => void; /** Said while the ocean is shown. */ children: ReactNode }) {
+export function MeasureBar({ chosen, onChoose, children }: { chosen: Measure | null; onChoose: (measure: Measure | null) => void; children: ReactNode }) {
   const units = useUnits();
   return (
     <div className="measure-bar">
       <MeasureSwitch chosen={chosen} onChoose={onChoose} ocean label="What the map shows" />
       {chosen ? (
         <Legend title={chosen.name} background={gradient(chosen.color, ...chosen.scale)} ends={chosen.scale.map((v) => chosen.format(units, v))} />
-      ) : <p>{children}</p>}
+      ) : null}
+      {children}
     </div>
   );
 }

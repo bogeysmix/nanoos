@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { daily, timeAt, type Listed } from '../analysis';
 import { dateMarks, day, hour } from '../units';
+import { Player, useSpeed } from '../Player';
 import { useWidth } from './useWidth';
 
 /** One place, with a value for each step of the clock. */
@@ -31,17 +32,29 @@ export function CoastStrip({ rows, clock, color, format, hourIndex, last, onHour
   }, [rows, color]);
 
   // Playing: a month hour by hour in about twenty seconds, anything longer in about 120 pictures, so its maps can keep up.
+  // Faster takes longer steps and not quicker ones, for the same reason.
+  const speed = useSpeed();
   const long = byDay || hours > 24 * 45;
   const position = useRef(hourIndex);
   position.current = hourIndex;
   useEffect(() => {
     if (!playing) return;
+    const every = long ? 230 / Math.min(speed, 1) : 80;
+    const step = (long ? (hours / 120) * Math.max(speed, 1) : 3 * speed) / every;
+    // By the clock, so that a phone that draws slowly still plays at the speed that was chosen.
+    let [before, due] = [performance.now(), 0];
     const timer = setInterval(() => {
+      const now = performance.now();
+      due += Math.min(now - before, 500) * step;
+      before = now;
       if (position.current >= last) setPlaying(false);
-      else onHour(Math.min(position.current + (long ? Math.ceil(hours / 120) : 3), last));
-    }, long ? 230 : 80);
+      else if (due >= 1) {
+        onHour(Math.min(position.current + Math.floor(due), last));
+        due %= 1;
+      }
+    }, every);
     return () => clearInterval(timer);
-  }, [playing, last, onHour, long, hours]);
+  }, [playing, last, onHour, long, hours, speed]);
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     if (e.type === 'pointermove' && !e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -56,18 +69,15 @@ export function CoastStrip({ rows, clock, color, format, hourIndex, last, onHour
   };
   const first = Math.min(...rows.map((r) => r.values.findIndex((v) => v !== null)).filter((i) => i >= 0));
   const left = `${(hourIndex / Math.max(hours - 1, 1)) * 100}%`;
-  const ticks = dateMarks(start, end, Math.max(width / 90, 2)).map((m) => ({ ...m, left: (m.at - start) / (end - start || 1) })).filter((m) => m.left > 0.03 && m.left < 0.97);
+  const ticks = dateMarks(start, end, Math.max(width / 65, 2)).map((m) => ({ ...m, left: (m.at - start) / (end - start || 1) })).filter((m) => m.left > 0.03 && m.left < 0.97);
 
   return (
     <div className="strip">
       <div className="strip-controls">
-        <button type="button" className="play" onClick={() => {
+        <Player playing={playing} onToggle={() => {
           if (!playing && hourIndex >= last) onHour(0);
           setPlaying(!playing);
-        }}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">{playing ? <path d="M3 2h4v12H3zM9 2h4v12H9z" /> : <path d="M3 1.5v13l11-6.5z" />}</svg>
-          {playing ? 'Pause' : 'Play'}
-        </button>
+        }} />
         <p aria-live="off"><b>{said}</b>{byDay ? ', the average of the day' : live && hourIndex >= last && ', the newest hour'}</p>
       </div>
       <div className="strip-grid" style={{ '--rows': rows.length, '--row': `${ROW}px`, '--gap': `${GAP}px` } as React.CSSProperties}>

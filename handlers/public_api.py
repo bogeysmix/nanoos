@@ -11,10 +11,11 @@ from datetime import datetime, timedelta, timezone
 from handlers.common.http import HttpError, Router
 from handlers.common.models import (BeatAnswer, Buoy, BuoyPanel, CameraList, CameraMonths, Catalog, ComparisonList, FloodPanel,
                                     ForecastPanel, GliderLine, GliderPanel, MapField, MapLayerList, MonthOfPhotos, Mooring,
-                                    MooringPanel, ReadingList, RunningSessions, SeaPanel, SectionList, SharedDashboard, TideGauge,
-                                    TideGaugePanel, WarningPanel, WaveBeat, WaveForecastPanel, WeatherPanel, WeatherStation)
+                                    MooringPanel, PlanktonPanel, ReadingList, RunningSessions, SeaPanel, SectionList, SharedDashboard,
+                                    TideGauge, TideGaugePanel, UpwellingPanel, WarningPanel, WaveBeat, WaveForecastPanel,
+                                    WeatherPanel, WeatherStation)
 from handlers import camera_photos, dashboards, wave_sessions
-from handlers.ingest import history, maps, oisst, waves
+from handlers.ingest import chlorophyll, history, maps, oisst, waves
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import coverage_key, get_files, history_key, panel_key, read_json
 from handlers.sections import SECTIONS
@@ -35,7 +36,7 @@ def list_readings(_principal, store, _params, _body, _query):
 
 
 def _layers():
-    return *maps.LAYERS, oisst.MAP, waves.MAP
+    return *maps.LAYERS, oisst.MAP, waves.MAP, chlorophyll.MAP
 
 
 def _stored(key):
@@ -165,6 +166,18 @@ def warnings(_principal, _store, _params, _body, query):
 def sea_since_1981(_principal, _store, _params, _body, _query):
     """Monthly sea surface temperature along four stretches of coast. ?box= does nothing here: there are only four."""
     return _stored(panel_key(oisst.PANEL))
+
+
+@router.route("GET", "/public/panels/upwelling", returns=UpwellingPanel)
+def upwelling(_principal, _store, _params, _body, _query):
+    """Upwelling by month and season since 1988, along four stretches of coast. ?box= does nothing here."""
+    return _stored(panel_key("upwelling"))
+
+
+@router.route("GET", "/public/panels/chlorophyll-since-2003", returns=PlanktonPanel)
+def plankton_since_2003(_principal, _store, _params, _body, _query):
+    """Monthly plankton against normal near the shore, along four stretches of coast. ?box= does nothing here."""
+    return _stored(panel_key(chlorophyll.PANEL))
 
 
 # ---------- One station over a longer time, in the same shape as its panel item ----------

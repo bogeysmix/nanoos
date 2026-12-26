@@ -470,7 +470,7 @@ export class CoastScene {
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
     this.sea.field.value = texture;
-    const paint = color ? (at: number) => color(Math.max(at, 0) * limit) : differenceColor(1);
+    const paint = color ? (at: number) => color(at * limit) : differenceColor(1);
     const ramp = new THREE.DataTexture(new Uint8Array(Array.from({ length: 256 }, (_, i) => [...paint(i / 127.5 - 1), 255]).flat()), 256, 1);
     ramp.minFilter = ramp.magFilter = THREE.LinearFilter;
     ramp.needsUpdate = true;
