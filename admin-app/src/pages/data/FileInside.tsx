@@ -32,6 +32,12 @@ export function FileInside({ path }: { path: string }) {
           )}
           {data.kind === 'json' && <Json root={data.value} at={params.get('at')} go={(at) => setParams(at.length ? { at: at.map(encodeURIComponent).join('/') } : {})} />}
           {data.kind === 'text' && <><pre className="inside-text">{data.text}</pre>{data.cut && <p className="muted">Only the beginning is shown. Download the file for the rest.</p>}</>}
+          {data.kind === 'image' && (
+            <>
+              {data.hidden && <p className="notice">Hidden from the public site. Only admins can see it here.</p>}
+              <img className="inside-photo" src={data.url} alt={`Photo ${path.slice(path.lastIndexOf('/') + 1)}`} />
+            </>
+          )}
           {data.kind === 'none' && <Empty>This file cannot be shown here. You can download it.</Empty>}
         </section>
       )}

@@ -4560,6 +4560,16 @@
             "default": 0,
             "title": "Readings",
             "type": "integer"
+          },
+          "photos": {
+            "default": 0,
+            "title": "Photos",
+            "type": "integer"
+          },
+          "hidden": {
+            "default": 0,
+            "title": "Hidden",
+            "type": "integer"
           }
         },
         "required": [
@@ -4618,6 +4628,14 @@
             "title": "Readings",
             "type": "integer"
           },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/InventoryItem"
@@ -4642,6 +4660,8 @@
           "until",
           "mapDays",
           "readings",
+          "photos",
+          "hidden",
           "items",
           "places"
         ],
@@ -5213,6 +5233,16 @@
             "title": "Mapdays",
             "type": "integer"
           },
+          "photos": {
+            "default": 0,
+            "title": "Photos",
+            "type": "integer"
+          },
+          "hidden": {
+            "default": 0,
+            "title": "Hidden",
+            "type": "integer"
+          },
           "bytes": {
             "default": 0,
             "title": "Bytes",
@@ -5499,6 +5529,7 @@
               "table",
               "json",
               "text",
+              "image",
               "none"
             ],
             "title": "Kind",
@@ -5545,6 +5576,16 @@
           "cut": {
             "default": false,
             "title": "Cut",
+            "type": "boolean"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
             "type": "boolean"
           }
         },

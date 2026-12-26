@@ -117,6 +117,10 @@ The one-year file of a glider line is counted back from its own newest dive.
 bucket: folders, files, and what is inside a file, with maps and time series drawn (`handlers/inventory.py`). Admins
 only, and it only reads. A download link lasts five minutes.
 
+Photos from the cameras are there by camera and month. Those an admin has hidden are in `photos-hidden/`, are counted as
+hidden, and say so when opened. A month of photos is listed once and remembered for ten minutes, because there are over
+a hundred thousand a year. The small copies and the bucket's own notes (`photos-small/`, `photo-settings/`) are left out.
+
 `How it connects` draws all of it as a network (`handlers/network.py`): who provides each source, its stations, what
 they measure, which stations of two sources stand within 40 km of each other, and which dashboards and public pages read
 them. Every link is worked out from the collected files, the public routes and the dashboards' own queries, so a new

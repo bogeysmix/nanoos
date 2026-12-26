@@ -19,6 +19,7 @@ def files(tmp_path, monkeypatch):
         monkeypatch.setattr(module, "get_files", lambda: held)
     monkeypatch.setattr(inventory, "_listing", None)
     monkeypatch.setattr(inventory, "_spans", {})
+    monkeypatch.setattr(inventory, "_months", {})
     monkeypatch.setattr(dashboards, "_warehouse", None)
     return held
 
@@ -94,3 +95,14 @@ def test_warnings_are_a_source_without_stations(files, read):
     nodes, _ = read()
     assert nodes["source/warnings"]["measures"] == ["weather"]
     assert not any(node.startswith("station/warnings/") for node in nodes)
+
+
+def test_cameras_carry_their_photos_and_every_provider(files, read):
+    files.write("photos/siuslaw/2026-12/20261225T2007.jpg", b"picture", "image/jpeg")
+    files.write("photos-hidden/siuslaw/2026-12/20261225T2107.jpg", b"picture", "image/jpeg")
+    files.write("photos/buoy-46029/2026-12/20261224T2010.jpg", b"picture", "image/jpeg")
+    nodes, links = read()
+    beach = nodes["station/cameras/siuslaw"]
+    assert (beach["photos"], beach["hidden"], beach["file"]) == (2, 1, "photos/siuslaw/")
+    assert nodes["source/cameras"]["photos"] == 3
+    assert {start for start, end in links if end == "source/cameras"} == {"provider/WebCOOS / NANOOS", "provider/NOAA National Data Buoy Center"}
