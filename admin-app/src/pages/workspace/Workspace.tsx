@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, ApiError, Button, ErrorNote, formatDateTime, Loadable, useFetch, type DashboardData, type Turn, type WorkspaceList, type WorkspaceView } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
+import { ShareButton } from '../share/ShareButton';
 import { Frame } from './Frame';
 import { running, TurnView } from './TurnView';
 
@@ -178,6 +179,7 @@ function Board({ space, mine, busy, change, path, onBroken, onAsk }: {
           <form onSubmit={rename}><input aria-label="Name of this workspace" value={title} maxLength={TITLE_LETTERS} autoFocus onChange={(e) => setTitle(e.target.value)} onBlur={rename} /></form>
         )}
         <div className="ws-bar-tools">
+          {mine && <ShareButton space={space} onChanged={(next) => change(async () => next)} />}
           {mine && title === null && <button type="button" className="ws-link" onClick={() => setTitle(space.title)}>Rename</button>}
           {mine && <button type="button" className="ws-link" onClick={() => change(() => api.patch<WorkspaceView>(path, { archived: !space.archived }))}>{space.archived ? 'Take out again' : 'Put away'}</button>}
           {dashboard && versions.length > 1 && (

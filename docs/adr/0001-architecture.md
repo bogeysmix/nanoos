@@ -16,7 +16,8 @@ decided yet, so this sets up the structure and nothing else.
 3. **Two APIs in one gateway.** `/public/*` has no authorizer and accepts only GET. `/admin/*` needs a
    Cognito token. The router refuses a public route that names a role and an admin route that names none,
    so nothing is opened to everyone by leaving a word out.
-4. **Nobody can sign themselves up.** Admins are made with `scripts/seed-root-user.sh`.
+4. **Nobody can sign themselves up.** Admins are made with `scripts/seed-root-user.sh`, and admins invite viewers from
+   the console. A viewer only opens the workspaces shared with them. A route is closed to viewers unless it says otherwise.
 5. **Python Lambdas, DynamoDB, and one schema.** `handlers/common/models.py` generates the API description
    and the TypeScript types, so the apps and the API cannot drift apart.
 6. **Private buckets behind CloudFront.** The apps are static files. Nothing in S3 is public.
