@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { api, Button, ErrorNote, Loadable, useAction, useFetch, type WorkspaceList, type WorkspaceView } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
@@ -31,6 +31,10 @@ export function Workspaces() {
   useEffect(() => {
     if (!workspaceId && latest) go(`/workspace/${latest.workspaceId}`, { replace: true });
   }, [workspaceId, latest, go]);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabs.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [workspaceId, shown.length]);
   const reload = list.reload;
   const onChanged = useCallback(() => reload(), [reload]);
 
@@ -39,7 +43,7 @@ export function Workspaces() {
       <h1 className="visually-hidden">Data workspace</h1>
       <Loadable loading={list.loading} error={list.data ? null : list.error}>
         <nav className="ws-tabs" aria-label="Workspaces">
-          <div className="ws-tabs-row">
+          <div className="ws-tabs-row" ref={tabs}>
             {shown.map((row) => (
               <button key={row.workspaceId} type="button" aria-current={row.workspaceId === workspaceId ? 'page' : undefined}
                 className={row.archived ? 'away' : ''} onClick={() => go(`/workspace/${row.workspaceId}`)}>
@@ -47,7 +51,7 @@ export function Workspaces() {
               </button>
             ))}
           </div>
-          <Button onClick={make} disabled={making.busy}>New workspace</Button>
+          <Button onClick={make} disabled={making.busy} aria-label="New workspace">New<span className="ws-wide"> workspace</span></Button>
           {(others.length > 0 || all.some((row) => mine(row) && row.archived)) && (
             <details className="ws-more">
               <summary>More</summary>

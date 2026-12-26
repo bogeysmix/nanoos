@@ -106,8 +106,14 @@ function Open({ first, models, onChanged }: { first: WorkspaceView; models: Mode
     seen.current = version;
   }, [version]);
 
+  // On a phone, start past the menu, so that the box to ask in is on the screen.
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (matchMedia('(max-width: 760px)').matches) top.current?.closest('.ws')?.scrollIntoView();
+  }, []);
+
   return (
-    <div className="ws-open" data-side={side}>
+    <div className="ws-open" data-side={side} ref={top}>
       <div className="ws-sides" role="group" aria-label="Show">
         <button type="button" aria-pressed={side === 'chat'} onClick={() => setSide('chat')}>Chat</button>
         <button type="button" aria-pressed={side === 'dashboard'} onClick={() => setSide('dashboard')}>Dashboard</button>
@@ -215,12 +221,16 @@ function Blank({ onAsk, busy }: { onAsk?: (text: string) => void; busy: boolean 
       {onAsk && !busy && (
         <>
           <p>Ask a question, then ask for the answer to be put here. You can start with one of these:</p>
-          <ul>{IDEAS.map((idea) => <li key={idea}><button type="button" onClick={() => onAsk(idea)}>{idea}</button></li>)}</ul>
+          <Ideas onAsk={onAsk} />
         </>
       )}
     </div>
   );
 }
+
+const Ideas = ({ onAsk }: { onAsk: (text: string) => void }) => (
+  <ul className="ws-ideas">{IDEAS.map((idea) => <li key={idea}><button type="button" onClick={() => onAsk(idea)}>{idea}</button></li>)}</ul>
+);
 
 // ---------- The side: the chat ----------
 function Talk({ space, models, mine, onAsk }: { space: WorkspaceView; models: Models; mine: boolean; onAsk: (text: string) => void }) {
@@ -237,7 +247,7 @@ function Talk({ space, models, mine, onAsk }: { space: WorkspaceView; models: Mo
   }, [last?.turnId]);
   return (
     <ol className="ws-talk" ref={list} onScroll={(e) => { const l = e.currentTarget; atEnd.current = l.scrollHeight - l.scrollTop - l.clientHeight < 60; }}>
-      {space.turns.length === 0 && <li className="ws-hint">Ask about the data in plain words. You will see what the AI is thinking and every query it runs.</li>}
+      {space.turns.length === 0 && <li className="ws-hint">Ask about the data in plain words. You will see what the AI is thinking and every query it runs.{mine && <Ideas onAsk={onAsk} />}</li>}
       {space.turns.map((turn) => (
         <TurnView key={turn.turnId} turn={turn} model={models.find((m) => m.id === turn.model)?.label ?? turn.model}
           onAdd={mine && !busy && turn === last ? () => onAsk('Put this on the dashboard, in the form that shows it best.') : undefined} />
