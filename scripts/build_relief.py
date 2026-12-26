@@ -1,17 +1,18 @@
 """Draw the lit sea floor behind the dashboards' flat map (admin-app/frame/relief.webp).
 
-It is the public page's 3D coast seen from straight above: the same heights (public-app/src/coast/seafloor.png, made by
-scripts/build_seafloor.py) in the same colors as the shader in scene.ts. Run it again only when one of those changes:
+It is the public page's 3D coast seen from straight above: the same heights (public-app/src/coast/seafloor*.png, made by
+scripts/build_seafloor.py, which says how the blocks lie) in the same colors as the shader in scene.ts. Run it again only when one of those changes:
 
     uv run --with pillow --with numpy python scripts/build_relief.py
 """
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-FADE = 0.07  # of the width and height. The picture ends softly, because the map around it goes further.
+BLOCKS = (("seafloor.png", 0, 0), ("seafloor-middle.png", 0, 959), ("seafloor-south.png", 294, 1428))  # first column and row
+FADE = 34  # pixels. The picture ends softly, because the map around it goes further.
 
 
 def mix(a, b, t):
@@ -24,8 +25,12 @@ def step(low, high, value):
 
 
 def main():
-    pixels = np.asarray(Image.open(ROOT / "public-app/src/coast/seafloor.png").convert("RGB")).astype(float)
-    high = pixels[..., 0] * 256 + pixels[..., 1] - 8000
+    blocks = [(np.asarray(Image.open(ROOT / "public-app/src/coast" / name).convert("RGB")).astype(float), x, y) for name, x, y in BLOCKS]
+    size = max(y + len(b) for b, _, y in blocks), max(x + b.shape[1] for b, x, _ in blocks)
+    high, known = np.zeros(size), np.zeros(size, np.uint8)
+    for pixels, x, y in blocks:
+        here = np.s_[y:y + len(pixels), x:x + pixels.shape[1]]
+        high[here], known[here] = pixels[..., 0] * 256 + pixels[..., 1] - 8000, 255
     down, across = np.gradient(high)
     normal = np.stack([-across * 2, np.full_like(high, 620.0), -down * 2], -1)
     sun = np.array([-0.55, 0.75, -0.45])
@@ -40,8 +45,9 @@ def main():
     color = np.where((high > 0)[..., None], land, sea)
 
     tall, wide = high.shape
-    x, y = np.linspace(0, 1, wide), np.linspace(0, 1, tall)
-    edge = np.minimum(step(0, FADE, x), step(0, FADE, 1 - x)) * np.minimum(step(0, FADE, y), step(0, FADE, 1 - y))[:, None]
+    # Blurred, the mask is a half at a straight edge and whole inside it. The border counts as an edge too.
+    around = Image.fromarray(np.pad(known, FADE)).filter(ImageFilter.GaussianBlur(FADE / 2))
+    edge = step(0.5, 1, np.asarray(around)[FADE:-FADE, FADE:-FADE] / 255)
     picture = np.dstack([np.clip(color, 0, 1), edge]) * 255
     out = ROOT / "admin-app/frame/relief.webp"
     Image.fromarray(picture.round().astype(np.uint8), "RGBA").save(out, quality=82, method=6)

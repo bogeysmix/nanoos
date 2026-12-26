@@ -504,10 +504,12 @@ function Floating({ left, top, width, children }: { left: number; top: number; w
 
 // ---------- The coast ----------
 interface Place { lat: number; lon: number; value?: number | null; label?: string; detail?: ReactNode }
-const TOWNS: [string, number, number][] = [['Seattle', 47.61, -122.33], ['Portland', 45.52, -122.68], ['Aberdeen', 46.98, -123.82], ['Newport', 44.64, -124.05], ['Coos Bay', 43.37, -124.22], ['Victoria', 48.43, -123.37]];
-const COAST: [number, number][] = [[-126.2, 42], [-122, 49]];
+const TOWNS: [string, number, number][] = [['Seattle', 47.61, -122.33], ['Portland', 45.52, -122.68], ['Aberdeen', 46.98, -123.82], ['Newport', 44.64, -124.05], ['Coos Bay', 43.37, -124.22], ['Victoria', 48.43, -123.37],
+  ['Eureka', 40.8, -124.16], ['San Francisco', 37.77, -122.42], ['Monterey', 36.6, -121.89], ['Santa Barbara', 34.42, -119.7], ['Los Angeles', 34.05, -118.24], ['San Diego', 32.72, -117.16]];
+const NORTHWEST = { west: -126.2, east: -122, south: 42, north: 49 };
+const LEAST = 3; // degrees from south to north, so that a few places close together still show where they are
 const NO_CELLS: Place[] = [];
-const RELIEF = { west: -128, east: -121.8, south: 40.4, north: 49.4 }; // scripts/build_relief.py
+const RELIEF = { west: -128, east: -128 + (850 * 6.2) / 479, south: 49.4 - (1961 * 9) / 959, north: 49.4 }; // scripts/build_relief.py
 
 /** The lit sea floor, once the browser has unpacked it. */
 function useRelief() {
@@ -535,9 +537,14 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
 
   const project = useMemo(() => {
     const all = [...points, ...cells, ...lines.flatMap((line) => line.points)].filter((p) => isNumber(p.lat) && isNumber(p.lon));
-    const [west, east] = d3.extent([...all.map((p) => p.lon), COAST[0][0], COAST[1][0]]) as [number, number];
-    const [south, north] = d3.extent([...all.map((p) => p.lat), COAST[0][1], COAST[1][1]]) as [number, number];
-    const frame = { type: 'MultiPoint', coordinates: [[west, south], [east, north]] } as const;
+    // The whole Northwest coast is in view as soon as anything on it is. California alone is shown by itself.
+    const around = !all.length || all.some((p) => p.lat >= NORTHWEST.south) ? NORTHWEST : null;
+    const [west, east] = d3.extent([...all.map((p) => p.lon), ...(around ? [around.west, around.east] : [])]) as [number, number];
+    let [south, north] = d3.extent([...all.map((p) => p.lat), ...(around ? [around.south, around.north] : [])]) as [number, number];
+    const more = Math.max(0, LEAST - (north - south)) / 2;
+    const sea = around ? 0 : 1.5; // stations stand on the shore, and the water is what it is about
+    [south, north] = [south - more, north + more];
+    const frame = { type: 'MultiPoint', coordinates: [[west - sea, south], [east, north]] } as const;
     return d3.geoMercator().fitExtent([[14, 14], [Math.max(15, width - 14), height - 14]], frame as never);
   }, [width, height, points, cells, lines.length]);
   const at = (lon: number, lat: number) => view.apply(project([lon, lat]) as [number, number]);
@@ -582,7 +589,7 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
   const index = useMemo(() => (cells.length ? d3.quadtree(cells, (c) => c.lon, (c) => c.lat) : null), [cells]);
 
   // Names go where there is room: the points first, then towns.
-  const taken: [number, number, number, number][] = [];
+  const taken: [number, number, number, number][] = [[width - 46, 0, width, 84]]; // the zoom buttons
   const room = (x: number, y: number, text: string) => {
     const long = 10 + text.length * 6.8;
     for (const side of ['start', 'end'] as const) { // to the right of the point, or else to its left
@@ -601,7 +608,7 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
     <div>
       <div className="map" ref={box} style={{ height }}>
         {canvas}
-        <svg ref={svg} width={width} height={height} role="group" aria-label="Map of the Washington and Oregon coast"
+        <svg ref={svg} width={width} height={height} role="group" aria-label="Map of the coast"
           onPointerLeave={() => setNear(null)}
           onPointerMove={(event) => {
             if (!index || event.buttons) return;
@@ -616,7 +623,7 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
             <g transform={view.toString()}>
               {shapes.map((shape) => <path key={shape.name} d={shape.path} fill="#33454f" fillOpacity={cells.length ? 1 : 0.35} stroke="#cfe8ef" strokeOpacity="0.55" strokeWidth={0.8 / view.k} strokeLinejoin="round" />)}
             </g>
-            {width > 0 && d3.range(40, 51, view.k > 3 ? 0.5 : 1).map((lat) => {
+            {width > 0 && d3.range(31, 51, view.k > 3 ? 0.5 : 1).map((lat) => {
               const y = at(-125, lat)[1];
               return y > 14 && y < height - 4 && <g key={lat}><line x2={width} y1={y} y2={y} stroke="#cfe8f4" strokeOpacity="0.12" /><text x="6" y={y - 4} fontSize="11" fill={colors.soft} {...HALO}>{lat}°N</text></g>;
             })}
@@ -639,7 +646,7 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
               })}
               {width > 0 && TOWNS.map(([name, lat, lon]) => {
                 const [x, y] = at(lon, lat);
-                const spot = x > 0 && room(x, y, name);
+                const spot = x > 0 && !points.some((p) => p.label === name) && room(x, y, name);
                 return spot && <text key={name} {...spot} fill={colors.soft} {...HALO}>{name}</text>;
               })}
             </g>

@@ -76,7 +76,7 @@ svg text { font-family: 'Open Sans Variable', sans-serif; }
 .map canvas, .map svg { position: absolute; inset: 0; }
 .map svg { cursor: grab; }
 .map svg:active { cursor: grabbing; }
-.map-tools { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 5px; z-index: 2; }
+.map-tools { position: absolute; right: 10px; top: 10px; display: grid; gap: 5px; z-index: 2; }
 .map-tools .small { width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .dot { cursor: pointer; }
 .heat { position: relative; }
