@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, NavLink, Route, Routes } from 'react-router';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { Button, CoBrand } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
 import { Audit } from './pages/Audit';
@@ -15,32 +15,27 @@ import { Viewer } from './pages/share/Viewer';
 const Workspaces = lazy(() => import('./pages/workspace/Workspaces').then((page) => ({ default: page.Workspaces })));
 const Files = lazy(() => import('./pages/data/Files').then((page) => ({ default: page.Files })));
 
+const PAGES = [
+  { to: '/', name: 'Overview' },
+  { to: '/workspace', name: 'Workspace' },
+  { to: '/data', name: 'Data' },
+  { to: '/interview', name: 'Interview' },
+  { to: '/todo', name: 'To-do' },
+  { to: '/people', name: 'People' },
+  { to: '/audit', name: 'Audit log' },
+];
+
 export function App() {
   const { me } = useAuth();
   return me.role === 'admin' ? <Console /> : <Viewer />;
 }
 
 function Console() {
-  const { me, signOut } = useAuth();
   return (
     <div className="console">
       <CoBrand />
       <div className="console-body">
-        <aside className="side">
-          <nav aria-label="Main">
-            <NavLink to="/" end>Overview</NavLink>
-            <NavLink to="/workspace">Workspace</NavLink>
-            <NavLink to="/data">Data</NavLink>
-            <NavLink to="/interview">Interview</NavLink>
-            <NavLink to="/todo">To-do</NavLink>
-            <NavLink to="/people">People</NavLink>
-            <NavLink to="/audit">Audit log</NavLink>
-          </nav>
-          <div className="side-foot">
-            <strong>{me.name}</strong>
-            <Button onClick={signOut}>Sign out</Button>
-          </div>
-        </aside>
+        <Menu />
         <Suspense fallback={<p className="empty page">Loading…</p>}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -57,5 +52,29 @@ function Console() {
         </Suspense>
       </div>
     </div>
+  );
+}
+
+/** Beside the page on a computer, across the top on a tablet, and behind one button on a phone. */
+function Menu() {
+  const { me, signOut } = useAuth();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false); // only a phone has it closed
+  useEffect(() => setOpen(false), [pathname]);
+  const here = PAGES.findLast(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+  return (
+    <aside className="side" data-open={open}>
+      <button type="button" className="side-open" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d={open ? 'M3 3l12 12M15 3L3 15' : 'M2 4h14M2 9h14M2 14h14'} /></svg>
+        Menu{here && <span>{here.name}</span>}
+      </button>
+      <nav aria-label="Main" id="menu">
+        {PAGES.map(({ to, name }) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}>{name}</NavLink>)}
+      </nav>
+      <div className="side-foot">
+        <strong>{me.name}</strong>
+        <Button onClick={signOut}>Sign out</Button>
+      </div>
+    </aside>
   );
 }
