@@ -70,7 +70,7 @@ function buildStageConfig(stage, settings = {}) {
     publicHosts: hasDomains ? publicHosts : ['none'],
     publicUrl: hasDomains ? `https://${publicHosts[0]}` : 'none',
     adminHost: hasDomains ? adminHost : 'none',
-    publicRedirect: redirectTo(publicHosts[0]),
+    publicRedirect: redirectTo(hasDomains && publicHosts[0], { app: true }),
     adminRedirect: redirectTo(adminHost),
     dnsRecords: hasDomains ? [...records(publicHosts, 'PublicDistribution'), ...records([adminHost], 'AdminDistribution')] : [],
     // The API uses bearer tokens, not cookies, so "*" is safe where there is no domain.

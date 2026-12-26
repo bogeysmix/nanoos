@@ -214,6 +214,10 @@ export interface Invitation {
   email: string;
 }
 
+export interface LinkSwitch {
+  on: boolean;
+}
+
 /** React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/). */
 export interface LiveDashboard {
   turnId: string;
@@ -342,6 +346,19 @@ export interface Share {
   shared: boolean;
 }
 
+/** Everything a public link gives: what draws the dashboard, and the rows it draws. */
+export interface SharedDashboard {
+  title: string;
+  code: string;
+  results: Record<string, SharedRows>;
+}
+
+export interface SharedRows {
+  columns: string[];
+  rows: unknown[][];
+  problem: boolean;
+}
+
 /** One thing the analyst did on the way to an answer, in the order it happened. */
 export interface Step {
   kind: "thinking" | "note" | "query" | "file" | "dashboard";
@@ -457,6 +474,7 @@ export interface WorkspaceView {
   dashboard?: LiveDashboard | null;
   lastTurnId?: string | null;
   sharedWith?: string[];
+  publicLink?: string | null;
   revision: number;
   updatedAt: string;
   turns: Turn[];

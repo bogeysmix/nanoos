@@ -6,6 +6,9 @@
     <!-- Kept out of search engines until launch. Take out this line and public/robots.txt's Disallow together. -->
     <meta name="robots" content="noindex" />
     <meta name="description" content="Coastal ocean conditions for Washington and Oregon. In development." />
+    <!-- A public link shows its dashboard in a sealed frame that is written into the page. This stops one from sending
+         its frame to another site, as in admin-app/index.html. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <meta name="theme-color" content="#0c324e" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Washington &amp; Oregon Coastal Ocean Dashboard</title>

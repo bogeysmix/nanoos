@@ -10,7 +10,7 @@
 //   return false      -> the resource stays in the root stack, whatever the other rules say
 //   return undefined  -> the plugin's own rules decide
 //
-// Three rules, all about staying safe rather than about saving space.
+// Four rules, all about staying safe rather than about saving space.
 //
 // 1. ONLY THE TYPES LISTED BELOW MAY MOVE. Everything else stays in the root stack.
 //    The plugin matches a function's resources by the START of their name, so without this
@@ -55,9 +55,14 @@ const SIGN_IN_TRIGGER_PREFIXES = ['PreToken'];
 //    function and its permission shared a nested stack, the two stacks would each need the other first.
 const SCHEDULED_PREFIXES = ['Ingest'];
 
+// 4. WHAT LETS CLOUDFRONT CALL THE PUBLIC API STAYS IN THE ROOT STACK. The distribution points at the function's
+//    address and these permissions point back at the distribution. Next to the function, in its nested stack, that
+//    stack and the root stack would each need the other first.
+const EDGE_PREFIXES = ['EdgeMayCall'];
+
 module.exports = (resource, logicalId) => {
   if (!MOVABLE_TYPES.includes(resource.Type)) return false;
-  if ([...SIGN_IN_TRIGGER_PREFIXES, ...SCHEDULED_PREFIXES].some((prefix) => logicalId.startsWith(prefix))) return false;
+  if ([...SIGN_IN_TRIGGER_PREFIXES, ...SCHEDULED_PREFIXES, ...EDGE_PREFIXES].some((prefix) => logicalId.startsWith(prefix))) return false;
   return undefined;
 };
 

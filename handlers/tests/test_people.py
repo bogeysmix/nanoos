@@ -1,7 +1,7 @@
 """The rules at the top of handlers/admin_api.py, and what a viewer gets from handlers/workspaces.py."""
 import pytest
 
-from handlers import accounts, admin_api, analyst, workspaces
+from handlers import accounts, admin_api, analyst, dashboards, workspaces
 from handlers.common.auth import VIEWER
 from handlers.ingest.files import LocalFiles, write_panel
 
@@ -23,7 +23,8 @@ def space(store, call, monkeypatch, tmp_path):
     """A workspace with one question asked in it and a dashboard. Nobody else can see it yet."""
     files = LocalFiles(tmp_path)
     write_panel(files, "gauges", {"items": [{"id": "a", "name": "Alpha"}]})
-    monkeypatch.setattr(workspaces, "get_files", lambda: files)
+    for module in (dashboards, workspaces):
+        monkeypatch.setattr(module, "get_files", lambda: files)
     monkeypatch.setattr(analyst, "begin", lambda *_: None)
     made = call(OWNER, "POST", AT)[1]
     turn = call(OWNER, "POST", f"{AT}/{made['workspaceId']}/turns", {"text": SECRET, "model": "pretend"})[1]["turns"][0]
