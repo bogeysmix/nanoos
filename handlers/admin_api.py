@@ -1,5 +1,5 @@
 """/admin/*: what the admin console reads and changes. Every route needs a signed-in, active admin."""
-from handlers import interviews  # noqa: F401  (adds its routes to the router)
+from handlers import interviews, workspaces  # noqa: F401  (add their routes to the router)
 from handlers.admin_router import router
 from handlers.common.audit import record
 from handlers.common.auth import ADMINS

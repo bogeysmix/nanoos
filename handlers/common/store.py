@@ -24,6 +24,8 @@ TABLES = {
     "interviews": ("interviewId", None),
     "readings": ("seriesId", None),
     "runs": ("source", "startedAt"),
+    "workspaces": ("workspaceId", None),
+    "turns": ("workspaceId", "turnId"),
 }
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 
@@ -83,6 +85,11 @@ class FixtureStore:
         with self._lock:
             return copy.deepcopy(self.data[table])
 
+    def query(self, table, pk):
+        """Every row under one partition key, in the order of the sort key."""
+        pk_name, sk_name = TABLES[table]
+        return sorted((row for row in self.all(table) if row[pk_name] == pk), key=lambda row: row[sk_name])
+
     def get(self, table, pk, sk=None):
         with self._lock:
             at = self._find(table, _key(table, pk, sk))
@@ -126,6 +133,17 @@ class DynamoStore:
         rows, kwargs = [], {}
         while True:
             page = self._table(table).scan(**kwargs)
+            rows += [from_dynamo(item) for item in page.get("Items", [])]
+            if "LastEvaluatedKey" not in page:
+                return rows
+            kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+    def query(self, table, pk):
+        """Every row under one partition key, in the order of the sort key."""
+        rows, kwargs = [], {"KeyConditionExpression": "#pk = :pk", "ExpressionAttributeNames": {"#pk": TABLES[table][0]},
+                            "ExpressionAttributeValues": {":pk": pk}}
+        while True:
+            page = self._table(table).query(**kwargs)
             rows += [from_dynamo(item) for item in page.get("Items", [])]
             if "LastEvaluatedKey" not in page:
                 return rows

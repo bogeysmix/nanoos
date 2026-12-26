@@ -12,6 +12,8 @@ InterviewStatus = Literal["open", "finished"]
 # A whole interview is one row, and DynamoDB takes 400 KB in one.
 ANSWERS_AT_MOST = 50
 ANSWER_LETTERS = 4000
+QUESTION_LETTERS = 6000
+TITLE_LETTERS = 80
 
 
 class Model(BaseModel):
@@ -87,6 +89,71 @@ class Interview(Model):
     status: InterviewStatus
     messages: list[InterviewMessage]
     summary: str | None = None
+    revision: int
+    updatedAt: str
+
+
+class Step(Model):
+    """One thing the analyst did on the way to an answer, in the order it happened."""
+
+    kind: Literal["thinking", "note", "query", "file", "dashboard"]
+    text: str = ""  # its thinking, what it said, or what the step was for
+    sql: str | None = None
+    columns: list[str] = []
+    rows: list[list[Any]] = []  # the first few only
+    count: int | None = None  # how many rows there were
+    problem: str | None = None
+
+
+class DashboardQuery(Model):
+    """Run again each time the dashboard is opened, so it always shows the newest data."""
+
+    name: str
+    sql: str
+    mapDays: int = 1
+    mapUntil: str | None = None
+
+
+class LiveDashboard(Model):
+    """React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/)."""
+
+    turnId: str  # the turn that made this version
+    title: str
+    summary: str = ""
+    code: str
+    queries: list[DashboardQuery]
+
+
+class Turn(Model):
+    """One question and everything done to answer it (handlers/analyst.py)."""
+
+    workspaceId: str
+    turnId: str
+    kind: Literal["question", "repair"]  # repair: the dashboard broke, and the page asked for it to be fixed
+    question: str
+    model: str
+    status: Literal["queued", "working", "done", "failed", "stopped"]
+    steps: list[Step] = []
+    writing: str | None = None  # what is being written right now
+    answer: str = ""
+    problem: str | None = None
+    dashboard: LiveDashboard | None = None
+    askedAt: str
+    updatedAt: str
+    tokensIn: int = 0
+    tokensOut: int = 0
+    revision: int
+
+
+class Workspace(Model):
+    workspaceId: str
+    userId: str
+    personName: str
+    title: str
+    model: str
+    archived: bool = False
+    dashboard: LiveDashboard | None = None
+    lastTurnId: str | None = None
     revision: int
     updatedAt: str
 
@@ -324,12 +391,95 @@ class InterviewAnswer(Request):
     revision: int  # the interview as the person saw it when they answered
 
 
+class AnalystModel(Model):
+    id: str
+    label: str
+    note: str
+
+
+class WorkspaceRow(Model):
+    workspaceId: str
+    userId: str
+    personName: str
+    title: str
+    archived: bool
+    updatedAt: str
+
+
+class WorkspaceList(Model):
+    workspaces: list[WorkspaceRow]
+    models: list[AnalystModel]  # the first is the usual one
+
+
+class WorkspaceView(Workspace):
+    turns: list[Turn]
+
+
+class WorkspacePatch(Request):
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_LETTERS, pattern=r"\S")
+    archived: bool | None = None
+
+
+class Question(Request):
+    text: str = Field(min_length=1, max_length=QUESTION_LETTERS, pattern=r"\S")
+    model: str
+    kind: Literal["question", "repair"] = "question"
+
+
+class DashboardChoice(Request):
+    turnId: str
+
+
+class QueryResult(Model):
+    columns: list[str] = []
+    rows: list[list[Any]] = []
+    more: bool = False
+    problem: str | None = None
+
+
+class DashboardData(Model):
+    turnId: str
+    results: dict[str, QueryResult]
+
+
+class DataTable(Model):
+    name: str
+    about: str
+    columns: list[str]
+    meanings: dict[str, str]
+
+
+class DataItem(Model):
+    id: str
+    name: str
+    newestDataAt: str | None
+
+
+class DataSource(Model):
+    id: str
+    title: str
+    measures: str
+    provider: str
+    url: str
+    caveats: str
+    newestDataAt: str | None
+    items: list[DataItem]
+    tables: list[DataTable]
+
+
+class DataCatalog(Model):
+    sources: list[DataSource]
+
+
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, AuditList,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
-              MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList)
+              MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList,
+              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Question, DashboardChoice,
+              Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
+              DataCatalog)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
-          "readings": Reading, "runs": IngestRun}
+          "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn}
 
 
 def validate_stored(table, item):

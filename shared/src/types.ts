@@ -2,4 +2,5 @@
 // from handlers/common/models.py. Never hand-edit shapes here.
 export type { AuditEntry, AuditList, InterviewList, InterviewView, Me, Section, SectionList as Sections, Summary, User, UserList } from './api-types';
 export type { GliderColumn, GliderLine, GliderPanel, Mooring, MooringPanel, TideGauge, TideGaugePanel } from './api-types';
+export type { DashboardData, DataCatalog, DataSource, DataTable, IngestRunList, LiveDashboard, QueryResult, Step, Turn, WorkspaceList, WorkspaceView } from './api-types';
 export type { Buoy, BuoyPanel, Camera, CameraList, MapField, MapLayer, MapLayerList } from './api-types';

@@ -75,3 +75,6 @@ Write a module in `handlers/ingest/` with `ID`, `PANEL_DAYS`, `collect` and `rea
 describe it in `catalog.py`, and give it a schedule in `serverless.yml`, a model in `handlers/common/models.py` and
 panel and history routes in `handlers/public_api.py`. A new map layer is one more entry in `LAYERS` in `maps.py`, plus
 its catalog entry and schedule.
+
+The data workspace finds the files by their shape, listed at the top of `handlers/warehouse.py`, and the entry in
+`catalog.py` is how its model knows what the numbers mean.

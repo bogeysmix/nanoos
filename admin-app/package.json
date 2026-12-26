@@ -4,18 +4,25 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "npm run build:frame && vite",
+    "build": "npm run build:frame && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:frame": "vite build -c frame/vite.config.ts"
   },
   "dependencies": {
     "@nanoos/shared": "*",
+    "d3": "^7.9.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.3"
+    "react-markdown": "^10.1.0",
+    "react-router": "^8.5.3",
+    "recharts": "^3.11.3",
+    "remark-gfm": "^4.0.1",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
+    "@types/d3": "^7.4.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.1",

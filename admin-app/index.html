@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
+    <!-- Dashboards run in a sealed frame that is written into the page (src/pages/workspace/Frame.tsx). This stops
+         one from sending its frame to another site. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <meta name="theme-color" content="#0c324e" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Coastal dashboard admin</title>

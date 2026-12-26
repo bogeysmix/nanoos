@@ -63,6 +63,14 @@ test('alarms are emailed for production only, and only to a real address', () =>
   }
 });
 
+test('the Lambdas may ask every model that can be chosen, and no other', () => {
+  const c = buildStageConfig('prod');
+  const ids = JSON.parse(c.analystModels).map((model) => model.id);
+  assert.ok(ids.length > 0 && new Set(ids).size === ids.length);
+  assert.deepEqual(c.analystProfiles.map((arn) => arn['Fn::Sub'].split('inference-profile/')[1]), ids);
+  assert.deepEqual(c.analystFoundationModels.map((arn) => `us.${arn.split('foundation-model/')[1]}`), ids);
+});
+
 test('unknown stages are refused', () => {
   for (const stage of ['dev', 'pr-abc', 'production']) assert.throws(() => buildStageConfig(stage));
 });

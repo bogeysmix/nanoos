@@ -131,6 +131,29 @@ To use another model, change `INTERVIEW_MODEL`. A model this account has never u
 somebody signed in to AWS who may subscribe to it. Claude Opus 5.6 also needs 30-day data retention turned on
 for the account in Amazon Bedrock.
 
+## The data workspace
+
+![A chat beside the dashboard it built](docs/images/data-workspace.png)
+
+`Workspace` in the admin console is a chat with everything the pipeline has collected, next to a dashboard the model
+builds as you talk. Ask a question and it queries the data and answers, with its thinking and every query there to
+open. Ask it to show something and it writes the dashboard as React code, choosing the display if you do not say. Each
+version is kept and can be brought back. `Data` is the same data as plain tables, without a model.
+
+- Any source is in it as soon as it is collected. `handlers/ingest/catalog.py` tells the model what the numbers mean.
+- What the model is told is in `handlers/analyst_brief.py`, and the parts it builds with are in `admin-app/frame/kit.tsx`.
+- **The model's code is not trusted.** It runs in a sealed frame (`admin-app/src/pages/workspace/Frame.tsx`) with no
+  network, no storage and no way to reach the sign-in or the rest of the console. Its SQL runs on a copy of the
+  ocean data in memory, and can only read.
+- A dashboard keeps its queries, not their results. They run again on the newest data each time it is opened.
+- Every admin can open every workspace, and only its owner can change it. The model is never sent a name or an email.
+- Amazon bills each question to this AWS account. A big dashboard takes a few minutes and goes on if you close the page.
+- On your computer a stand-in answers, marked "(Pretend)". `scripts/dev_api.py` says how to try the real models.
+
+The models that can be chosen are `ANALYST_MODELS` in `stage-config.js`. Add one only when this account can use it: a
+model it has never used has to be used once by somebody signed in to AWS who may subscribe to it, and some also need
+30-day data retention turned on in Amazon Bedrock.
+
 ## Before launch
 
 - Get both organizations' approval of the name and branding ([docs/brand.md](docs/brand.md)).
