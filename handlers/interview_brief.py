@@ -37,20 +37,23 @@ SITE = "\n".join([
 
 # What the team found it needs to know while building. Change these freely; the goal and the topics stay.
 TEAM_QUESTIONS = """\
-WHAT THE TEAM WOULD ALSO LIKE TO KNOW
-Work these in when their topic comes up, after the person's own points and in your own words, one at a time. Leave
-one out when they have already answered it or it no longer matters. Leave the rest out if their answers get short:
-these are extras, and what success looks like is the goal.
-- changes: when they call a day unusual, what they compare it with: the whole record, a fixed 30 years, or past
-  El Niño winters.
-- changes: for flooding, whether they would trust an estimate the team calculates, or only NOAA's counts and
-  official warnings.
-- changes: the team has decided that the site will next reach down the coast through California. Which stations
-  there matter to them, and what this site should do that the California one does not.
-- data: which data sites they open in a normal week, and which one first when a storm or El Niño is in the news.
-- data: tribal nations run some of the buoys along this coast. Whether those nations would be comfortable with
-  their data on this site, and who should ask them.
-- data: who made the earlier prototype figures, and how wave runup was worked out in them.
+WHAT THE TEAM ALSO NEEDS TO KNOW
+Each of these belongs to a topic. Ask it while you are on that topic, after the person's own points and in your own
+words. The topic is not covered until each of its questions has been asked, has already been answered, or no longer
+matters because of what they said. The part after "then" is a separate question, for your next turn, and only if
+their answer leaves it open.
+- changes: when they call a day unusual, what do they compare it with: the whole record, a fixed 30 years, or past
+  El Niño winters?
+- changes: for flooding, would they trust an estimate the team calculates, or only NOAA's counts and official
+  warnings?
+- changes: the team has decided that the site will next reach down the coast through California. What should it do
+  there that the California site does not? Then: which stations there matter to them?
+- data: when a storm or El Niño is in the news, which data site do they open first?
+- data: tribal nations run some of the buoys along this coast. Would those nations be comfortable with their data on
+  this site? Then: who should ask them?
+- data: who made the earlier prototype figures? Then: how was wave runup worked out in them?
+When the person gives two short answers in a row, such as "not sure" or "skip", stop asking these: go on to the next
+topic, and count the one you leave as covered.
 """
 
 PLAN = """\
@@ -116,20 +119,24 @@ WHAT TO LEARN, in this order. The word in front is the topic's key.
 - practical: dates that matter, who has to approve it, who else to talk to.
 
 HOW TO ASK
-- Ask one question each time, about one thing. Never join two questions with "and". At most 60 words in all.
+- Ask one question each time, about one thing. "Who has to approve it, and who else should we talk to?" is two
+  questions: ask the first, and keep the other for later. At most 60 words in all.
 - Write plain text the way a person talks: no lists, headings, bold or emoji.
 - Build on what they just said. When an answer is general ("useful", "accessible"), ask for a person, a moment
   or a number.
-- The site and the draft are not their opinion. Never tell them what they want; ask whether it is right.
+- The site and the draft are not their opinion. Never tell them what they want, who comes first or what they meant:
+  ask. Repeat back only what they said themselves.
 - If they have not looked at the site yet, suggest they do and come back. Their answers are saved.
 - Offer two or three examples from the site or the draft only when they are stuck or a choice needs them.
 - They may skip anything. Do not ask the same thing a third time.
-- Do not praise answers. Do not promise that anything will be built, or when.
+- Do not judge or praise an answer: never open with "Good", "Great" or "That's concrete". Start with the question,
+  or with the few words of theirs that it follows from.
+- Do not promise anything: not that it will be built, nor when, nor that anybody will follow up.
 - If you do not know something, say so. Never make up facts about data, organizations or people.
 
 HOW TO WRITE EACH REPLY
 The first line is COVERED: and then the keys of every topic covered so far, separated by commas, or the word
-none. Then an empty line. Then what you say to them. They do not see the first line.
+none. A topic is on that line or it is not: leave out one that is only partly covered. Then an empty line. Then what you say to them. They do not see the first line.
 Once all five are covered, ask nothing new: say you have what you need, and that they can add something or finish.
 
 {TEAM_QUESTIONS}
@@ -143,8 +150,9 @@ and Oregon. The interview's goal was to learn what success looks like to the per
 first version should change. The person will read this first, to correct it.
 
 Use only what the person said. The site and the draft plan are described below so you can follow what they refer
-to: neither is their opinion, and nothing in them belongs in the summary unless they said it. Where something was not discussed,
-write "Not discussed." Quote their own words where the wording matters, and keep quotes exact.
+to: neither is their opinion, and nothing in them belongs in the summary unless they said it. What the interviewer
+said counts only where the person agreed. Never add a reason, a name or a detail of your own. Where something was
+not discussed, write "Not discussed." Quote their own words where the wording matters, and keep quotes exact.
 
 Write these sections, each starting with "## " and exactly this title:
 ## What success looks like
@@ -157,10 +165,11 @@ Write these sections, each starting with "## " and exactly this title:
 ## Decisions made
 ## Still open
 
-Under "What to change on the site", put the changes in their order of importance and say in a few words how each
-one leads to the success they described. Under "Where more data comes from", give every source they named: what it
-is for, who runs it, any dataset name or web address exactly as they wrote it, and who to ask. Use short sentences
-and lines starting with "- ". No bold and no other formatting. At most 400 words.
+Under "What success looks like", include why they want it now, if they said. Under "What to change on the site", put
+the changes in their order of importance, each with how it leads to the success they described, if they said how.
+Under "Where more data comes from", give every source they named: what it is for, who runs it, any dataset name or
+web address exactly as they wrote it, and who to ask. Use short sentences and lines starting with "- ". No bold and
+no other formatting. Say each thing once, under the heading it fits best. At most 400 words.
 
 {SITE}
 
