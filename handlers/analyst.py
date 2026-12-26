@@ -17,6 +17,7 @@ import traceback
 from handlers.analyst_brief import TOOLS, system
 from handlers.analyst_model import get_model, models
 from handlers.common.store import Conflict, get_store, now_iso
+from handlers.common.usage import record_usage
 from handlers.ingest.files import get_files
 from handlers.model_api import ModelError
 from handlers.warehouse import MAP_DAYS_AT_MOST, QueryError, Warehouse
@@ -284,6 +285,7 @@ def _answer(store, files, record, time_left):
             return _finish(store, record, "failed", TOO_LONG)
         message, stop, usage = get_model().reply(model, brief, messages, TOOLS, record.hear)
         record.hear("end", "")
+        record_usage(store, workspace["userId"], "workspace", row["workspaceId"], model["id"], usage)
         record.row["tokensIn"] += sum(usage.get(k, 0) for k in ("inputTokens", "cacheReadInputTokens", "cacheWriteInputTokens"))
         record.row["tokensOut"] += usage.get("outputTokens", 0)
         if stop in ("end_turn", "stop_sequence"):

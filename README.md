@@ -172,6 +172,8 @@ version is kept and can be brought back. `Data` is the same data as plain tables
 - A dashboard keeps its queries, not their results. They run again on the newest data each time it is opened.
 - Every admin can open every workspace, and only its owner can change it or share it. The model is never sent a name or an email.
 - Amazon bills each question to this AWS account. A big dashboard takes a few minutes and goes on if you close the page.
+- The tokens each call used are kept in the `Usage` table, by person and workspace, and for the interview too
+  (`handlers/common/usage.py`). No screen shows them yet.
 - On your computer a stand-in answers, marked "(Pretend)". `scripts/dev_api.py` says how to try the real models.
 
 The models that can be chosen are `ANALYST_MODELS` in `stage-config.js`. Add one only when this account can use it: a
