@@ -23,6 +23,11 @@ export interface AuditList {
   entries: AuditEntry[];
 }
 
+export interface BeatAnswer {
+  session: RunningSession | null;
+  lead: boolean;
+}
+
 /** Degrees C and metres. Lists hold one mean per `stepHours` from `startAt`; null is a gap, and some buoys lack one. */
 export interface Buoy {
   id: string;
@@ -663,6 +668,16 @@ export interface ReadingList {
   readings: Reading[];
 }
 
+export interface RunningSession {
+  camera: string;
+  startedAt: string;
+  endsAt: string;
+}
+
+export interface RunningSessions {
+  sessions: RunningSession[];
+}
+
 export interface SeaLatest {
   temperature: number;
   anomaly: number;
@@ -705,6 +720,26 @@ export interface Section {
 
 export interface SectionList {
   sections: Section[];
+}
+
+export interface SentReadings {
+  summary: WaveSummary;
+  waves: SentWave[];
+  samples: SentSample[];
+}
+
+export interface SentSample {
+  ago: number;
+  crests: number;
+  white?: number | null;
+  between?: number | null;
+}
+
+export interface SentWave {
+  id: number;
+  ago: number;
+  height?: number | null;
+  speed?: number | null;
 }
 
 export interface Share {
@@ -803,6 +838,13 @@ export interface Tone {
   contrast?: number;
 }
 
+export interface TracedWave {
+  id: string;
+  second: number;
+  height?: number | null;
+  speed?: number | null;
+}
+
 /** One question and everything done to answer it (handlers/analyst.py). */
 export interface Turn {
   workspaceId: string;
@@ -862,6 +904,13 @@ export interface WarningZone {
   north: number;
 }
 
+/** What a browser on a camera's page says every few seconds. */
+export interface WaveBeat {
+  who: string;
+  start?: boolean;
+  readings?: SentReadings | null;
+}
+
 /** Lists hold one value per hour from `startAt`, 16 days ahead: metres, seconds, and degrees the waves come from. */
 export interface WaveForecast {
   id: string;
@@ -890,6 +939,48 @@ export interface WaveForecastPanel {
   id: string;
   generatedAt: string;
   items: WaveForecast[];
+}
+
+export interface WaveSample {
+  second: number;
+  crests: number;
+  white?: number | null;
+  between?: number | null;
+}
+
+export interface WaveSessionList {
+  sessions: WaveSessionRow[];
+}
+
+export interface WaveSessionRow {
+  sessionId: string;
+  camera: string;
+  cameraName: string;
+  startedAt: string;
+  endsAt: string;
+  savedAt: string;
+  helpers?: number;
+  summary?: WaveSummary;
+  filmed?: boolean;
+  running: boolean;
+  seconds: number;
+}
+
+export interface WaveSessionView {
+  session: WaveSessionRow;
+  waves: TracedWave[];
+  samples: WaveSample[];
+  playlist: string | null;
+  videoSeconds: number;
+}
+
+/** Heights in metres, speeds in metres a second, times in seconds. All but `waves` are None until there is enough to say. */
+export interface WaveSummary {
+  waves?: number;
+  height?: number | null;
+  speed?: number | null;
+  between?: number | null;
+  white?: number | null;
 }
 
 /** Null where the station has no such instrument, or it has been silent for hours. */

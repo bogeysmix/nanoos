@@ -17,7 +17,8 @@ def test_the_public_site_reads_its_sections_without_signing_in(call):
 
 def test_public_routes_only_read():
     assert public_api.router.public
-    assert {route.method for route in public_api.router.routes} == {"GET"}
+    writes = [(route.method, route.pattern) for route in public_api.router.routes if route.method != "GET"]
+    assert writes == [("POST", "/public/wave-sessions/{camera}")]  # its rules are in handlers/wave_sessions.py
     assert all(route.pattern.startswith("/public/") for route in public_api.router.routes)
 
 

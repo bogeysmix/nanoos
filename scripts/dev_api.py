@@ -59,6 +59,9 @@ class Handler(BaseHTTPRequestHandler):
             picture = None if ".." in url.path else get_files().read(url.path[1:])
             kind = "image/webp" if url.path.endswith(".webp") else "image/jpeg"
             return self._send(200, picture, kind) if picture else self._json(404, {"error": "Not found."})
+        if url.path.startswith("/dev/files/wave-video/") and ".." not in url.path:  # S3 gives these by signed address
+            piece = get_files().read(url.path[len("/dev/files/"):])
+            return self._send(200, piece, "video/mp4") if piece else self._json(404, {"error": "Not found."})
         if not module:
             return self._json(404, {"error": "Not found."})
         length = int(self.headers.get("content-length") or 0)

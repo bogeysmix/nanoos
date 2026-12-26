@@ -1180,6 +1180,98 @@
         }
       }
     },
+    "/admin/wave-sessions": {
+      "get": {
+        "operationId": "list_sessions",
+        "summary": "Every recorded session, newest first.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaveSessionList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wave-sessions/{session}": {
+      "get": {
+        "operationId": "one_session",
+        "summary": "Everything one session holds, with its video if that is still kept.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaveSessionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wave-sessions/{session}/removal": {
+      "post": {
+        "operationId": "remove_session",
+        "summary": "Delete a session with its numbers and video, for good.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/admin/workspaces": {
       "get": {
         "operationId": "list_workspaces",
@@ -2335,6 +2427,67 @@
           }
         }
       }
+    },
+    "/public/wave-sessions": {
+      "get": {
+        "operationId": "running_wave_sessions",
+        "summary": "The cameras where waves are being recorded right now.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningSessions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/wave-sessions/{camera}": {
+      "post": {
+        "operationId": "wave_beat",
+        "summary": "Start a session, or stay with the one that runs. One browser's readings are kept at a time; the answer says whose.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BeatAnswer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaveBeat"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2437,6 +2590,30 @@
           "entries"
         ],
         "title": "AuditList",
+        "type": "object"
+      },
+      "BeatAnswer": {
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunningSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lead": {
+            "title": "Lead",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session",
+          "lead"
+        ],
+        "title": "BeatAnswer",
         "type": "object"
       },
       "Buoy": {
@@ -5750,6 +5927,45 @@
         "title": "ReadingList",
         "type": "object"
       },
+      "RunningSession": {
+        "properties": {
+          "camera": {
+            "title": "Camera",
+            "type": "string"
+          },
+          "startedAt": {
+            "title": "Startedat",
+            "type": "string"
+          },
+          "endsAt": {
+            "title": "Endsat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "camera",
+          "startedAt",
+          "endsAt"
+        ],
+        "title": "RunningSession",
+        "type": "object"
+      },
+      "RunningSessions": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/RunningSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "RunningSessions",
+        "type": "object"
+      },
       "SeaLatest": {
         "properties": {
           "temperature": {
@@ -5926,6 +6142,139 @@
           "sections"
         ],
         "title": "SectionList",
+        "type": "object"
+      },
+      "SentReadings": {
+        "additionalProperties": false,
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/WaveSummary"
+          },
+          "waves": {
+            "items": {
+              "$ref": "#/components/schemas/SentWave"
+            },
+            "maxItems": 300,
+            "title": "Waves",
+            "type": "array"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/SentSample"
+            },
+            "maxItems": 30,
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "waves",
+          "samples"
+        ],
+        "title": "SentReadings",
+        "type": "object"
+      },
+      "SentSample": {
+        "additionalProperties": false,
+        "properties": {
+          "ago": {
+            "maximum": 120,
+            "minimum": 0,
+            "title": "Ago",
+            "type": "number"
+          },
+          "crests": {
+            "maximum": 200,
+            "minimum": 0,
+            "title": "Crests",
+            "type": "integer"
+          },
+          "white": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "White"
+          },
+          "between": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Between"
+          }
+        },
+        "required": [
+          "ago",
+          "crests"
+        ],
+        "title": "SentSample",
+        "type": "object"
+      },
+      "SentWave": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 100000,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "ago": {
+            "maximum": 120,
+            "minimum": 0,
+            "title": "Ago",
+            "type": "number"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "maximum": 30,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Height"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 30,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Speed"
+          }
+        },
+        "required": [
+          "id",
+          "ago"
+        ],
+        "title": "SentWave",
         "type": "object"
       },
       "Share": {
@@ -6444,6 +6793,48 @@
         "title": "Tone",
         "type": "object"
       },
+      "TracedWave": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "second": {
+            "title": "Second",
+            "type": "number"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Height"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Speed"
+          }
+        },
+        "required": [
+          "id",
+          "second"
+        ],
+        "title": "TracedWave",
+        "type": "object"
+      },
       "Turn": {
         "description": "One question and everything done to answer it (handlers/analyst.py).",
         "properties": {
@@ -6772,6 +7163,38 @@
         "title": "WarningZone",
         "type": "object"
       },
+      "WaveBeat": {
+        "additionalProperties": false,
+        "description": "What a browser on a camera's page says every few seconds.",
+        "properties": {
+          "who": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Who",
+            "type": "string"
+          },
+          "start": {
+            "default": false,
+            "title": "Start",
+            "type": "boolean"
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentReadings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "who"
+        ],
+        "title": "WaveBeat",
+        "type": "object"
+      },
       "WaveForecast": {
         "description": "Lists hold one value per hour from `startAt`, 16 days ahead: metres, seconds, and degrees the waves come from.",
         "properties": {
@@ -6941,6 +7364,247 @@
           "items"
         ],
         "title": "WaveForecastPanel",
+        "type": "object"
+      },
+      "WaveSample": {
+        "properties": {
+          "second": {
+            "title": "Second",
+            "type": "number"
+          },
+          "crests": {
+            "title": "Crests",
+            "type": "integer"
+          },
+          "white": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "White"
+          },
+          "between": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Between"
+          }
+        },
+        "required": [
+          "second",
+          "crests"
+        ],
+        "title": "WaveSample",
+        "type": "object"
+      },
+      "WaveSessionList": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/WaveSessionRow"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "WaveSessionList",
+        "type": "object"
+      },
+      "WaveSessionRow": {
+        "properties": {
+          "sessionId": {
+            "title": "Sessionid",
+            "type": "string"
+          },
+          "camera": {
+            "title": "Camera",
+            "type": "string"
+          },
+          "cameraName": {
+            "title": "Cameraname",
+            "type": "string"
+          },
+          "startedAt": {
+            "title": "Startedat",
+            "type": "string"
+          },
+          "endsAt": {
+            "title": "Endsat",
+            "type": "string"
+          },
+          "savedAt": {
+            "title": "Savedat",
+            "type": "string"
+          },
+          "helpers": {
+            "default": 1,
+            "title": "Helpers",
+            "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/WaveSummary",
+            "default": {
+              "waves": 0,
+              "height": null,
+              "speed": null,
+              "between": null,
+              "white": null
+            }
+          },
+          "filmed": {
+            "default": false,
+            "title": "Filmed",
+            "type": "boolean"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sessionId",
+          "camera",
+          "cameraName",
+          "startedAt",
+          "endsAt",
+          "savedAt",
+          "running",
+          "seconds"
+        ],
+        "title": "WaveSessionRow",
+        "type": "object"
+      },
+      "WaveSessionView": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/WaveSessionRow"
+          },
+          "waves": {
+            "items": {
+              "$ref": "#/components/schemas/TracedWave"
+            },
+            "title": "Waves",
+            "type": "array"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/WaveSample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "playlist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playlist"
+          },
+          "videoSeconds": {
+            "title": "Videoseconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "session",
+          "waves",
+          "samples",
+          "playlist",
+          "videoSeconds"
+        ],
+        "title": "WaveSessionView",
+        "type": "object"
+      },
+      "WaveSummary": {
+        "description": "Heights in metres, speeds in metres a second, times in seconds. All but `waves` are None until there is enough to say.",
+        "properties": {
+          "waves": {
+            "default": 0,
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Waves",
+            "type": "integer"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "maximum": 30,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Height"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 30,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Speed"
+          },
+          "between": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Between"
+          },
+          "white": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "White"
+          }
+        },
+        "title": "WaveSummary",
         "type": "object"
       },
       "WeatherLatest": {
