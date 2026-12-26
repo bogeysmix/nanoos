@@ -444,13 +444,16 @@ export class CoastScene {
     });
   }
 
-  /** Lay one day of a map layer over the sea, or take it off. */
-  setField(field: MapField | null, limit: number) {
+  /**
+   * Lay one day of a map layer over the sea, or take it off. Differences run from -limit to limit in blue and red, and
+   * a difference in height lifts the sea. With `color`, values run from 0 to limit in those colors.
+   */
+  setField(field: MapField | null, limit: number, color: ((value: number) => [number, number, number]) | null = null) {
     this.sea.field.value?.dispose();
     this.sea.ramp.value?.dispose();
     this.field = field;
     this.sea.on.value = field ? 1 : 0;
-    this.sea.lift.value = field?.unit === 'm' ? LEVEL : 0;
+    this.sea.lift.value = field?.unit === 'm' && !color ? LEVEL : 0;
     if (!field) {
       this.sea.field.value = this.sea.ramp.value = null;
       return this.draw();
@@ -467,8 +470,8 @@ export class CoastScene {
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
     this.sea.field.value = texture;
-    const color = differenceColor(1);
-    const ramp = new THREE.DataTexture(new Uint8Array(Array.from({ length: 256 }, (_, i) => [...color(i / 127.5 - 1), 255]).flat()), 256, 1);
+    const paint = color ? (at: number) => color(Math.max(at, 0) * limit) : differenceColor(1);
+    const ramp = new THREE.DataTexture(new Uint8Array(Array.from({ length: 256 }, (_, i) => [...paint(i / 127.5 - 1), 255]).flat()), 256, 1);
     ramp.minFilter = ramp.magFilter = THREE.LinearFilter;
     ramp.needsUpdate = true;
     this.sea.ramp.value = ramp;

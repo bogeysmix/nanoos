@@ -34,3 +34,7 @@ export const pressureColor = scale(...PRESSURE, ['#fff1d6', '#ecc083', '#bb8347'
 /** Visibility in kilometres: white for fog. The instruments stop at 10 miles. */
 export const VISIBILITY = [0, 16.1] as const;
 export const visibilityColor = scale(...VISIBILITY, ['#ffffff', '#c3d0da', '#8199a9', '#3f637c']);
+
+/** Wave height in metres. */
+export const WAVES = [0, 10] as const;
+export const waveColor = scale(...WAVES, ['#1d1a45', '#46408f', '#7f73c4', '#b9abe4', '#e6dcfb']);

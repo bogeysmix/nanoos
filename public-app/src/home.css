@@ -67,7 +67,7 @@
 
 /* ---------- The 3D coast ---------- */
 .coast-stage { position: relative; height: clamp(26rem, 70vh, 48rem); overflow: hidden; user-select: none; -webkit-user-select: none; }
-.degree { position: absolute; left: -1.9rem; top: -0.6rem; width: 3.8rem; text-align: center; font-size: 0.75rem; line-height: 1.2; color: #9fc3d6; pointer-events: none; font-variant-numeric: tabular-nums; }
+.degree { position: absolute; left: -1.9rem; top: -0.6rem; width: 3.8rem; text-align: center; font-size: 0.75rem; line-height: 1.2; color: #9fc3d6; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #06182a, 0 0 6px #06182a; }
 .readout { position: absolute; left: var(--gutter); bottom: 0.75rem; display: grid; font-size: 0.8125rem; line-height: 1.5; padding: 0.45rem 0.75rem; background: rgb(6 24 42 / 0.82); border-radius: 4px; pointer-events: none; font-variant-numeric: tabular-nums; }
 .readout span { color: var(--soft); }
 .zoom { position: absolute; left: var(--gutter); top: 0.75rem; display: grid; border-radius: 4px; overflow: hidden; }
@@ -122,6 +122,17 @@
 .controls kbd { display: inline-block; min-width: 1.5rem; padding: 0 0.35rem; border: 1px solid #55778f; border-radius: 4px; text-align: center; font: 600 0.75rem/1.35rem var(--body); color: #fff; }
 .with-touch { display: none; }
 @media (hover: none) { .with-touch { display: revert; } .with-mouse { display: none; } }
+/* A layer with days of its own: a month, or a forecast. */
+.layer-time .play { flex: none; }
+.layer-time { display: flex; align-items: center; gap: 1rem; flex: 1 1 22rem; max-width: 40rem; }
+.layer-time label { flex: 1; min-width: 0; }
+.layer-time label > span { display: flex; justify-content: space-between; gap: 0.75rem; color: var(--soft); font-size: 0.8125rem; }
+.layer-time input { appearance: none; display: block; width: 100%; height: 32px; margin: 0; padding: 0; border: 0; background: none; cursor: ew-resize; touch-action: pan-y; }
+.layer-time input::-webkit-slider-runnable-track { height: 2px; background: #55778f; }
+.layer-time input::-moz-range-track { height: 2px; background: #55778f; }
+.layer-time input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -9px; border-radius: 50%; background: #fff; border: 0; }
+.layer-time input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0; }
+#coast { scroll-margin-top: 4.5rem; }
 .coast-hint { color: var(--soft); font-size: 0.875rem; }
 .legend { display: grid; gap: 0.3rem; width: 17rem; max-width: 100%; font-size: 0.8125rem; line-height: 1.3; }
 .legend i { height: 10px; border-radius: 2px; }
@@ -204,6 +215,12 @@
 .week { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .week li { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 4.6rem 3.9rem 5rem; gap: 0.6rem; align-items: center; min-height: 2.35rem; padding: 0.3rem 0; border-top: 1px solid #e3eaee; }
 .week li > :nth-child(n + 3) { text-align: right; }
+.alone { margin: 0; background: var(--surface); border-radius: 6px; padding: 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.alone figcaption p { color: var(--ink-soft); font-size: 0.9375rem; }
+.floods { list-style: none; margin: 0; padding: 0; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.floods li { display: grid; grid-template-columns: minmax(0, 1fr) auto 4rem; gap: 0.6rem; align-items: center; min-height: 2.35rem; border-top: 1px solid #e3eaee; }
+.floods li > :last-child { text-align: right; }
+.later { min-height: 32rem; }
 .source { font-size: 0.875rem; color: var(--ink-soft); max-width: 60rem; }
 .source b { color: var(--ink); }
 .source a { overflow-wrap: anywhere; }
@@ -235,7 +252,7 @@
 @media (pointer: coarse) {
   .switch button { min-height: 44px; }
   .zoom button { width: 44px; height: 44px; }
-  .strip input { height: 44px; }
+  .strip input, .layer-time input { height: 44px; }
   .layers label { min-height: 44px; }
   .timeline-dates input { min-height: 44px; }
   .panel details summary { min-height: 44px; padding-block: 0.6rem; }
