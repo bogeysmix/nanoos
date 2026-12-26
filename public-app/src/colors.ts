@@ -35,6 +35,16 @@ export const pressureColor = scale(...PRESSURE, ['#fff1d6', '#ecc083', '#bb8347'
 export const VISIBILITY = [0, 16.1] as const;
 export const visibilityColor = scale(...VISIBILITY, ['#ffffff', '#c3d0da', '#8199a9', '#3f637c']);
 
+/** Plankton against normal, mg of chlorophyll per cubic metre: purple for less, green for more. The scale is a square
+ * root, because the differences near the shore are many times those at sea and both should show. */
+export const PLANKTON = 2;
+export const PLANKTON_LESS = '#7a4fa8', PLANKTON_MORE = '#1f8a5b';
+const planktonScale = scale(-1, 1, ['#ecd9ff', '#b98be0', PLANKTON_LESS, '#1d4763', PLANKTON_MORE, '#63cc7d', '#d8ffc4']);
+export const planktonColor = (value: number) => planktonScale(Math.sign(value) * Math.sqrt(Math.min(Math.abs(value) / PLANKTON, 1)));
+
+/** A model's chance of toxic algae, 0 to 1. */
+export const toxicColor = scale(0, 1, ['#2a1f45', '#7a1f5b', '#c9463d', '#f39a3e', '#fff0b0']);
+
 /** Wave height in metres. */
 export const WAVES = [0, 10] as const;
 export const waveColor = scale(...WAVES, ['#1d1a45', '#46408f', '#7f73c4', '#b9abe4', '#e6dcfb']);

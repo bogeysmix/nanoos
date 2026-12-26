@@ -208,3 +208,45 @@ export function rankOf(months: { month: string; anomaly: number }[], one: { mont
   const same = months.filter((m) => m.month.slice(5) === one.month.slice(5));
   return same.length < 10 ? null : { place: same.filter((m) => m.anomaly > one.anomaly).length + 1, of: same.length };
 }
+
+/** The stretch of coast a place lies on, or the nearest one. */
+export function stretchAt<T extends { south: number; north: number }>(stretches: T[], lat: number): T | undefined {
+  const off = (s: T) => Math.max(s.south - lat, lat - s.north, 0);
+  return stretches.reduce<T | undefined>((a, b) => (!a || off(b) < off(a) ? b : a), undefined);
+}
+
+export type Against = 'more' | 'usual' | 'less';
+export interface Growing { year: number; /** Share of the water near the shore above normal, averaged over its months. */ above: number; months: number }
+
+/** April to September of each year, for the years with at least four of those months. */
+export function growingSeasons(months: { month: string; above: number }[]): Growing[] {
+  const years = new Map<number, number[]>();
+  for (const m of months) {
+    const number = Number(m.month.slice(5));
+    if (number < 4 || number > 9) continue;
+    const year = Number(m.month.slice(0, 4));
+    years.set(year, [...(years.get(year) ?? []), m.above]);
+  }
+  return [...years].filter(([, all]) => all.length >= 4).map(([year, all]) => ({ year, above: all.reduce((a, b) => a + b, 0) / all.length, months: all.length }));
+}
+
+/** Whether a season lies in the top, middle or bottom third of all of them. null: fewer than ten to go by. */
+export function thirdOf(all: number[], one: number): Against | null {
+  if (all.length < 10) return null;
+  const lower = all.filter((v) => v < one).length / (all.length - 1);
+  return lower > 2 / 3 ? 'more' : lower < 1 / 3 ? 'less' : 'usual';
+}
+
+/** The average of a map within some distance of a place. null: it has nothing there. */
+export function meanNear(field: { west: number; north: number; step: number; width: number; values: (number | null)[] }, place: { lat: number; lon: number }, km: number): number | null {
+  let [sum, count] = [0, 0];
+  field.values.forEach((value, i) => {
+    if (value === null) return;
+    const lat = field.north - Math.floor(i / field.width) * field.step;
+    const lon = field.west + (i % field.width) * field.step;
+    if (111.2 * Math.hypot(lat - place.lat, (lon - place.lon) * Math.cos((lat * Math.PI) / 180)) > km) return;
+    sum += value;
+    count++;
+  });
+  return count ? sum / count : null;
+}

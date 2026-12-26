@@ -42,6 +42,10 @@ function build(system: System) {
     formatWind: (v: number) => (us ? `${Math.round(v * 2.23694)} mph` : `${Math.round(v)} m/s`),
     formatWindFully: (v: number) => (us ? `${Math.round(v * 2.23694)} mph (${Math.round(v * 1.94384)} knots)` : `${v.toFixed(1)} m/s`),
     windTicks: us ? [0, 10, 20, 30, 40, 50, 60, 80, 100].map((mph) => mph / 2.23694) : [0, 5, 10, 15, 20, 25, 30, 40],
+    /** Upwelling, m³ a second for each metre of coast. */
+    formatRising: (v: number) => (us ? `${(v * 10.7639).toFixed(1)} cu ft/s per foot of coast` : `${v.toFixed(2)} m³/s per metre of coast`).replace('-', '−'),
+    risingTicks: us ? [-20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30].map((v) => v / 10.7639) : [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3],
+    formatRisingTick: (v: number) => String(us ? Math.round(v * 10.7639) : v).replace('-', '−'),
     formatPressure: (v: number) => `${Math.round(v)} ${us ? 'mb' : 'hPa'}`,
     pressureTicks: [960, 970, 980, 990, 1000, 1010, 1020, 1030, 1040],
     /** The instruments stop counting at 10 miles, 16.1 km. */

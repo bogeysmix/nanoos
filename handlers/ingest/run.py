@@ -12,14 +12,15 @@ from datetime import datetime, timedelta, timezone
 
 from handlers.common.store import get_store
 from handlers.cameras import CAMERAS
-from handlers.ingest import (buoys, chaba, fetch, files as storage, flood_days, forecast, gliders, history, maps, oisst,
-                             tide_gauges, warnings, waves, weather)
+from handlers.ingest import (buoys, chaba, chlorophyll, fetch, files as storage, flood_days, forecast, gliders, history, maps, oisst,
+                             tide_gauges, upwelling, warnings, waves, weather)
 from handlers.ingest.timebins import iso
 
-PANELS = {module.ID: module for module in (tide_gauges, chaba, gliders, buoys, flood_days, waves, weather, forecast)}
+PANELS = {module.ID: module for module in (tide_gauges, chaba, gliders, buoys, flood_days, waves, weather, forecast,
+                                         upwelling)}
 # Every map layer, and what draws it.
 LAYERS = {layer.ID: (layer, lambda *asked, layer=layer: maps.update(layer, *asked)) for layer in maps.LAYERS}
-LAYERS |= {module.MAP.ID: (module.MAP, module.update_maps) for module in (oisst, waves)}
+LAYERS |= {module.MAP.ID: (module.MAP, module.update_maps) for module in (oisst, waves, chlorophyll)}
 FEEDS = {warnings.ID: warnings}  # read whole and replaced whole, even when there is nothing
 SOURCES = {**PANELS, **LAYERS, **FEEDS}
 KEEP_RUNS_DAYS = 90
