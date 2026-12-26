@@ -14,7 +14,8 @@ ID = "tide-gauges"
 API = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
 PANEL_DAYS = 30
 REQUEST_DAYS = 30  # one request can cover at most a month of 6-minute readings
-AT_ONCE = 4  # requests, so a year of every gauge fits in one run
+AT_ONCE = 4  # requests, so years of every gauge fit in one run
+HIGHS = ("anomaly",)  # a daily mean would hide a storm surge
 SAMPLES_PER_HOUR = 10
 
 # The gauges on or near the open coast, south to north, from NOAA's station list. Those up rivers and inside Puget

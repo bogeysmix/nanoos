@@ -1,8 +1,9 @@
 """Daily anomaly maps of the sea off Washington, Oregon and California: how far each spot is from its normal.
 
 One file per layer and day, maps/<layer>/<date>.json. A run reads the days it is missing, plus the newest week
-again because both providers revise recent days. A backfill looks through the past year for days that are missing or
-were stored with another grid, so changing a layer's area below and running a backfill redraws every map.
+again because both providers revise recent days. A backfill looks through the past five years for days that are missing
+or were stored with another grid, so changing a layer's area below and running a
+backfill redraws every map.
 """
 import math
 import time
@@ -11,12 +12,12 @@ from datetime import timedelta
 
 from handlers.ingest import fetch
 from handlers.ingest.files import read_json, write_json
+from handlers.ingest.history import BACKFILL_DAYS
 from handlers.ingest.timebins import iso, parse
 
 REFRESH_DAYS = 7
 LOOK_BACK_DAYS = 30
-STOP_AFTER_SECONDS = 500  # a Lambda has 600. What is left is found missing by the next run.
-YEAR = 365
+STOP_AFTER_SECONDS = 780  # the Lambda has 900. What is left is found missing by the next run.
 
 
 @dataclass(frozen=True)
@@ -70,8 +71,8 @@ def dates(files, layer_id):
 
 
 def describe(files, layer, now):
-    """What /public/maps says about a layer: the past year of it."""
-    since = f"{now - timedelta(days=YEAR):%Y-%m-%d}"
+    """What /public/maps says about a layer: up to five years of it."""
+    since = f"{now - timedelta(days=BACKFILL_DAYS):%Y-%m-%d}"
     days = [date for date in dates(files, layer.ID) if date >= since]
     return {"id": layer.ID, "title": layer.title, "unit": layer.unit, "source": layer.source,
             "baseline": layer.baseline, "newestDataAt": _stamp(layer, days[-1]) if days else None, "dates": days}
@@ -148,7 +149,7 @@ def update(layer, files, now, keep_raw, backfill=False, get=fetch.get, clock=tim
     """(days written, problems by name)."""
     started, written, problems = clock(), set(), {}
     today = f"{now:%Y-%m-%d}"
-    since = now - timedelta(days=YEAR if backfill else LOOK_BACK_DAYS)
+    since = now - timedelta(days=BACKFILL_DAYS if backfill else LOOK_BACK_DAYS)
     have = {date for date in dates(files, layer.ID)
             if not backfill or date < f"{since:%Y-%m-%d}" or _on_this_grid(files, layer, date)}
 

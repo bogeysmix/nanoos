@@ -2,7 +2,8 @@
 
 On a stage: a schedule in serverless.yml calls `handler` with {"source": "tide-gauges"}.
 On your computer: npm run ingest            (all sources, into .data)
-With "backfill": true, or --backfill, a run collects the past year instead and leaves the panel alone.
+With "backfill": true, or --backfill, a run collects the past five years instead and leaves the panel alone. A glider
+line takes minutes, so give {"source": "gliders", "backfill": true, "item": "la-push"} one line at a time.
 """
 import sys
 import traceback
@@ -23,25 +24,33 @@ class RunFailed(Exception):
     """Raised at the end of a run that had any failure, so the alarm sees it. What worked is already saved."""
 
 
-def _panel(module, store, files, now, keep_raw, backfill):
+def _panel(module, store, files, now, keep_raw, backfill, only):
     """(items updated, problems, when the newest data is from)."""
     source, fresh, problems, order = module.ID, {}, {}, []
-    for item_id, build in module.collect(now, keep_raw, history.DAYS if backfill else None):
+    first = (storage.read_json(files, storage.coverage_key(source)) or {}).get("firstDataAt")
+    for item_id, build in module.collect(now, keep_raw, history.BACKFILL_DAYS if backfill else None):
+        if only and item_id != only:
+            continue
         order.append(item_id)
         try:
             item, key = build(), storage.history_key(source, item_id)
             year = history.merge(storage.read_json(files, key), item)
             storage.write_json(files, key, history.newest(year, history.DAYS))
+            history.add(files, source, item, getattr(module, "HIGHS", ()))
+            first = min(filter(None, (first, history.first_data(item))))
             fresh[item_id] = history.newest(item, module.PANEL_DAYS)
         except Exception as err:  # one station's trouble must not cost the others their update
             traceback.print_exc()
             problems[item_id] = f"{type(err).__name__}: {err}"[:500]
 
+    if only and not order:
+        problems[only] = "this source has no such item"
+    storage.write_json(files, storage.coverage_key(source), {"firstDataAt": first})
     if fresh and not backfill:
         # An item that failed today keeps yesterday's data, whose newestDataAt says how old it is.
         before = {item["id"]: item for item in (storage.read_panel(files, source) or {}).get("items", [])}
         merged = {**before, **fresh}
-        items = [merged[item_id] for item_id in order if item_id in merged]
+        items = [merged[item_id] for item_id in dict.fromkeys([*order, *(before if only else ())]) if item_id in merged]
         storage.write_panel(files, source, {"id": source, "generatedAt": iso(now), "items": items})
         for item in fresh.values():
             store.put("readings", {"seriesId": f"{source}/{item['id']}", "source": source, "at": item["newestDataAt"],
@@ -58,7 +67,7 @@ def _maps(layer, files, now, keep_raw, backfill):
     return len(written), problems, maps.describe(files, layer, now)["newestDataAt"]
 
 
-def ingest(source, store=None, files=None, now=None, backfill=False):
+def ingest(source, store=None, files=None, now=None, backfill=False, only=None):
     if source not in SOURCES:
         raise ValueError(f"Unknown source {source!r}. One of: {', '.join(SOURCES)}")
     store, files = store or get_store(), files or storage.get_files()
@@ -71,7 +80,7 @@ def ingest(source, store=None, files=None, now=None, backfill=False):
     if source in LAYERS:
         updated, problems, newest = _maps(LAYERS[source], files, now, keep_raw, backfill)
     else:
-        updated, problems, newest = _panel(PANELS[source], store, files, now, keep_raw, backfill)
+        updated, problems, newest = _panel(PANELS[source], store, files, now, keep_raw, backfill, only)
     # A fixed list with nothing to fetch. Stored with the rest for tools that read the files and not the API.
     storage.write_panel(files, "cameras", {"id": "cameras", "generatedAt": iso(now), "items": CAMERAS})
 
@@ -89,7 +98,7 @@ def ingest(source, store=None, files=None, now=None, backfill=False):
 
 
 def handler(event, context=None):
-    return ingest(event["source"], backfill=event.get("backfill") is True)
+    return ingest(event["source"], backfill=event.get("backfill") is True, only=event.get("item"))
 
 
 if __name__ == "__main__":

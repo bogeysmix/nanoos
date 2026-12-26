@@ -15,7 +15,8 @@ ID = "buoys"
 PANEL_DAYS = 30
 SERVER = "https://coastwatch.pfeg.noaa.gov/erddap"
 DATASET = "cwwcNDBCMet"
-YEAR = 365
+DAYS = 365
+HIGHS = ("waveHeight",)  # a daily mean would hide a big swell
 COLUMNS = ("time", "WTMP", "WVHT")
 CURRENT = timedelta(hours=3)  # waves come hourly and temperature more often, so the newest of each differ a little
 PLAUSIBLE = {"WTMP": (-2.0, 35.0), "WVHT": (0.0, 30.0)}  # the dataset's own range runs from -98.7 C to 92 m
@@ -58,7 +59,7 @@ STATIONS = [
 
 
 def collect(now, keep_raw, days=None, get=fetch.get):
-    hours = YEAR * 24
+    hours = (days or DAYS) * 24
     start = hour_of(now) - timedelta(hours=hours - 1)
 
     def build(station, name, state, lat, lon):
@@ -72,7 +73,7 @@ def collect(now, keep_raw, days=None, get=fetch.get):
 
         temperature, waves = good("WTMP"), good("WVHT")
         if not temperature and not waves:
-            raise fetch.SourceError("no water temperature or wave height in the past year")
+            raise fetch.SourceError("no water temperature or wave height in all that time")
         last = max(at for at, _ in temperature + waves)
 
         def current(series, digits):

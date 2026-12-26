@@ -2,15 +2,16 @@
 
 Only GET routes belong here, and only data that may be shown to everyone.
 """
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 from handlers.common.http import HttpError, Router
 from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, GliderLine, GliderPanel, MapField, MapLayerList,
                                     Mooring, MooringPanel, ReadingList, SectionList, TideGauge, TideGaugePanel)
 from handlers.cameras import CAMERAS
-from handlers.ingest import maps
+from handlers.ingest import history, maps
 from handlers.ingest.catalog import CATALOG
-from handlers.ingest.files import get_files, history_key, panel_key, read_json
+from handlers.ingest.files import coverage_key, get_files, history_key, panel_key, read_json
 from handlers.sections import SECTIONS
 
 router = Router(public=True, cache="public, max-age=60")
@@ -48,18 +49,49 @@ def _box(query):
     return west, south, east, north
 
 
+def _period(query):
+    """?from=2023-01-01&to=2023-03-31, both days included, UTC. None without them."""
+    if "from" not in query and "to" not in query:
+        return None
+    try:
+        first, last = (datetime.strptime(query.get(name, ""), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                       for name in ("from", "to"))
+    except ValueError:
+        raise HttpError(400, "Give both from and to as days, such as from=2023-01-01&to=2023-03-31.")
+    if not timedelta(0) <= last - first <= timedelta(days=history.BACKFILL_DAYS):
+        raise HttpError(400, "to must be the same day as from or later, and at most five years later.")
+    return first, last + timedelta(days=1)
+
+
 def _panel(source, query):
-    panel, box = _stored(panel_key(source)), _box(query)
-    if box is None:
-        return panel
-    west, south, east, north = box
+    panel, box, period = _stored(panel_key(source)), _box(query), _period(query)
+    items = panel["items"]
+    if box:
+        west, south, east, north = box
 
-    def inside(item):  # a glider line is in if any part of it is
-        return any(place["lat"] is not None and place["lon"] is not None
-                   and west <= place["lon"] <= east and south <= place["lat"] <= north
-                   for place in (item, *item.get("columns", [])))
+        def inside(item):  # a glider line is in if any part of it is
+            return any(place["lat"] is not None and place["lon"] is not None
+                       and west <= place["lon"] <= east and south <= place["lat"] <= north
+                       for place in (item, *item.get("columns", [])))
 
-    return {**panel, "items": [item for item in panel["items"] if inside(item)]}
+        items = [item for item in items if inside(item)]
+    if period:
+        files = get_files()
+        with ThreadPoolExecutor(8) as pool:
+            items = [item for item in pool.map(lambda item: history.during(files, source, item, *period), items) if item]
+    return {**panel, "items": items}
+
+
+def _history(source, params, query):
+    """The past year, or with ?from= and ?to= any period of the past five."""
+    period = _period(query)
+    if not period:
+        return _stored(history_key(source, params["item"]))
+    item = next((item for item in _stored(panel_key(source))["items"] if item["id"] == params["item"]), None)
+    found = item and history.during(get_files(), source, item, *period)
+    if not found:
+        raise HttpError(404, "There is no data for that period.")
+    return found
 
 
 @router.route("GET", "/public/panels/tide-gauges", returns=TideGaugePanel)
@@ -86,35 +118,35 @@ def buoys(_principal, _store, _params, _body, query):
     return _panel("buoys", query)
 
 
-# ---------- The past year of one station, in the same shape as its panel item ----------
+# ---------- One station over a longer time, in the same shape as its panel item ----------
 @router.route("GET", "/public/history/tide-gauges/{item}", returns=TideGauge)
-def tide_gauge_history(_principal, _store, params, _body, _query):
+def tide_gauge_history(_principal, _store, params, _body, query):
     """Up to a year of one tide gauge."""
-    return _stored(history_key("tide-gauges", params["item"]))
+    return _history("tide-gauges", params, query)
 
 
 @router.route("GET", "/public/history/chaba-surface-temperature/{item}", returns=Mooring)
-def mooring_history(_principal, _store, params, _body, _query):
+def mooring_history(_principal, _store, params, _body, query):
     """Up to a year of one mooring."""
-    return _stored(history_key("chaba-surface-temperature", params["item"]))
+    return _history("chaba-surface-temperature", params, query)
 
 
 @router.route("GET", "/public/history/gliders/{item}", returns=GliderLine)
-def glider_history(_principal, _store, params, _body, _query):
+def glider_history(_principal, _store, params, _body, query):
     """Up to a year of one glider line, counted back from its newest dive."""
-    return _stored(history_key("gliders", params["item"]))
+    return _history("gliders", params, query)
 
 
 @router.route("GET", "/public/history/buoys/{item}", returns=Buoy)
-def buoy_history(_principal, _store, params, _body, _query):
+def buoy_history(_principal, _store, params, _body, query):
     """Up to a year of one buoy."""
-    return _stored(history_key("buoys", params["item"]))
+    return _history("buoys", params, query)
 
 
 # ---------- Maps ----------
 @router.route("GET", "/public/maps", returns=MapLayerList)
 def list_maps(_principal, _store, _params, _body, _query):
-    """The map layers and the days each one has, for the past year."""
+    """The map layers and the days each one has, up to five years back."""
     now = datetime.now(timezone.utc)
     return {"layers": [maps.describe(get_files(), layer, now) for layer in maps.LAYERS]}
 
@@ -135,7 +167,21 @@ def cameras(_principal, _store, _params, _body, _query):
 @router.route("GET", "/public/catalog", returns=Catalog)
 def catalog(_principal, _store, _params, _body, _query):
     """Every dataset: what it measures, who provides it, and what to know before using it."""
-    return {"datasets": CATALOG}
+    files, now = get_files(), datetime.now(timezone.utc)
+    layers = {layer.ID: layer for layer in maps.LAYERS}
+
+    def reach(source):
+        if source in layers:
+            described = maps.describe(files, layers[source], now)
+            return next(iter(described["dates"]), None), described["newestDataAt"]
+        panel = read_json(files, panel_key(source)) or {"items": []}
+        return ((read_json(files, coverage_key(source)) or {}).get("firstDataAt"),
+                max((item["newestDataAt"] for item in panel["items"]), default=None))
+
+    with ThreadPoolExecutor(8) as pool:
+        reaches = pool.map(reach, [entry["id"] for entry in CATALOG])
+        return {"datasets": [{**entry, "firstDataAt": first, "newestDataAt": newest}
+                             for entry, (first, newest) in zip(CATALOG, reaches)]}
 
 
 def handler(event, context=None):

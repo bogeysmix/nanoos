@@ -198,14 +198,18 @@ class TideLatest(Model):
 
 
 class TideGauge(PanelItem):
-    """Metres above mean sea level. Lists hold one mean per hour from `startAt`; null is a gap."""
+    """Metres above mean sea level. Lists hold one mean per `stepHours` from `startAt`; null is a gap.
+
+    With steps of 24 hours, `anomalyMax` holds each day's highest hour."""
 
     state: str
     latest: TideLatest
     startAt: str
+    stepHours: int = 1
     observed: list[float | None]
     predicted: list[float | None]
     anomaly: list[float | None]
+    anomalyMax: list[float | None] | None = None
 
 
 class MooringLatest(Model):
@@ -214,10 +218,11 @@ class MooringLatest(Model):
 
 
 class Mooring(PanelItem):
-    """Degrees C near the surface. The list holds one mean per hour from `startAt`; null is a gap."""
+    """Degrees C near the surface. The list holds one mean per `stepHours` from `startAt`; null is a gap."""
 
     latest: MooringLatest
     startAt: str
+    stepHours: int = 1
     temperature: list[float | None]
 
 
@@ -244,13 +249,17 @@ class BuoyLatest(Model):
 
 
 class Buoy(PanelItem):
-    """Degrees C and metres. Lists hold one mean per hour from `startAt`; null is a gap, and some buoys lack one."""
+    """Degrees C and metres. Lists hold one mean per `stepHours` from `startAt`; null is a gap, and some buoys lack one.
+
+    With steps of 24 hours, `waveHeightMax` holds each day's highest hour."""
 
     state: str
     latest: BuoyLatest
     startAt: str
+    stepHours: int = 1
     temperature: list[float | None]
     waveHeight: list[float | None]
+    waveHeightMax: list[float | None] | None = None
 
 
 class TideGaugePanel(Model):
@@ -335,6 +344,8 @@ class CatalogEntry(Model):
     url: str
     caveats: str
     fields: dict[str, str]
+    firstDataAt: str | None
+    newestDataAt: str | None
 
 
 class Catalog(Model):
