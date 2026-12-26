@@ -124,8 +124,13 @@ it a made-up sea with known waves. `views.ts` says, for each camera, where the w
   zoom, which was chosen so that waves come in as fast as theory says waves of their height should (`views.ts`).
 - **Findings from papers name the paper** (`insights.ts`) and where it measured. Applying them to these beaches is this
   site's doing, so never word it as if the authors had said something about these cameras.
-- **No heights or speeds without a horizon.** Newport has none in its picture. Elsewhere it is looked for every five seconds, and
-  heights stop while fog hides it or the camera has been turned.
+- **No heights or speeds without a horizon.** Newport has none in its picture. Elsewhere it is looked for every five
+  seconds. Rain only blurs it, and when it hides altogether the camera is trusted to stay as it was for three minutes.
+  Heights stop once the camera has been turned.
+- **A height needs several pictures that agree**, each with one say. Before, a burst of spray in one picture could make a
+  13 ft wave among others of 4 ft.
+- Compared on 26 December 2026, four minutes of daylight: 1.2 m at Westport and 3.0 m at Bastendorff, with 4.1 and 4.5 m
+  at the nearest buoys outside the surf. Lower is what to expect after the largest waves broke, but it proves little.
 - **Not every wave breaks**, so the time between breaking waves is longer than a buoy's wave period.
 
 ### Recording sessions

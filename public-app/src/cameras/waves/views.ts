@@ -25,7 +25,7 @@ export const VIEWS: Record<string, View> = {
     water: [[0, 0.12], [1, 0.12], [1, 0.82], [0.6, 0.84], [0, 0.9]],
   },
   bastendorff: {
-    top: 0.29, bottom: 0.62, horizon: [0.325, 0.3185], height: 35, heightError: 0.25, zoom: 3, zoomed: false,
-    water: [[0, 0.355], [0.5, 0.355], [0.5, 0.43], [1, 0.43], [1, 0.545], [0, 0.6]],
+    top: 0.29, bottom: 0.67, horizon: [0.325, 0.3185], height: 35, heightError: 0.25, zoom: 3, zoomed: false,
+    water: [[0, 0.355], [0.5, 0.355], [0.5, 0.43], [1, 0.43], [1, 0.57], [0.5, 0.6], [0, 0.66]],
   },
 };
