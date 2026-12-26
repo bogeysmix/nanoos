@@ -4,4 +4,5 @@ export type { AuditEntry, AuditList, InterviewList, InterviewView, Me, Section, 
 export type { GliderColumn, GliderLine, GliderPanel, Mooring, MooringPanel, TideGauge, TideGaugePanel } from './api-types';
 export type { DashboardData, DataCatalog, DataSource, DataTable, IngestRunList, LiveDashboard, PickedPart, QueryResult, SharedDashboard, Step, Turn, WorkspaceList, WorkspaceView } from './api-types';
 export type { Buoy, BuoyPanel, Camera, CameraList, Catalog, MapField, MapLayer, MapLayerList } from './api-types';
+export type { Todo, TodoList } from './api-types';
 export type { FileFolder, FileLink, FolderEntry, Inventory, InventoryItem, InventorySource, OpenFile } from './api-types';

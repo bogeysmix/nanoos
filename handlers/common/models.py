@@ -15,6 +15,8 @@ ANSWER_LETTERS = 4000
 QUESTION_LETTERS = 6000
 TITLE_LETTERS = 80
 NAME_LETTERS = 80
+TODO_LETTERS = 120
+TODO_NOTE_LETTERS = 4000
 EMAIL = r"^[^@\s<>\"',;:()\[\]\\]+@[^@\s<>\"',;:()\[\]\\]+\.[A-Za-z]{2,}$"
 
 
@@ -194,6 +196,18 @@ class Usage(Model):
     outputTokens: int = 0
     cacheReadTokens: int = 0
     cacheWriteTokens: int = 0
+
+
+class Todo(Model):
+    """One thing for the people who run the site to do (handlers/todos.py)."""
+
+    todoId: str
+    title: str
+    note: str = ""
+    addedAt: str
+    addedBy: str | None = None  # None on the ones that come with the site
+    doneAt: str | None = None
+    doneBy: str | None = None
 
 
 # ---------- Public site ----------
@@ -545,6 +559,19 @@ class IngestRunList(Model):
     runs: list[IngestRun]
 
 
+class TodoList(Model):
+    todos: list[Todo]
+
+
+class NewTodo(Request):
+    title: str = Field(min_length=1, max_length=TODO_LETTERS, pattern=r"\S")
+    note: str = Field(default="", max_length=TODO_NOTE_LETTERS)
+
+
+class TodoTick(Request):
+    done: bool
+
+
 class InterviewTopic(Model):
     key: str
     label: str
@@ -745,10 +772,11 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
-              DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink)
+              DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink,
+              Todo, TodoList, NewTodo, TodoTick)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
-          "usage": Usage}
+          "usage": Usage, "todos": Todo}
 
 
 def validate_stored(table, item):
