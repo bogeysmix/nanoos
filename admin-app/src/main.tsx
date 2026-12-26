@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router';
 import { AuthProvider } from '@nanoos/shared/auth';
 import '@nanoos/shared/styles.css';
 import './workspace.css';
+import './pages/data/data.css';
 import './pages/share/share.css';
 import { App } from './App';
 

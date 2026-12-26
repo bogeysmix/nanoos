@@ -126,6 +126,26 @@ export interface DataTable {
   meanings: Record<string, string>;
 }
 
+export interface FileFolder {
+  key: string;
+  about: string;
+  entries: FolderEntry[];
+}
+
+export interface FileLink {
+  url: string;
+}
+
+export interface FolderEntry {
+  name: string;
+  key: string;
+  label: string | null;
+  folder: boolean;
+  files: number;
+  bytes: number;
+  modified: string;
+}
+
 /** Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step. */
 export interface GliderColumn {
   at: string;
@@ -209,6 +229,34 @@ export interface InterviewView {
   waiting: boolean;
 }
 
+export interface Inventory {
+  files: number;
+  bytes: number;
+  sources: InventorySource[];
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  key: string | null;
+  since?: string | null;
+  until?: string | null;
+  readings?: number;
+}
+
+export interface InventorySource {
+  id: string;
+  title: string;
+  files: number;
+  bytes: number;
+  since: string | null;
+  until: string | null;
+  mapDays: number;
+  readings: number;
+  items: InventoryItem[];
+  places: string[];
+}
+
 export interface Invitation {
   name: string;
   email: string;
@@ -276,6 +324,20 @@ export interface MooringPanel {
   id: string;
   generatedAt: string;
   items: Mooring[];
+}
+
+export interface OpenFile {
+  key: string;
+  bytes: number;
+  modified: string;
+  kind: "table" | "json" | "text" | "none";
+  columns?: string[];
+  rows?: string[][];
+  first?: number;
+  total?: number;
+  value?: unknown;
+  text?: string;
+  cut?: boolean;
 }
 
 export interface QueryResult {

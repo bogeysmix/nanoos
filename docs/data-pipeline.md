@@ -49,6 +49,12 @@ they are missing. If a map backfill runs out of time it is logged as `partial`, 
 
 Glider history is a year counted back from each line's own newest dive.
 
+## Looking at it
+
+`Data` in the admin console shows which dates every source and station covers, and `Browse files` steps through the
+bucket: folders, files, and what is inside a file, with maps and time series drawn (`handlers/inventory.py`). Admins
+only, and it only reads. A download link lasts five minutes.
+
 ## When something fails
 
 - Each station is collected separately. One that fails keeps yesterday's data and the rest update.
