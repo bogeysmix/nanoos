@@ -129,7 +129,7 @@ functions:
   ingest:
     handler: handlers/ingest/run.handler
     timeout: 900
-    memorySize: 2048 # a year of glider dives peaked at 1.1 GB
+    memorySize: 2048
     events:
       - schedule: { rate: "cron(0 13 * * ? *)", input: { source: tide-gauges } }
       - schedule: { rate: "cron(10 13 * * ? *)", input: { source: chaba-surface-temperature } }

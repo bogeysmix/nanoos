@@ -55,17 +55,20 @@ def griddap_url(server, dataset, variable, *ranges):
 
 
 def erddap_rows(server, dataset, columns, *constraints, fetch=get):
-    """(rows as dicts of text, the raw CSV). A question that matches nothing is an empty list, not an error."""
+    """(rows as dicts of text, the raw CSV). A question that matches nothing is an empty list, not an error.
+
+    The rows are made as they are read, once: a long glider deployment would take gigabytes as a list."""
     try:
         body = fetch(erddap_url(server, dataset, columns, *constraints))
     except SourceError as err:
         if "no matching results" in str(err):
             return [], b""
         raise
-    lines = list(csv.reader(io.StringIO(body.decode("utf-8", "replace"))))
-    if not lines or lines[0] != list(columns):
+    lines = csv.reader(io.TextIOWrapper(io.BytesIO(body), "utf-8", "replace", newline=""))
+    if next(lines, None) != list(columns):
         raise SourceError(f"Unexpected answer from {server} for {dataset}: {body[:200]!r}")
-    return [dict(zip(columns, line)) for line in lines[2:]], body  # the second line is the units
+    next(lines, None)  # the units
+    return (dict(zip(columns, line)) for line in lines), body
 
 
 def number(text):

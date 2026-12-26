@@ -64,6 +64,7 @@ def collect(now, keep_raw, days=None, get=fetch.get):
 
     def build(station, name, state, lat, lon):
         rows, raw = fetch.erddap_rows(SERVER, DATASET, COLUMNS, f'station="{station}"', f"time>={iso(start)}", fetch=get)
+        rows = list(rows)
         keep_raw(f"{station}.csv", raw)
 
         def good(column):
