@@ -1,9 +1,18 @@
 // Where things sit in the 3D coast. One unit is 100 km; x is east, y is up, z is south.
-// The bounds match scripts/build_seafloor.py.
-export const BOUNDS = { west: -128, east: -121.8, south: 40.4, north: 49.4 };
+import middle from './seafloor-middle.png';
+import north from './seafloor.png';
+import south from './seafloor-south.png';
+
+/** The blocks of ground, from north to south. scripts/build_seafloor.py makes them and prints these bounds. */
+export const BLOCKS = [
+  { url: north, west: -128, east: -121.8, north: 49.4, south: 40.4 },
+  { url: middle, west: -128, east: -120.7904, north: 40.4, south: 35.9985 },
+  { url: south, west: -124.1946, east: -116.9979, north: 35.9985, south: 30.9965 },
+];
 export const CENTER = { lon: -124.9, lat: 44.9 };
-const DEGREE = 1.1132;
-const SQUEEZE = Math.cos((CENTER.lat * Math.PI) / 180);
+export const DEGREE = 1.1132;
+/** One squeeze for the whole coast, right in the middle of it, so it can be one piece. At its ends it is a tenth off. */
+export const SQUEEZE = Math.cos((41 * Math.PI) / 180);
 
 export const toX = (lon: number) => (lon - CENTER.lon) * DEGREE * SQUEEZE;
 export const toZ = (lat: number) => (CENTER.lat - lat) * DEGREE;
