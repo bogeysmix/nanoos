@@ -311,6 +311,7 @@ class Camera(Model):
     lat: float
     lon: float
     url: str
+    stream: str
     credit: str
 
 
