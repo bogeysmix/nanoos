@@ -2,17 +2,15 @@
 // The stage switch. Everything that differs between `prod` and `pr-<n>` is decided here
 // and nowhere else. serverless.yml reads the result as ${self:custom.stageConfig.*}.
 
+const { redirectTo } = require('./edge-redirect.js');
+
 const SERVICE = 'nanoos';
 const REGION = 'us-east-1';
 
-// NO DOMAIN YET. While ROOT_DOMAIN or a certificate below is empty, that kind of stage runs on its own
-// *.cloudfront.net addresses and everything works. To switch the domain on: README, "Putting it on a domain".
-//   production: <domain>, www.<domain> and admin.<domain>
-//   a preview:  pr-<n>-public.preview.<domain> and pr-<n>-admin.preview.<domain>
-const ROOT_DOMAIN = '';
-// Both come from infra/edge-certificate-stack.yml, in us-east-1 (CloudFront accepts no other region).
-const PROD_EDGE_CERT_ARN = '';
-const PREVIEW_EDGE_CERT_ARN = '';
+// Production only: the public site is at this domain (www. redirects to it) and the console at admin. in front of
+// it. A test copy (pr-<n>) runs on its own *.cloudfront.net addresses, and so would production with this empty.
+// The domain needs its hosted zone and certificate first: README, "The domain".
+const ROOT_DOMAIN = 'pnwocean.org';
 
 // The one model the interviewer may ask (handlers/interviews.py): an Amazon Bedrock inference profile. "us." keeps
 // every request inside the United States. A model the account has never used has to be used once by somebody who
@@ -35,11 +33,10 @@ function buildStageConfig(stage, settings = {}) {
   if (!isProd && !isPreview) {
     throw new Error(`Unknown stage "${stage}". Use "prod" or "pr-<number>".`);
   }
-  const { rootDomain = ROOT_DOMAIN, prodCert = PROD_EDGE_CERT_ARN, previewCert = PREVIEW_EDGE_CERT_ARN } = settings;
-  const edgeCertArn = isProd ? prodCert : previewCert;
-  const hasDomains = Boolean(rootDomain && edgeCertArn);
-  const publicHosts = isProd ? [rootDomain, `www.${rootDomain}`] : [`${stage}-public.preview.${rootDomain}`];
-  const adminHost = isProd ? `admin.${rootDomain}` : `${stage}-admin.preview.${rootDomain}`;
+  const { rootDomain = ROOT_DOMAIN } = settings;
+  const hasDomains = Boolean(isProd && rootDomain);
+  const publicHosts = [rootDomain, `www.${rootDomain}`];
+  const adminHost = `admin.${rootDomain}`;
   const devOrigins = isProd ? [] : DEV_ORIGINS;
   const records = (names, distribution) => names.flatMap((Name) => ['A', 'AAAA'].map((Type) => ({
     Name,
@@ -58,14 +55,15 @@ function buildStageConfig(stage, settings = {}) {
     poolProtection: isProd ? 'ACTIVE' : 'INACTIVE',
     alertSubscriptions: isProd && alertEmail() ? [{ Protocol: 'email', Endpoint: alertEmail() }] : [],
     hasDomains: hasDomains ? 'true' : 'false',
-    edgeCertArn: edgeCertArn || 'none',
     // Route 53 looks the hosted zone up by this name (note the trailing dot).
     hostedZoneName: `${rootDomain || 'example.com'}.`,
     publicHosts: hasDomains ? publicHosts : ['none'],
     publicUrl: hasDomains ? `https://${publicHosts[0]}` : 'none',
     adminHost: hasDomains ? adminHost : 'none',
+    publicRedirect: redirectTo(publicHosts[0]),
+    adminRedirect: redirectTo(adminHost),
     dnsRecords: hasDomains ? [...records(publicHosts, 'PublicDistribution'), ...records([adminHost], 'AdminDistribution')] : [],
-    // The API uses bearer tokens, not cookies, so "*" is safe until the domain exists.
+    // The API uses bearer tokens, not cookies, so "*" is safe where there is no domain.
     corsOrigins: hasDomains ? [...[...publicHosts, adminHost].map((host) => `https://${host}`), ...devOrigins] : ['*'],
     interviewModel: INTERVIEW_MODEL,
     interviewFoundationModel: INTERVIEW_MODEL.replace(/^[a-z]+\./, ''),
