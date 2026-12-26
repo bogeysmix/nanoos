@@ -58,16 +58,13 @@ def test_nothing_is_allowed_on_every_resource(service):
         assert "*" not in statement["Resource"] and not any(action.endswith("*") for action in statement["Action"])
 
 
-def test_only_the_public_api_is_open_and_it_only_reads(service):
+def test_every_address_in_api_gateway_needs_a_sign_in(service):
     for name, function in service["functions"].items():
         for event in function.get("events", []):
             if "schedule" in event:
                 continue  # not an address anyone can call; see the test below
             route = event["httpApi"]
-            if name == "publicApi":
-                assert "authorizer" not in route and route["method"] == "GET" and route["path"].startswith("/public/")
-            else:
-                assert route["authorizer"] == {"name": "cognitoJwt"} and route["path"].startswith("/admin/")
+            assert route["authorizer"] == {"name": "cognitoJwt"} and route["path"].startswith("/admin/"), name
 
 
 def test_the_public_api_answers_only_what_our_own_cloudfront_has_signed(service):

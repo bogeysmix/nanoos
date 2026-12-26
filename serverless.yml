@@ -108,9 +108,6 @@ functions:
     handler: handlers/public_api.handler
     timeout: 29
     memorySize: 2048 # a public link builds SQL tables in memory, like the data workspace
-    events:
-      # The old address, for pages that were open when the one above came. Take it out with the next change here.
-      - httpApi: { method: GET, path: "/public/{proxy+}" }
 
   # Never use method "*" here: it would also catch the browser's OPTIONS preflight, which carries no token.
   adminApi:
@@ -448,11 +445,27 @@ resources:
       Type: AWS::CloudWatch::Alarm
       Properties:
         AlarmName: nanoos-${sls:stage}-requests-failing
-        AlarmDescription: The API answered with an error of ours (5xx) five or more times in five minutes. Read the publicApi and adminApi logs for the newest "Traceback".
+        AlarmDescription: The admin API answered with an error of ours (5xx) five or more times in five minutes. Read the adminApi logs for the newest "Traceback".
         Namespace: AWS/ApiGateway
         MetricName: 5xx
         Dimensions:
           - { Name: ApiId, Value: !Ref HttpApi }
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 5
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+        AlarmActions: [!Ref AlertsTopic]
+    PublicRequestsFailingAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: nanoos-${sls:stage}-public-requests-failing
+        AlarmDescription: The public site's API answered with an error of ours (5xx) five or more times in five minutes. Read the publicApi logs for the newest "Traceback".
+        Namespace: AWS/Lambda
+        MetricName: Url5xxCount
+        Dimensions:
+          - { Name: FunctionName, Value: !Ref PublicApiLambdaFunction }
         Statistic: Sum
         Period: 300
         EvaluationPeriods: 1
