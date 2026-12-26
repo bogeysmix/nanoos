@@ -66,6 +66,12 @@ export function gliderPaths(period: Period): string[] {
   return lengthOf(period) > 150 ? [asked('gliders', period.from - 45, period.from + 46), late] : [late];
 }
 
+/** Whether two moments are near enough in the year to compare them years apart. */
+export const sameSeason = (a: number, b: number) => {
+  const apart = Math.abs(a - b) / DAY / 365.25;
+  return Math.abs(apart - Math.round(apart)) * 365.25 <= 45;
+};
+
 /** The moment a glider crossing is best set against: the same season in the period's first year, or its first day. */
 export const comparedTo = (period: Period, later: number) => {
   const years = Math.round(lengthOf(period) / 365.25);

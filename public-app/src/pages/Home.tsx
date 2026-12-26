@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useParams } from 'react-router';
 import { Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel } from '@nanoos/shared';
-import { coastNow, coastOver, crossings, earlierThan, indexAt, overMap, peakAlong, timeAt, UPPER, warming, type Standing } from '../analysis';
+import { coastNow, coastOver, crossings, earlierThan, DAY, indexAt, middle, overMap, peakAlong, timeAt, UPPER, warming, type Standing } from '../analysis';
 import { AREAS, inside, offered, type Area, type Box } from '../coast/areas';
 import { dateFor, mapPath, useMapLayers } from '../coast/layers';
 import { BuoyPair } from '../panels/BuoyPair';
@@ -9,7 +9,7 @@ import { CameraLinks } from '../panels/CameraLinks';
 import { CoastView } from '../coast/CoastView';
 import { CoastStrip } from '../charts/CoastStrip';
 import { Timeline } from '../charts/Timeline';
-import { comparedTo, dayNumber, gliderPaths, lengthOf, mooringPath, noonOf, panelPath, past, PRESETS, presetsFor, type Period } from '../period';
+import { comparedTo, dayNumber, gliderPaths, lengthOf, mooringPath, noonOf, panelPath, past, PRESETS, presetsFor, sameSeason, type Period } from '../period';
 import { once, useForPeriod, usePeriod } from '../usePeriod';
 import { GaugePanel } from '../panels/GaugePanel';
 import { GliderLines, type LineChoice } from '../panels/GliderLines';
@@ -92,8 +92,10 @@ function Conditions({ area }: { area: Area }) {
     const later = all.at(-1);
     const earlier = later && earlierThan(all, later, against);
     const by = later && earlier ? warming(earlier, later, line.depthStep) : null;
+    // Over years only like seasons are worth a sentence: October is warmer than December in any of them.
+    if (by !== null && lengthOf(water.period) >= 365 && !(sameSeason(middle(later!), middle(earlier!)) && middle(later!) - middle(earlier!) > 300 * DAY)) return [];
     return by === null ? [] : [{ line, later: later!, earlier: earlier!, by }];
-  }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0], [lines, against]);
+  }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0], [lines, against, water.period]);
 
   const presets = presetsFor(first, today);
   const waiting = tides.loading && !!tides.data;
@@ -109,7 +111,7 @@ function Conditions({ area }: { area: Area }) {
           {presets.length > 1 && (
             <div className="periods" role="group" aria-label="Period">
               {presets.map((p) => <button key={p.id} type="button" aria-pressed={p.id === period.preset} onClick={() => choose(past(p, today))}>{p.label}</button>)}
-              <button type="button" aria-pressed={!period.preset} onClick={() => goTo('timeline')}>{period.preset ? 'Any dates' : dateRange(noonOf(period.from), noonOf(period.to))}</button>
+              <button type="button" aria-pressed={!period.preset} onClick={() => goTo('timeline')}>{period.preset ? 'Any dates' : <><span className="wide">{dateRange(noonOf(period.from), noonOf(period.to))}</span><span className="narrow">Your dates</span></>}</button>
             </div>
           )}
           <p className="sr-only" role="status">{waiting ? 'Loading' : tides.data ? `Showing the coast ${when}` : ''}</p>

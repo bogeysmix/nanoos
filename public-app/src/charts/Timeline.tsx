@@ -18,6 +18,9 @@ export function Timeline({ gauge, first, today, period, onPeriod }: Props) {
   const [draft, setDraft] = useState<Period | null>(null);
   const grab = useRef<{ grip: Grip; day: number; was: Period } | null>(null);
   const shown = draft ?? period;
+  // The dates last chosen, which the page may not have caught up with when the second one is typed.
+  const latest = useRef(period);
+  useEffect(() => { latest.current = period; }, [period]);
   const days = today - first + 1;
 
   // Each day's highest hour against the prediction, as a bar up or down from the middle.
@@ -79,7 +82,9 @@ export function Timeline({ gauge, first, today, period, onPeriod }: Props) {
     if (!Number.isFinite(day) || dayNumber(day) < first || dayNumber(day) > today) return; // a date half typed
     const n = dayNumber(day);
     // An end moved past the other takes the other along, a month away.
-    onPeriod(which === 'from' ? fit(n, n > period.to ? n + 29 : period.to, first, today) : fit(n < period.from ? n - 29 : period.from, n, first, today));
+    const { from, to } = latest.current;
+    latest.current = which === 'from' ? fit(n, n > to ? n + 29 : to, first, today) : fit(n < from ? n - 29 : from, n, first, today);
+    onPeriod(latest.current);
   };
 
   const at = (day: number) => `${((day - first) / days) * 100}%`;

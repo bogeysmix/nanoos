@@ -127,7 +127,7 @@ export function crossings(line: GliderLine): Crossing[] {
     .map((r) => ({ id: r[0]!.at, from: r[0]!.at, to: r.at(-1)!.at, columns: r }));
 }
 
-const middle = (c: Crossing) => (Date.parse(c.from) + Date.parse(c.to)) / 2;
+export const middle = (c: Crossing) => (Date.parse(c.from) + Date.parse(c.to)) / 2;
 
 /**
  * The crossing to set the newest one against: the latest that is about a month older, or else the oldest. With `target`,
