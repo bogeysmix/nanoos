@@ -31,6 +31,7 @@ const DEGREES = [
   ...[42, 44, 46, 48].map((lat) => ({ lon: -128, lat, text: `${lat}°N` })),
   ...[-127, -126, -125].map((lon) => ({ lon, lat: 40.4, text: `${-lon}°W` })),
 ];
+const ARROWS = <><kbd aria-label="left">←</kbd> <kbd aria-label="up">↑</kbd> <kbd aria-label="down">↓</kbd> <kbd aria-label="right">→</kbd></>;
 const START = { gauges: true, gliders: true, mooring: true, buoys: true, cameras: false, grid: true, contours: true };
 type Shown = typeof START;
 const placed = (line: GliderLine) => line.columns.filter((c): c is Placed => c.lat !== null && c.lon !== null);
@@ -154,6 +155,10 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
     const at = canvas.current!.getBoundingClientRect();
     setProbe(e.buttons ? null : scene?.probe(e.clientX - at.left, e.clientY - at.top) ?? null);
   };
+  const look = (id: View) => {
+    setView(id);
+    scene?.setView(id);
+  };
   const seaValue = field && probe && probe.metres < 0 ? valueAt(field, probe.lon, probe.lat) : null;
   const toggle = (key: keyof Shown, label: string) => (
     <label><input type="checkbox" checked={on[key]} onChange={(e) => setOn({ ...on, [key]: e.target.checked })} />{label}</label>
@@ -161,12 +166,16 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
 
   return (
     <div className="coast">
-      <div className="coast-stage" ref={box}>
+      <div className="coast-stage" ref={box} onKeyDown={(e) => {
+        const chosen = VIEWS[Number(e.key) - 1];
+        if (chosen && !e.ctrlKey && !e.metaKey && !e.altKey) look(chosen.id);
+      }}>
         {failed ? (
           <p className="coast-failed">This device could not draw the 3D coast. Everything on it is also in the charts below.</p>
         ) : (
           <>
-            <canvas ref={canvas} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setProbe(null)} aria-label="3D view of the coast and seafloor, with a column at each tide gauge" role="img" />
+            <canvas ref={canvas} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setProbe(null)} tabIndex={0} role="application"
+              aria-label="3D map of the coast and seafloor, with a column at each tide gauge" aria-describedby="coast-keys" />
             {scene && DEGREES.map(({ text }) => <span key={text} ref={keep(text)} className="degree" aria-hidden="true">{text}</span>)}
             {scene && on.gauges && gauges.map((g, i) => (
               <button key={g.id} type="button" ref={keep(g.id)} className="mark" aria-pressed={g.id === selected} onClick={() => onSelect(g.id)}
@@ -202,7 +211,7 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
                   {probe.metres < 0 ? `Seafloor ${units.formatDepth(-probe.metres)} down` : `Land, ${units.formatDepth(probe.metres)} high`}
                   {layer && seaValue !== null && <b>{nameOf(layer)}: {formatValue(seaValue, layer.unit, units)}</b>}
                 </>
-              ) : <span>Point at the sea to read it. Drag to turn.</span>}
+              ) : <span><span className="with-mouse">Point at</span><span className="with-touch">Tap</span> the sea to read it.</span>}
             </div>
             <div className="layers" data-open={open}>
               <button type="button" className="layers-open" aria-expanded={open} onClick={() => setOpen(!open)}>Map layers</button>
@@ -248,9 +257,18 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
       </div>
       {!failed && (
         <div className="coast-bar">
+          <div className="controls" id="coast-keys">
+            <p className="with-mouse"><b>Move</b> Drag, or {ARROWS}</p>
+            <p className="with-mouse"><b>Turn</b> Right-drag, <kbd>Shift</kbd> and drag, or <kbd>Shift</kbd> {ARROWS}</p>
+            <p className="with-mouse"><b>Zoom</b> Pinch, <kbd>Ctrl</kbd> and scroll, or <kbd>+</kbd> <kbd>−</kbd></p>
+            <p className="with-mouse"><b>Views</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></p>
+            <p className="with-mouse">Click the map before using keys.</p>
+            <p className="with-touch"><b>Move and zoom</b> Two fingers</p>
+            <p className="with-touch"><b>Turn</b> One finger, sideways</p>
+          </div>
           <div className="switch" role="group" aria-label="View">
             {VIEWS.map(({ id, label }) => (
-              <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); scene?.setView(id); }}>{label}</button>
+              <button key={id} type="button" aria-pressed={view === id} onClick={() => look(id)}>{label}</button>
             ))}
           </div>
           {layer && (
