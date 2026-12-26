@@ -25,7 +25,7 @@ import { GliderLines, type LineChoice } from '../panels/GliderLines';
 import { MooringLine, MooringYear } from '../panels/MooringYear';
 import { Warnings } from '../panels/Warnings';
 import { WeatherPanel } from '../panels/WeatherPanel';
-import { along, clockOf, MEASURES, measures, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
+import { along, clockOf, grouped, MEASURES, middles, measures, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
 import { NotFound } from './NotFound';
 import { between, dateRange, day, hour, inWords, UnitsProvider, UnitsSwitch, useUnits } from '../units';
 import '../home.css';
@@ -170,6 +170,14 @@ function Conditions({ area }: { area: Area }) {
     return by === null ? [] : [{ line, later: later!, earlier: earlier!, by }];
   }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0], [lines, against, water.period]);
 
+  // One kind of warning at a time can stand on the map.
+  const [warnedName, setWarned] = useState<string | null>(null);
+  const warned = useMemo(() => {
+    const group = warnings && warnedName ? grouped(warnings.items, area.box, Date.now()).find((g) => g.name === warnedName) : undefined;
+    return group ? { name: group.name, zones: middles(group).filter((z) => inside(area, z)), all: middles(group).length } : null;
+  }, [warnings, warnedName, area]);
+  const toWarning = useCallback((name: string | null) => { setWarned(name); if (name) goTo('coast'); }, []);
+
   const presets = presetsFor(first, today);
   const waiting = tides.loading && !!tides.data;
   // What the headline rests on. On a phone it stands with the facts below the map, so that the map comes sooner.
@@ -202,7 +210,7 @@ function Conditions({ area }: { area: Area }) {
         </div>
       )}
       <div className="deck">
-        {warnings && <Warnings panel={warnings} area={area} />}
+        {warnings && <Warnings panel={warnings} area={area} place={place} mapped={warned?.name ?? null} onMap={toWarning} />}
         <section className="now">
           <div className="now-head">
             {live ? (
@@ -224,7 +232,7 @@ function Conditions({ area }: { area: Area }) {
             <UnitsSwitch />
           </MeasureBar>
         )}
-        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceShown} onSurface={setSurface}
+        <CoastView area={area} warned={warned} onUnwarn={() => setWarned(null)} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceShown} onSurface={setSurface}
           onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: choosePlace } : null} selected={gauge?.id ?? ''} onSelect={choosePlace} onGlider={toGlider} />
         {clock && rows.length > 0 && (measure && measured.length ? (
           <CoastStrip rows={rows} clock={clock} color={measure.color} format={(v) => measure.format(units, v)} hourIndex={step} last={last} onHour={setStep}

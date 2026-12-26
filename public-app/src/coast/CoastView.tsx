@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link } from 'react-router';
-import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge } from '@nanoos/shared';
+import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge, WarningZone } from '@nanoos/shared';
 import { DAY, valueAround, type Crossing, type Placed } from '../analysis';
 import { css, differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
 import { day, monthAndYear, useUnits } from '../units';
@@ -31,6 +31,9 @@ interface Props {
   hourIndex: number;
   /** The weather, when it is what the map shows. It takes the place of what the instruments in the water say. */
   weather: { measure: Measure; readings: Now[]; selected: string; onSelect: (station: string) => void } | null;
+  /** A kind of weather warning, and the middle of each zone it covers here. */
+  warned: { name: string; zones: WarningZone[]; all: number } | null;
+  onUnwarn: () => void;
   selected: string;
   onSelect: (gauge: string) => void;
   onGlider: (line: string) => void;
@@ -50,7 +53,7 @@ const START = { gauges: true, gliders: true, mooring: true, buoys: true, cameras
 type Shown = typeof START;
 const placed = (line: GliderLine) => line.columns.filter((c): c is Placed => c.lat !== null && c.lon !== null);
 
-export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cameras, layers, surface: onSea, onSurface, ahead, time, hourIndex, weather, selected, onSelect, onGlider, onBuoy }: Props) {
+export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cameras, layers, surface: onSea, onSurface, ahead, time, hourIndex, weather, warned, onUnwarn, selected, onSelect, onGlider, onBuoy }: Props) {
   const units = useUnits();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -84,6 +87,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   place.current = (project) => {
     const items: Item[] = [
       ...(weather ? weather.readings : []).map(({ station: s, value, from }) => ({ id: s.id, lon: s.lon, lat: s.lat, y: 0, rank: s.id === weather!.selected ? 9999 : weather!.measure.notable(value), many: true, from })),
+      ...(warned?.zones ?? []).map((z) => ({ id: `zone-${z.id}`, lon: z.lon, lat: z.lat, y: 0, rank: 99999 })),
       ...(on.gauges && !weather ? gauges : []).map((g, i) => ({ id: g.id, lon: g.lon, lat: g.lat, y: (values[i] ?? 0) * LEVEL, rank: g.id === selected ? 9 : Math.abs(values[i] ?? 0) })),
       ...(on.gliders ? gliders : []).flatMap(({ line, crossing }) => {
         const end = crossing?.columns.reduce((a, b) => (b.lon < a.lon ? b : a));
@@ -170,7 +174,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   useEffect(() => {
     scene?.setColumns(gauges.map((g, i) => ({ id: g.id, lon: g.lon, lat: g.lat, value: values[i] ?? null })));
   }, [scene, gauges, hourIndex]);
-  useEffect(() => scene?.draw(), [scene, selected, units, on, weather]);
+  useEffect(() => scene?.draw(), [scene, selected, units, on, weather, warned]);
   useEffect(() => {
     scene?.setMooring(mooring ?? null);
   }, [scene, mooring]);
@@ -239,6 +243,11 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
                 <span><b>{weather.measure.format(units, value)}</b> <em>{s.name}</em></span>
               </button>
             ))}
+            {scene && warned?.zones.map((z) => (
+              <span key={z.id} ref={keep(`zone-${z.id}`)} className="mark mark-warning">
+                <svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 1 19 17H1Z" /><path d="M10 7v4.5M10 13.4v1.6" /></svg><span>{z.name}</span>
+              </span>
+            ))}
             {scene && !weather && on.gauges && gauges.map((g, i) => (
               <button key={g.id} type="button" ref={keep(g.id)} className="mark" aria-pressed={g.id === selected} onClick={() => onSelect(g.id)}
                 style={{ '--mark': `rgb(${levelColor(values[i] ?? 0).map(Math.round).join(' ')})` } as React.CSSProperties}>
@@ -265,6 +274,12 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
               <a ref={keep(mooring.id)} className="mark mark-mooring" href="#chaba">
                 <i /><span>{mooring.name} {surface && (surface.warm !== null || surface.waves !== null) ? <b>{said(surface)}</b> : <small>last good {day(mooring.newestDataAt)}</small>}</span>
               </a>
+            )}
+            {warned && (
+              <p className="warned" role="status">
+                <span><b>{warned.name}</b> A mark stands in the middle of each area{warned.all > warned.zones.length && `. ${warned.all - warned.zones.length} more lie outside this map`}.</span>
+                <button type="button" onClick={onUnwarn}>Remove</button>
+              </p>
             )}
             <div className="readout" aria-hidden="true">
               {probe ? (
