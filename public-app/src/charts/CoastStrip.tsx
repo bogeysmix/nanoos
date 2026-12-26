@@ -32,15 +32,15 @@ export function CoastStrip({ rows, clock, color, format, hourIndex, last, onHour
   }, [rows, color]);
 
   // Playing: a month hour by hour in about twenty seconds, anything longer in about 120 pictures, so its maps can keep up.
-  // Faster takes longer steps and not quicker ones, for the same reason.
+  // Faster takes longer steps and not quicker ones, for the same reason. Slower takes shorter ones, so that it doesn't stutter.
   const speed = useSpeed();
   const long = byDay || hours > 24 * 45;
   const position = useRef(hourIndex);
   position.current = hourIndex;
   useEffect(() => {
     if (!playing) return;
-    const every = long ? 230 / Math.min(speed, 1) : 80;
-    const step = (long ? (hours / 120) * Math.max(speed, 1) : 3 * speed) / every;
+    const every = long ? 230 / Math.max(Math.min(speed, 1), 0.5) : 80;
+    const step = speed * (long ? hours / 120 / 230 : 3 / 80);
     // By the clock, so that a phone that draws slowly still plays at the speed that was chosen.
     let [before, due] = [performance.now(), 0];
     const timer = setInterval(() => {

@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
-/** How fast things play. One choice for everything on the site, kept for the next visit. */
-export const SPEEDS = [0.5, 1, 2, 4] as const;
+/** How fast things play, as it is shown and as it is said. One choice for everything on the site, kept for the next visit. */
+const SPEEDS: [number, string, string][] = [
+  [0.125, '⅛', 'One eighth of normal speed'], [0.25, '¼', 'Quarter speed'], [0.5, '½', 'Half speed'],
+  [1, '1', 'Normal speed'], [2, '2', '2 times normal speed'], [4, '4', '4 times normal speed'],
+];
 const KEY = 'play-speed';
 const listeners = new Set<() => void>();
 let speed: number = 1;
 try {
   const kept = Number(localStorage.getItem(KEY));
-  if ((SPEEDS as readonly number[]).includes(kept)) speed = kept;
+  if (SPEEDS.some(([s]) => s === kept)) speed = kept;
 } catch { /* a browser that keeps nothing plays at normal speed */ }
 
 export const useSpeed = () => useSyncExternalStore((changed) => { listeners.add(changed); return () => listeners.delete(changed); }, () => speed);
@@ -27,7 +30,7 @@ export function Player({ playing, onToggle, label = 'Play' }: { playing: boolean
         {playing ? 'Pause' : label}
       </button>
       <div className="switch speeds" role="group" aria-label="Speed">
-        {SPEEDS.map((s) => <button key={s} type="button" aria-pressed={s === now} aria-label={s === 0.5 ? 'Half speed' : s === 1 ? 'Normal speed' : `${s} times normal speed`} onClick={() => choose(s)}>{s === 0.5 ? '½' : s}×</button>)}
+        {SPEEDS.map(([s, shown, said]) => <button key={s} type="button" aria-pressed={s === now} aria-label={said} onClick={() => choose(s)}>{shown}×</button>)}
       </div>
     </div>
   );
