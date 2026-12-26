@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const COLUMNS = 160, ROWS = 280, FULL = 720, HORIZON = 72, CAMERA = 12, ZOOM = 1000;
-const VIEW = { top: 0.05, bottom: 0.05 + ROWS / FULL, horizon: [0.1, 0.1], height: CAMERA, heightError: 0.3, zoomed: false, water: [[0, 0.12], [1, 0.12], [1, 0.42], [0, 0.42]] };
+const VIEW = { top: 0.05, bottom: 0.05 + ROWS / FULL, horizon: [0.1, 0.1], height: CAMERA, heightError: 0.3, zoom: ZOOM / FULL, zoomed: false, water: [[0, 0.12], [1, 0.12], [1, 0.42], [0, 0.42]] };
 const START = VIEW.top * FULL;
 
 /** Waves of one height come in at 5 m/s, one every `every` seconds, and break from 170 m on. Foam fades behind them. */
@@ -30,17 +30,18 @@ function sea(at, { every = 10, tall = 1.5, horizon = HORIZON } = {}) {
 }
 
 async function watch(seconds, options) {
-  const { WaveTracker, typicalHeight } = await import('../public-app/src/cameras/waves/track.ts');
+  const { WaveTracker, typicalHeight, typicalSpeed } = await import('../public-app/src/cameras/waves/track.ts');
   const tracker = new WaveTracker(VIEW);
   for (let i = 0; i < seconds * 8; i++) tracker.add(sea(i / 8, options));
-  return { tracker, height: typicalHeight(tracker.waves) };
+  return { tracker, height: typicalHeight(tracker.waves), speed: typicalSpeed(tracker.waves) };
 }
 
-test('counts each wave once, times them, and reads their height', async () => {
-  const { tracker, height } = await watch(150);
+test('counts each wave once, times them, and reads their height and speed', async () => {
+  const { tracker, height, speed } = await watch(150);
   assert.ok(tracker.waves.length >= 13 && tracker.waves.length <= 17, `${tracker.waves.length} waves`);
   assert.ok(Math.abs(tracker.between - 10) < 0.5, `${tracker.between} s`);
   assert.ok(Math.abs(height - 1.5) < 0.4, `${height} m`);
+  assert.ok(Math.abs(speed - 5) < 0.7, `${speed} m/s`);
   assert.ok(tracker.crests.length >= 1 && tracker.crests.length <= 3);
 });
 

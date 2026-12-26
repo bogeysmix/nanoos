@@ -143,7 +143,7 @@ function Stage({ camera, footage, move, nearbyReadings, now }: {
   const down = footage?.status === 'down';
   const sky = light(camera.lat, camera.lon, now);
   const filming = !!view && !!footage && !down && !old && state === 'playing';
-  const { overlay, seen } = useWaves(video, view, filming && tracing, units.formatWave);
+  const { overlay, seen } = useWaves(video, view, filming && tracing, { height: units.formatWave, speed: units.formatWind });
   const shown = old ?? (buoy ? camera.photo ?? null : null);
   const style = move && !calm() ? { '--dx': move.hop.dx, '--dy': move.hop.dy } as CSSProperties : undefined;
   return (

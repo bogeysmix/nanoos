@@ -91,7 +91,11 @@ it a made-up sea with known waves. `views.ts` says, for each camera, where the w
   any zoom, so `height = camera height * rows of the front / rows below the horizon`. It is read in the first second a
   spot breaks, before foam is left behind. The camera heights are worked out from people on the beach, not surveyed, so
   the page gives a range and says "estimate". Never drop that word before the numbers are checked against instruments.
-- **No heights without a horizon.** Newport has none in its picture. Elsewhere it is looked for every five seconds, and
+- **Speed is rougher still.** It is how far a front moves over the water, square to its own line. It needs the lens's
+  zoom, which was chosen so that waves come in as fast as theory says waves of their height should (`views.ts`).
+- **Findings from papers name the paper** (`insights.ts`) and where it measured. Applying them to these beaches is this
+  site's doing, so never word it as if the authors had said something about these cameras.
+- **No heights or speeds without a horizon.** Newport has none in its picture. Elsewhere it is looked for every five seconds, and
   heights stop while fog hides it or the camera has been turned.
 - **Not every wave breaks**, so the time between breaking waves is longer than a buoy's wave period.
 - A new camera needs an entry in `views.ts`. Ocean Shores was out of focus and Siuslaw looks at the river, so neither has one.

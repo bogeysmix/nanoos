@@ -17,12 +17,16 @@
 .cam-waves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .waves { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: 1rem; display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); }
 .waves h3 { font-size: 1.0625rem; font-weight: 650; }
-.waves .cam-near { margin: 0; padding: 0; border: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.waves .cam-near { margin: 0; padding: 0; border: 0; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.waves-notes ul { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1rem 2rem; }
+.waves-notes b { font: 650 1.0625rem/1.35 var(--display); }
+.waves-notes p { font-size: 0.9375rem; padding: 0.25rem 0; }
+.waves-notes a { color: #9fd6ee; font-size: 0.875rem; }
 .waves-chart { width: 100%; height: 150px; display: block; overflow: visible; }
 .waves-chart line { stroke: var(--rule); }
 .waves-chart text { fill: var(--soft); font: 400 12px var(--body); }
 .waves-chart circle { fill: #ffd166; }
-.waves summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.waves summary { cursor: pointer; font-weight: 600; padding: 0.6rem 0; }
 .waves details p { max-width: 42rem; padding-bottom: 0.6rem; }
 .waves details button { font: 600 0.9375rem/1.2 var(--body); min-height: 44px; padding: 0 1rem; border: 1px solid #5d8199; border-radius: 4px; background: none; color: #fff; cursor: pointer; }
 .cam-note { z-index: 1; position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.4rem; padding: 1rem; text-align: center; color: var(--soft); }

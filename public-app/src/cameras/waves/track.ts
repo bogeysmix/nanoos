@@ -15,6 +15,8 @@ export interface View {
   /** The camera's height above the beach, metres, and how far off that may be, as a fraction. */
   height: number | null;
   heightError: number;
+  /** How strongly the lens magnifies: its focal length over the picture's height. Null when unknown: then no speeds. */
+  zoom: number | null;
   /** The camera is close in, so waves are many rows tall wherever they are. */
   zoomed: boolean;
   /** Outline of the water where waves break, clear of jetties, sand and trees. */
@@ -37,8 +39,10 @@ export interface Crest {
   since: number;
   /** Metres, once enough of the wave was seen starting to break. */
   height: number | null;
+  /** Metres a second toward the beach, once it was followed long enough. */
+  speed: number | null;
 }
-export interface Wave { id: number; at: number; height: number | null }
+export interface Wave { id: number; at: number; height: number | null; speed: number | null }
 
 /** Columns of brightness a picture is boiled down to. */
 export const COLUMNS = 160;
@@ -51,6 +55,9 @@ const LOST = 1.2; // seconds without a front before it is given up
 const NEW_FOAM = 1; // foam counts as the wave's own when the spot was dark this many seconds ago
 const FOAM_TIME = 1.2; // seconds after breaking starts in a column in which its foam is still only the wave itself
 const HEIGHT_SAMPLES = 25;
+const SHAPE = 16 / 9; // of every camera's picture
+const SPEED_STEPS = 5; // half seconds over which a speed is taken
+const COARSEST = 8; // metres of water in one row of the picture; farther out, a speed would be a guess
 /** Seconds of video the readings are about. */
 export const WINDOW = 600;
 const GAUGE_COLUMNS = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9];
@@ -69,6 +76,8 @@ interface Track {
   proven: boolean;
   samples: number[];
   wave: Wave | null;
+  before: { at: number; line: Float32Array }[]; // where it was, twice a second
+  speeds: number[];
 }
 
 export class WaveTracker {
@@ -76,6 +85,10 @@ export class WaveTracker {
   readonly waves: Wave[] = [];
   /** Share of the water that is white, 0 to 1, or null at the start. */
   white: number | null = null;
+  /** The same, for the newest picture alone: it swells and sinks as waves break. */
+  whiteNow = 0;
+  /** When a front last passed one of the fixed spots. */
+  lastPass: number | null = null;
   private tracks: Track[] = [];
   private next = 1;
   private still: Float32Array | null = null; // edges that are always there: rocks, sand, foam lines
@@ -103,7 +116,7 @@ export class WaveTracker {
     const enough = this.view.zoomed ? SHOWN_ZOOMED : SHOWN;
     return this.tracks.filter((t) => t.proven && this.length(t, this.at) >= enough).map((t) => {
       const line = Float32Array.from(t.line, (row, x) => (this.at - t.seen[x]! < 0.7 ? row : NaN));
-      return { id: t.id, line, since: t.born, height: t.wave?.height ?? null };
+      return { id: t.id, line, since: t.born, height: t.wave?.height ?? null, speed: t.wave?.speed ?? null };
     });
   }
 
@@ -143,6 +156,7 @@ export class WaveTracker {
       this.still[i]! += (edge[i]! - this.still[i]!) * settle;
       if (water[i] && grey[i]! > mean + 0.8 * spread) foam++;
     }
+    if (n) this.whiteNow = foam / n;
     if (n) this.white = this.white === null ? foam / n : this.white + (foam / n - this.white) * Math.min(1, dt / 5);
 
     const peaks = this.peaks(edge, w, h);
@@ -250,10 +264,53 @@ export class WaveTracker {
     t.moved = this.advance(t);
     if (!t.proven && at - t.born > PROVEN && t.moved > 1.2 && this.length(t, at) >= SHORTEST) {
       t.proven = true;
-      t.wave = { id: t.id, at: t.born, height: null };
+      t.wave = { id: t.id, at: t.born, height: null, speed: null };
       this.waves.push(t.wave);
     }
+    this.measureSpeed(t, p);
     if (t.wave && t.samples.length >= HEIGHT_SAMPLES) t.wave.height = quantile(t.samples, 0.7);
+  }
+
+  /** Where on the water a spot of the picture is: metres to the right of the camera, and out from it. */
+  private place(row: number, column: number, p: Picture): [number, number] | null {
+    const { zoom, height, horizon, top, bottom } = this.view;
+    if (!zoom || !height || !horizon || this.tilt === null) return null;
+    const below = top - this.tilt + ((row + 0.5) / p.rows) * (bottom - top) - (horizon[0] + (horizon[1] - horizon[0]) * (column / p.columns));
+    if (below < 0.02) return null;
+    const out = (height * zoom) / below;
+    return [(((column + 0.5) / p.columns - 0.5) * SHAPE * out) / zoom, out];
+  }
+
+  /** How fast the front comes in, square to its own line, over the last seconds. */
+  private measureSpeed(t: Track, p: Picture): void {
+    if (!this.view.zoom || p.at - (t.before.at(-1)?.at ?? -Infinity) < 0.5) return;
+    t.before.push({ at: p.at, line: t.line.slice() });
+    if (t.before.length > SPEED_STEPS + 1) t.before.shift();
+    const old = t.before[0]!;
+    const seconds = p.at - old.at;
+    if (!t.wave || t.before.length <= SPEED_STEPS) return;
+    const spots: [number, number][] = [];
+    const comes: { column: number; out: number }[] = [];
+    for (let x = 0; x < p.columns; x++) {
+      if (Number.isNaN(t.line[x]!) || Number.isNaN(old.line[x]!) || p.at - t.seen[x]! > 0.7) continue;
+      const now = this.place(t.line[x]!, x, p), then = this.place(old.line[x]!, x, p);
+      if (!now || !then || (now[1] ** 2 / (this.view.height! * this.view.zoom)) * ((this.view.bottom - this.view.top) / p.rows) > COARSEST) continue;
+      spots.push(now);
+      comes.push({ column: x, out: (then[1] - now[1]) / seconds });
+    }
+    if (spots.length < SHORTEST) return;
+    // The line of the front on the water: out = a + slope * right.
+    const mx = spots.reduce((n, s) => n + s[0], 0) / spots.length, my = spots.reduce((n, s) => n + s[1], 0) / spots.length;
+    const slope = spots.reduce((n, s) => n + (s[0] - mx) * (s[1] - my), 0) / spots.reduce((n, s) => n + (s[0] - mx) ** 2, 1e-6);
+    const straight = comes.map(({ column, out }) => {
+      const sideways = (((column + 0.5) / p.columns - 0.5) * SHAPE) / this.view.zoom!;
+      return (out * Math.abs(1 - slope * sideways)) / Math.hypot(1, slope);
+    });
+    t.speeds.push(median(straight));
+    if (t.speeds.length >= 3) {
+      const speed = median(t.speeds);
+      t.wave.speed = speed > 0.8 && speed < 15 ? speed : null;
+    }
   }
 
   private keep(t: Track, found: Float32Array, taken: Uint8Array, p: Picture, grey: Float32Array): void {
@@ -303,7 +360,7 @@ export class WaveTracker {
         const never = () => new Float32Array(w).fill(-Infinity);
         const t: Track = {
           id: this.next++, line: new Float32Array(w).fill(NaN), seen: never(), first: never(), born: at, last: at,
-          from: 0, moved: 0, speed: 1, proven: false, samples: [], wave: null,
+          from: 0, moved: 0, speed: 1, proven: false, samples: [], wave: null, before: [], speeds: [],
         };
         this.keep(t, found, taken, p, grey);
         this.origins.set(t, t.line.slice());
@@ -335,7 +392,9 @@ export class WaveTracker {
       const row = ((r + 1) / (GAUGE_ROWS + 1)) * p.rows;
       if (before >= row || now < row) continue;
       const passed = (this.crossings[r * GAUGE_COLUMNS.length + g] ??= []);
-      if (!passed.length || p.at - passed.at(-1)! > 3) passed.push(p.at);
+      if (passed.length && p.at - passed.at(-1)! <= 3) continue;
+      passed.push(p.at);
+      this.lastPass = p.at;
     }
   }
 
@@ -430,6 +489,12 @@ function outline({ water: points, top, bottom }: View, p: Picture): Uint8Array {
     }
   }
   return inside;
+}
+
+/** The middle speed of the waves, or null until there are enough. */
+export function typicalSpeed(waves: Wave[]): number | null {
+  const speeds = waves.flatMap((w) => w.speed ?? []);
+  return speeds.length < 5 ? null : quantile(speeds, 0.5);
 }
 
 export function quantile(values: number[], q: number): number {
