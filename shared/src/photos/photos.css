@@ -1,0 +1,26 @@
+/* Two photos in one frame, for the public site and the console. */
+.overlay { display: grid; gap: 0.6rem; }
+.overlay-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: #030e19; color: #fff; user-select: none; }
+.overlay-frame[data-drags='true'] { cursor: ew-resize; touch-action: pan-y; }
+.overlay-pictures { position: absolute; inset: 0; isolation: isolate; }
+.overlay-frame[data-mode='difference'] .overlay-pictures { filter: brightness(2.2); }
+.overlay-over, .overlay-over > div { position: absolute; inset: 0; }
+.overlay-picture { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; pointer-events: none; }
+.overlay-missing { position: absolute; inset: 0; display: grid; place-content: center; }
+.overlay-label { position: absolute; top: 0.8rem; padding: 0.3rem 0.65rem; border-radius: 4px; background: rgb(6 24 42 / 0.84); font: 650 0.875rem/1.35 var(--display); max-width: 46%; pointer-events: none; }
+.overlay-label[data-side='first'] { left: 0.8rem; }
+.overlay-label[data-side='second'] { right: 0.8rem; text-align: right; }
+.overlay-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #fff; pointer-events: none; }
+.overlay-line i { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); }
+.overlay-line i::before, .overlay-line i::after { content: ''; position: absolute; top: 16px; border: 6px solid transparent; }
+.overlay-line i::before { left: 4px; border-right-color: var(--nanoos-navy); }
+.overlay-line i::after { right: 4px; border-left-color: var(--nanoos-navy); }
+.overlay-handle { position: absolute; top: calc(50% - 26px); width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; }
+.overlay-handle[data-shown='true'] { top: auto; bottom: 0.9rem; width: 34px; height: 34px; margin-left: -17px; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); }
+.overlay-about { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; min-height: 2.5rem; font-size: 0.9375rem; }
+.overlay-about button { font: 600 0.875rem/1.2 var(--body); min-height: 40px; padding: 0 0.9rem; border-radius: 4px; border: 1px solid currentcolor; background: none; color: inherit; cursor: pointer; }
+.segments { display: inline-flex; flex-wrap: wrap; border: 1px solid #8da1af; border-radius: 4px; overflow: hidden; justify-self: start; }
+.segments button { font: 600 0.875rem/1.2 var(--body); padding: 0 0.9rem; min-height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }
+.segments button + button { border-left: 1px solid #8da1af; }
+.segments button[aria-pressed='true'] { background: var(--segment-on, var(--ink)); color: var(--segment-ink, #fff); }
+.segments button:focus-visible { outline-offset: -4px; }

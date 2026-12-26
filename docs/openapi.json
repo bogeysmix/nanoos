@@ -2873,6 +2873,10 @@
             "title": "Mode",
             "type": "string"
           },
+          "view": {
+            "title": "View",
+            "type": "integer"
+          },
           "shift": {
             "$ref": "#/components/schemas/Shift"
           },
@@ -2888,6 +2892,7 @@
           "first",
           "second",
           "mode",
+          "view",
           "shift",
           "tone"
         ],
@@ -4236,6 +4241,13 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "view": {
+            "default": 0,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "View",
+            "type": "integer"
           },
           "shift": {
             "$ref": "#/components/schemas/Shift",

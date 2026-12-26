@@ -666,6 +666,7 @@ class NewComparison(Request):
     first: str = Field(pattern=PHOTO_TIME)
     second: str = Field(pattern=PHOTO_TIME)
     mode: CompareMode = "slide"
+    view: int = Field(0, ge=0, le=5)  # which of a buoy's six views. A beach camera has one
     shift: Shift = Shift()
     tone: Tone = Tone()
 
@@ -680,6 +681,7 @@ class Comparison(Model):
     first: Photo
     second: Photo
     mode: CompareMode
+    view: int
     shift: Shift
     tone: Tone
 

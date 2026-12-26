@@ -5,3 +5,6 @@ export * from './brand';
 export * from './components';
 export * from './hooks';
 export * from './types';
+export * from './photos/average';
+export * from './photos/Overlay';
+export * from './photos/photo';
