@@ -1,5 +1,7 @@
 [
   {"userId": "u-admin", "name": "Avery Admin", "email": "avery@nanoos.example", "role": "admin", "status": "active", "createdAt": "2026-12-01T14:00:00+00:00"},
   {"userId": "u-admin-2", "name": "Sam Second", "email": "sam@nanoos.example", "role": "admin", "status": "active", "createdAt": "2026-12-02T15:30:00+00:00"},
-  {"userId": "u-disabled", "name": "Dana Disabled", "email": "dana@nanoos.example", "role": "admin", "status": "disabled", "createdAt": "2026-12-03T11:45:00+00:00"}
+  {"userId": "u-disabled", "name": "Dana Disabled", "email": "dana@nanoos.example", "role": "admin", "status": "disabled", "createdAt": "2026-12-03T11:45:00+00:00"},
+  {"userId": "u-viewer", "name": "Val Viewer", "email": "val@nanoos.example", "role": "viewer", "status": "active", "createdAt": "2026-12-04T10:00:00+00:00", "invitedAt": "2026-12-04T10:00:00+00:00", "joinedAt": "2026-12-04T12:20:00+00:00"},
+  {"userId": "u-viewer-2", "name": "Wes Watcher", "email": "wes@nanoos.example", "role": "viewer", "status": "active", "createdAt": "2026-12-05T10:00:00+00:00", "invitedAt": "2026-12-05T10:00:00+00:00"}
 ]

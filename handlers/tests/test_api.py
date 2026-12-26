@@ -70,4 +70,4 @@ def test_a_change_the_api_does_not_know_is_refused(call, body):
 
 def test_the_summary_counts_accounts(call):
     body = call("u-admin", "GET", "/admin/summary")[1]
-    assert (body["usersActive"], body["usersTotal"]) == (2, 3)
+    assert (body["usersActive"], body["usersTotal"]) == (4, 5)

@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       <div className="login-card">
         <CoBrand />
         <div className="login-body">
-          <h1>Admin console</h1>
+          <h1>Sign in</h1>
           <p className="muted">{SITE_NAME}</p>
           {MODE === 'dev' ? <DevLogin onSignedIn={loadMe} /> : <CognitoLogin onSignedIn={loadMe} />}
         </div>
@@ -156,7 +156,7 @@ const REASONS: Record<string, string> = {
 function explain(err: unknown): string {
   if (!(err instanceof Error)) return 'That did not work. Try again.';
   if (err.name === 'NotAuthorizedException') return /attempts exceeded/i.test(err.message) ? TOO_MANY : NO_MATCH;
-  if (err.name === 'UserLambdaValidationException') return 'This account is not active. Ask another admin for help.';
+  if (err.name === 'UserLambdaValidationException') return 'This account is not active. Ask whoever invited you for help.';
   if (err.name === 'NetworkError') return 'No connection. Check your internet and try again.';
   return REASONS[err.name] ?? 'That did not work. Try again.';
 }

@@ -11,7 +11,7 @@ def handler(event, context=None, store=None):
     store = store or get_store()
     user = store.get("users", event["request"]["userAttributes"]["sub"])
     if not user or user.get("status") != "active" or user.get("role") not in ROLES:
-        raise Exception("This account is not active. Ask another admin for help.")
+        raise Exception("This account is not active. Ask whoever invited you for help.")
     event["response"]["claimsOverrideDetails"] = {
         "claimsToAddOrOverride": {"role": user["role"], "name": user.get("name", "")}
     }

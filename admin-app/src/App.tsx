@@ -7,12 +7,18 @@ import { Data } from './pages/Data';
 import { Dashboard } from './pages/Dashboard';
 import { Interview } from './pages/Interview';
 import { Interviews } from './pages/Interviews';
-import { Users } from './pages/Users';
+import { People } from './pages/People';
+import { Viewer } from './pages/share/Viewer';
 
 // Loaded when it is opened, so the rest of the console stays light on a phone.
 const Workspaces = lazy(() => import('./pages/workspace/Workspaces').then((page) => ({ default: page.Workspaces })));
 
 export function App() {
+  const { me } = useAuth();
+  return me.role === 'admin' ? <Console /> : <Viewer />;
+}
+
+function Console() {
   const { me, signOut } = useAuth();
   return (
     <div className="console">
@@ -24,7 +30,7 @@ export function App() {
             <NavLink to="/workspace">Workspace</NavLink>
             <NavLink to="/data">Data</NavLink>
             <NavLink to="/interview">Interview</NavLink>
-            <NavLink to="/users">Users</NavLink>
+            <NavLink to="/people">People</NavLink>
             <NavLink to="/audit">Audit log</NavLink>
           </nav>
           <div className="side-foot">
@@ -39,7 +45,7 @@ export function App() {
           <Route path="/data" element={<Data />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
-          <Route path="/users" element={<Users />} />
+          <Route path="/people" element={<People />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

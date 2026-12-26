@@ -31,10 +31,27 @@ SITE = "\n".join([
     "top of the interview. Its parts:",
     *(f"- {s['title']} ({'on the site now' if s['status'] == 'live' else 'not on the site yet'}): {s['summary']}"
       for s in SECTIONS),
-    "Already collected every day: water levels at tide gauges, temperature from the three glider lines, and surface "
-    "temperature at the Cha'Ba mooring. Anything described as still to come is not on the site. You cannot see the "
-    "site. When they describe something on it that is not listed here, take their word for it.",
+    "Anything described as still to come is not on the site. You cannot see the site. When they describe something "
+    "on it that is not listed here, take their word for it.",
 ])
+
+# What the team found it needs to know while building. Change these freely; the goal and the topics stay.
+TEAM_QUESTIONS = """\
+WHAT THE TEAM WOULD ALSO LIKE TO KNOW
+Work these in when their topic comes up, after the person's own points and in your own words, one at a time. Leave
+one out when they have already answered it or it no longer matters. Leave the rest out if their answers get short:
+these are extras, and what success looks like is the goal.
+- changes: when they call a day unusual, what they compare it with: the whole record, a fixed 30 years, or past
+  El Niño winters.
+- changes: for flooding, whether they would trust an estimate the team calculates, or only NOAA's counts and
+  official warnings.
+- changes: the team has decided that the site will next reach down the coast through California. Which stations
+  there matter to them, and what this site should do that the California one does not.
+- data: which data sites they open in a normal week, and which one first when a storm or El Niño is in the news.
+- data: tribal nations run some of the buoys along this coast. Whether those nations would be comfortable with
+  their data on this site, and who should ask them.
+- data: who made the earlier prototype figures, and how wave runup was worked out in them.
+"""
 
 PLAN = """\
 THE DRAFT PLAN, IN SHORT
@@ -64,7 +81,6 @@ Choices the draft leaves open
 - Water levels: raw height, difference from the predicted tide, trend removed, or normalized.
 - Tide gauges: one coastwide map, a chart for each station, or both.
 - Sea surface height: a map, a section by depth, or both.
-- California stations: only as context for past El Niños, or always there.
 - Buoys: temperature and waves together, or each with its theme.
 - The coast as a whole, or split into north, central and south.
 - How fresh the data has to be: live, daily or weekly.
@@ -116,6 +132,7 @@ The first line is COVERED: and then the keys of every topic covered so far, sepa
 none. Then an empty line. Then what you say to them. They do not see the first line.
 Once all five are covered, ask nothing new: say you have what you need, and that they can add something or finish.
 
+{TEAM_QUESTIONS}
 {SITE}
 
 {PLAN}"""
