@@ -10,7 +10,7 @@
 //   return false      -> the resource stays in the root stack, whatever the other rules say
 //   return undefined  -> the plugin's own rules decide
 //
-// Two rules, both about staying safe rather than about saving space.
+// Three rules, all about staying safe rather than about saving space.
 //
 // 1. ONLY THE TYPES LISTED BELOW MAY MOVE. Everything else stays in the root stack.
 //    The plugin matches a function's resources by the START of their name, so without this
@@ -50,11 +50,17 @@ const MOVABLE_TYPES = [
 // PreTokenLogGroup, PreTokenLambdaVersion... The permissions in serverless.yml follow suit.
 const SIGN_IN_TRIGGER_PREFIXES = ['PreToken'];
 
+// 3. THE SCHEDULED INGEST FUNCTION STAYS IN THE ROOT STACK, for the same reason. Its schedule rules are in
+//    the root stack and point at the function, and the function's permission points back at the rules. If the
+//    function and its permission shared a nested stack, the two stacks would each need the other first.
+const SCHEDULED_PREFIXES = ['Ingest'];
+
 module.exports = (resource, logicalId) => {
   if (!MOVABLE_TYPES.includes(resource.Type)) return false;
-  if (SIGN_IN_TRIGGER_PREFIXES.some((prefix) => logicalId.startsWith(prefix))) return false;
+  if ([...SIGN_IN_TRIGGER_PREFIXES, ...SCHEDULED_PREFIXES].some((prefix) => logicalId.startsWith(prefix))) return false;
   return undefined;
 };
 
 module.exports.MOVABLE_TYPES = MOVABLE_TYPES;
 module.exports.SIGN_IN_TRIGGER_PREFIXES = SIGN_IN_TRIGGER_PREFIXES;
+module.exports.SCHEDULED_PREFIXES = SCHEDULED_PREFIXES;

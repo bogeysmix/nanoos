@@ -24,5 +24,5 @@ decided yet, so this sets up the structure and nothing else.
 8. **The interviewer is a conversation, not an agent with tools.** It has one goal, a fixed first question and
    five topics. The model writes the next question and says which topics are covered; the code keeps the
    transcript, the progress and the limits. It runs in the admin API and may ask one Bedrock model.
-9. **No data source yet.** The API lists the planned sections and says each is planned. It never shows
+9. **Data sources arrive one at a time** ([data pipeline](../data-pipeline.md)). The API lists the planned sections and says each is planned. It never shows
    sample ocean data on a deployed site.

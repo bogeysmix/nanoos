@@ -1,0 +1,69 @@
+"""Where ingested files go: the stage's private data bucket, or the .data folder on your computer.
+
+  raw/<source>/<date>/...   exactly what the data server sent, compressed
+  panels/<source>.json      what the public site draws, replaced by each run
+"""
+import gzip
+import json
+import os
+from pathlib import Path
+
+LOCAL = Path(__file__).resolve().parent.parent.parent / ".data"
+
+
+class LocalFiles:
+    def __init__(self, root=LOCAL):
+        self.root = Path(root)
+
+    def write(self, key, body, content_type):
+        path = self.root / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+
+    def read(self, key):
+        path = self.root / key
+        return path.read_bytes() if path.is_file() else None
+
+
+class S3Files:
+    def __init__(self, bucket):
+        import boto3  # in the Lambda runtime
+
+        self._s3, self._bucket = boto3.client("s3"), bucket
+
+    def write(self, key, body, content_type):
+        self._s3.put_object(Bucket=self._bucket, Key=key, Body=body, ContentType=content_type)
+
+    def read(self, key):
+        try:
+            return self._s3.get_object(Bucket=self._bucket, Key=key)["Body"].read()
+        except self._s3.exceptions.NoSuchKey:
+            return None
+
+
+_files = None
+
+
+def get_files():
+    global _files
+    if _files is None:
+        bucket = os.environ.get("DATA_BUCKET")
+        _files = S3Files(bucket) if bucket else LocalFiles()
+    return _files
+
+
+def panel_key(source):
+    return f"panels/{source}.json"
+
+
+def read_panel(files, source):
+    body = files.read(panel_key(source))
+    return None if body is None else json.loads(body)
+
+
+def write_panel(files, source, panel):
+    files.write(panel_key(source), json.dumps(panel, separators=(",", ":")).encode(), "application/json")
+
+
+def write_raw(files, source, day, name, body):
+    files.write(f"raw/{source}/{day}/{name}.gz", gzip.compress(body, mtime=0), "application/gzip")

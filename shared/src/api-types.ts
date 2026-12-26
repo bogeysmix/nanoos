@@ -17,6 +17,45 @@ export interface AuditList {
   entries: AuditEntry[];
 }
 
+/** Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step. */
+export interface GliderColumn {
+  at: string;
+  lat: number | null;
+  lon: number | null;
+  temperature: (number | null)[];
+}
+
+export interface GliderLine {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  deployments: string[];
+  depthStep: number;
+  columns: GliderColumn[];
+}
+
+export interface GliderPanel {
+  id: string;
+  generatedAt: string;
+  items: GliderLine[];
+}
+
+/** How one run of one data source went. Rows delete themselves after 90 days (expiresAt). */
+export interface IngestRun {
+  source: string;
+  startedAt: string;
+  status: "ok" | "partial" | "failed";
+  itemsUpdated: number;
+  problems?: Record<string, string>;
+  newestDataAt?: string | null;
+}
+
+export interface IngestRunList {
+  runs: IngestRun[];
+}
+
 export interface InterviewAnswer {
   text: string;
   revision: number;
@@ -65,6 +104,46 @@ export interface Me {
   user: User;
 }
 
+/** Degrees C near the surface. The list holds one mean per hour from `startAt`; null is a gap. */
+export interface Mooring {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  latest: MooringLatest;
+  startAt: string;
+  temperature: (number | null)[];
+}
+
+export interface MooringLatest {
+  temperature: number;
+  depth: number;
+}
+
+export interface MooringPanel {
+  id: string;
+  generatedAt: string;
+  items: Mooring[];
+}
+
+/** The newest good reading of one station, mooring or glider line. */
+export interface Reading {
+  seriesId: string;
+  source: string;
+  name: string;
+  lat: number;
+  lon: number;
+  at: string;
+  unit: string;
+  values: Record<string, number | null>;
+  ingestedAt: string;
+}
+
+export interface ReadingList {
+  readings: Reading[];
+}
+
 /** One part of the dashboard (handlers/sections.py). */
 export interface Section {
   id: string;
@@ -81,6 +160,33 @@ export interface Summary {
   usersActive: number;
   usersTotal: number;
   sections: Section[];
+}
+
+/** Metres above mean sea level. Lists hold one mean per hour from `startAt`; null is a gap. */
+export interface TideGauge {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  state: string;
+  latest: TideLatest;
+  startAt: string;
+  observed: (number | null)[];
+  predicted: (number | null)[];
+  anomaly: (number | null)[];
+}
+
+export interface TideGaugePanel {
+  id: string;
+  generatedAt: string;
+  items: TideGauge[];
+}
+
+export interface TideLatest {
+  observed: number;
+  predicted: number | null;
+  anomaly: number | null;
 }
 
 export interface User {
