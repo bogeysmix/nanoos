@@ -137,7 +137,7 @@ export function Sea({ points, cells, sections, unit, cellsUnit, limit, cellsLimi
     let made: CoastScene | undefined;
     const watch = new ResizeObserver(([entry]) => made?.resize(entry!.contentRect.width, entry!.contentRect.height));
     try {
-      made = new CoastScene(canvas.current!, (project) => place.current(project), matchMedia('(prefers-reduced-motion: reduce)').matches, 0);
+      made = new CoastScene(canvas.current!, (project) => place.current(project), matchMedia('(prefers-reduced-motion: reduce)').matches, 0, 1.3);
       watch.observe(box.current!);
       setScene(made);
       made.load().catch(() => !gone && onFail());

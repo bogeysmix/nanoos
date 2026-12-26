@@ -86,8 +86,9 @@ export class CoastScene {
   private stop = new AbortController();
   private disposed = false;
 
-  /** `covered`: how many pixels at the right of a wide view something else lies over. */
-  constructor(private canvas: HTMLCanvasElement, private onFrame: (project: Project) => void, private still: boolean, private covered = 280) {
+  /** `covered`: how many pixels at the right of a wide view something else lies over. `high`: how far above the sea
+   *  the first view has to reach, which is more where the columns are tall. */
+  constructor(private canvas: HTMLCanvasElement, private onFrame: (project: Project) => void, private still: boolean, private covered = 280, private high = 0.6) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -544,7 +545,7 @@ export class CoastScene {
       view === 'above' ? [new THREE.Vector3(0, 1, 0.001), corners(-128, -121.8, 40.4, 49.4, 0, 0)]
       : view === 'below' ? [new THREE.Vector3(-0.62, 0.2, 0.9), corners(-127.2, -123.6, 40.8, 44.5, -1, 0.5)]
       : tall ? [new THREE.Vector3(-0.3, 1.05, 0.7), corners(-127.9, -122.1, 40.4, 49.3, 0, 0.3)]
-      : [new THREE.Vector3(-1, 0.52, 0.26), corners(-127.7, -123.2, 40.5, 49.2, -0.8, 0.6)];
+      : [new THREE.Vector3(-1, 0.52, 0.26), corners(-127.7, -123.2, 40.5, 49.2, -0.8, this.high)];
     from.normalize();
     const target = fit.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(fit.length);
     // On a wide screen the layer list covers the right-hand side, so the coast goes in what is left.
