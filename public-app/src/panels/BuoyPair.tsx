@@ -77,7 +77,7 @@ export function BuoyPair({ buoys, forecast, when, live, chosen, onChoose }: { bu
       </details>
       <p className="source">
         <b>Newest reading {dayAndYear(buoy.newestDataAt)}.</b> {NDBC.test(buoy.id) ? <a href={`https://www.ndbc.noaa.gov/station_page.php?station=${buoy.id}`}>Buoy {buoy.id}</a> : buoy.name}, from
-        NOAA’s National Data Buoy Center and the Coastal Data Information Program, hourly averages, collected once a day.
+        NOAA’s National Data Buoy Center and the Coastal Data Information Program, hourly averages, collected every 20 minutes.
       </p>
     </>
   );
