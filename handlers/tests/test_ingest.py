@@ -126,6 +126,9 @@ def test_an_unfinished_delayed_copy_does_not_hide_newer_live_data():
 @pytest.mark.parametrize("has_qc", [True, False])
 def test_glider_dives_become_columns_of_temperature_by_depth(monkeypatch, store, files, has_qc):
     def get(url):
+        if "institution" in url:
+            return (b"datasetID,minTime,maxTime,minLongitude,maxLongitude\n,UTC,UTC,,\n"
+                    b"sp1,2026-12-01T00:00:00Z,2026-12-14T00:00:00Z,-126.0,-125.0\n")
         if "allDatasets" in url:
             return b"datasetID,minTime,maxTime\n,UTC,UTC\nsg1,2026-12-01T00:00:00Z,2026-12-14T00:00:00Z\n"
         if "/info/" in url:
@@ -140,6 +143,33 @@ def test_glider_dives_become_columns_of_temperature_by_depth(monkeypatch, store,
     run.ingest("gliders", store, files, NOW)
     line = read_panel(files, "gliders")["items"][0]
     assert line["deployments"] == ["sg1"] and line["columns"][0]["temperature"][:2] == [13.0, None]
+
+
+def test_a_glider_on_a_short_part_of_a_line_is_not_mixed_with_one_on_all_of_it():
+    kept = gliders.one_at_a_time([("part", day("2026-11-23"), day("2026-12-25"), 2.6),
+                                  ("whole", day("2026-11-23"), day("2026-12-25"), 5.4),
+                                  ("before", day("2026-08-01"), day("2026-11-25"), 5.4)])
+    assert sorted(name for name, _, _ in kept) == ["before", "whole"]
+
+
+def test_when_two_gliders_overlap_a_column_comes_from_one_of_them(monkeypatch, store, files):
+    def get(url):
+        if "institution" in url:
+            return b"datasetID,minTime,maxTime,minLongitude,maxLongitude\n,UTC,UTC,,\n"
+        if "allDatasets" in url:
+            return (b"datasetID,minTime,maxTime\n,UTC,UTC\n"
+                    b"sg1,2026-11-01T00:00:00Z,2026-12-14T00:00:00Z\nsg2,2026-12-13T00:00:00Z,2026-12-20T00:00:00Z\n")
+        if "/info/" in url:
+            return b"variable,temperature,,double,\n"
+        rows = "2026-12-13T23:00:00Z,47.0,-125.0,3,12.0" if "/sg1." in url else (
+            "2026-12-13T22:00:00Z,45.0,-129.0,3,8.0\n2026-12-15T22:00:00Z,45.0,-129.0,3,8.0")
+        return f"time,latitude,longitude,depth,temperature\n,,,,\n{rows}\n".encode()
+
+    use(monkeypatch, gliders, get=get)
+    with pytest.raises(run.RunFailed):  # the California lines list no dataset here
+        run.ingest("gliders", store, files, NOW)
+    columns = read_panel(files, "gliders")["items"][0]["columns"]
+    assert [(c["lat"], c["temperature"][0]) for c in columns] == [(47.0, 12.0), (45.0, 8.0)]
 
 
 # ---------- Buoys ----------
@@ -225,6 +255,24 @@ def test_a_map_is_stored_from_the_north_west_and_only_missing_days_are_read(file
     assert maps.describe(files, LAYER, NOW)["dates"] == days
 
 
+def test_a_backfill_redraws_days_stored_with_another_grid(files):
+    days = [f"2026-11-{n}" for n in range(10, 14)]
+    maps.update(LAYER, files, NOW, lambda *a: None, True, grid({"live": days, "archive": []}, []))
+    old = read_json(files, maps.map_key("ssh-anomaly", "2026-11-11"))
+    files.write(maps.map_key("ssh-anomaly", "2026-11-11"), json.dumps({**old, "width": 1}).encode(), "application/json")
+    later = [*days, *(f"2026-12-{n}" for n in range(10, 17))]
+    written, _ = maps.update(LAYER, files, NOW, lambda *a: None, True, grid({"live": later, "archive": []}, []))
+    assert written == ["2026-11-11", *later[4:]]
+
+
+def test_a_map_can_be_cropped_to_a_box():
+    field = {"west": -130, "north": 50, "step": 0.5, "width": 4, "height": 3, "values": list(range(12))}
+    part = maps.crop(field, -129.6, 49.3, -128.9, 49.6)
+    assert (part["west"], part["north"], part["width"], part["height"]) == (-129.5, 49.5, 2, 1) and part["values"] == [5, 6]
+    assert maps.crop(field, -140, 40, -100, 60) == field
+    assert maps.crop(field, -100, 40, -90, 60)["values"] == []
+
+
 def test_a_backfill_uses_the_fast_copy_for_all_it_has(files):
     asked, old, new = [], ["2026-05-01", "2026-05-02"], [f"2026-12-{n}" for n in range(10, 20)]
     written, _ = maps.update(LAYER, files, NOW, lambda *a: None, True, grid({"live": old + new, "archive": old}, asked))
@@ -307,6 +355,17 @@ def test_maps_history_and_cameras_reach_the_site(call, monkeypatch, store, files
     assert all(camera["url"].startswith("https://webcoos.org/") for camera in call(None, "GET", "/public/cameras")[1]["cameras"])
     assert all(camera["stream"].startswith("https://") for camera in call(None, "GET", "/public/cameras")[1]["cameras"])
     assert [item["id"] for item in read_panel(files, "cameras")["items"]] == [c["id"] for c in call(None, "GET", "/public/cameras")[1]["cameras"]]
+
+
+def test_one_stretch_of_coast_loads_without_the_rest(call, monkeypatch, store, files):
+    monkeypatch.setattr(public_api, "get_files", lambda: files)
+    use(monkeypatch, tide_gauges, get_json=noaa())
+    run.ingest("tide-gauges", store, files, NOW)
+    ask = lambda box: public_api.handler({"rawPath": "/public/panels/tide-gauges", "queryStringParameters": {"box": box},
+                                          "requestContext": {"http": {"method": "GET"}}})
+    names = [item["name"] for item in json.loads(ask("-124.2,32,-117,37")["body"])["items"]]
+    assert "San Diego" in names and "Seattle" not in names
+    assert [ask(box)["statusCode"] for box in ("1,2,3", "-117,32,-124,37", "a,b,c,d", "nan,1,2,3")] == [400] * 4
 
 
 def test_every_source_is_in_the_catalog_with_its_real_fields(call):
