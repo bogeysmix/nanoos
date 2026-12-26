@@ -11,5 +11,5 @@ SECTIONS = [
     {"id": "water-levels-waves", "title": "Water levels and waves", "status": "live",
      "summary": "Water levels at tide gauges compared with predictions, maps of sea height compared with normal, and waves at the buoys. Coastal flooding is still to come."},
     {"id": "situational-awareness", "title": "Situational awareness", "status": "live",
-     "summary": "Links to live beach cameras, to see conditions for yourself."},
+     "summary": "Live video from beach cameras, next to what the nearest instruments read."},
 ]

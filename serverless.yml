@@ -110,6 +110,8 @@ functions:
     handler: handlers/admin_api.handler
     timeout: 29 # the interview waits on a language model (handlers/model_api.py). API Gateway stops at 30.
     memorySize: 2048 # the data workspace builds SQL tables in memory, and a Lambda's speed goes with its memory
+    environment:
+      USER_POOL_ID: !Ref UserPool # here and not under provider: the pool needs preToken, so preToken cannot need the pool
     events:
       - httpApi: { method: GET, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: POST, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
@@ -151,15 +153,16 @@ resources:
         DeletionProtection: ${self:custom.stageConfig.poolProtection}
         UsernameAttributes: [email]
         AutoVerifiedAttributes: [email]
-        # Nobody can sign themselves up. Admins are made with scripts/seed-root-user.sh.
+        # Nobody can sign themselves up. Admins invite people from the console (handlers/accounts.py), and admins
+        # themselves are made with scripts/seed-root-user.sh.
         AdminCreateUserConfig:
           AllowAdminCreateUserOnly: true
-          # What a new admin is emailed. Amazon's own wording gives a password and does not say what it is for.
+          # What a new person is emailed. Amazon's own wording gives a password and does not say what it is for.
           InviteMessageTemplate:
             EmailSubject: Your sign-in for the coastal ocean dashboard
             EmailMessage: !Sub
               - >-
-                You have been invited to the admin console of the Washington and Oregon Coastal Ocean Dashboard,
+                You have been invited to the private workspaces of the Washington and Oregon Coastal Ocean Dashboard,
                 a draft site in development.<br><br>
                 Sign in at: <a href="${Url}">${Url}</a><br>
                 Email: {username}<br>
@@ -180,6 +183,19 @@ resources:
             - { Name: verified_email, Priority: 1 }
         LambdaConfig:
           PreTokenGeneration: !GetAtt PreTokenLambdaFunction.Arn
+    # Leave to make accounts in this one pool. A policy of its own, not part of the role above, because the role
+    # comes before the pool: pool -> preToken -> role.
+    AccountsPolicy:
+      Type: AWS::IAM::Policy
+      Properties:
+        PolicyName: nanoos-${sls:stage}-accounts
+        Roles: [!Ref IamRoleLambdaExecution]
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminCreateUser, cognito-idp:AdminGetUser]
+              Resource: !GetAtt UserPool.Arn
     PreTokenInvokePermission:
       Type: AWS::Lambda::Permission
       Properties:

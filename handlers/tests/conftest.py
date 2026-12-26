@@ -5,7 +5,7 @@ import pytest
 
 for name in ("STAGE", "USERS_TABLE", "AUDIT_TABLE", "INTERVIEWS_TABLE", "INTERVIEW_MODEL",
              "READINGS_TABLE", "RUNS_TABLE", "DATA_BUCKET", "WORKSPACES_TABLE", "TURNS_TABLE", "ANALYST_MODELS",
-             "ANALYST_FUNCTION"):
+             "ANALYST_FUNCTION", "USER_POOL_ID"):
     os.environ.pop(name, None)
 
 from handlers import admin_api, public_api  # noqa: E402

@@ -35,8 +35,9 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 
 What each field means, for people and for the data chat, is in `handlers/ingest/catalog.py` and at `/public/catalog`.
 
-The beach cameras (`handlers/cameras.py`, `/public/cameras`) are a fixed list that links to WebCOOS. Their terms ask
-for credit and do not mention embedding.
+The beach cameras (`handlers/cameras.py`, `/public/cameras`) are a fixed list. The site plays each camera's
+public stream straight from WebCOOS, with credit, and nothing passes through or is stored by us. The archive of
+one-minute photos needs a WebCOOS account and token.
 
 **Not collected: total water level and flooding.** The USGS and NOAA forecast covers the Gulf and Atlantic coasts only.
 

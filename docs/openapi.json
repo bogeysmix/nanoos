@@ -332,9 +332,10 @@
     "/admin/me": {
       "get": {
         "operationId": "me",
-        "summary": "The signed-in admin.",
+        "summary": "The signed-in person. The first time, it is noted that they took up their invitation.",
         "x-roles": [
-          "admin"
+          "admin",
+          "viewer"
         ],
         "security": [
           {
@@ -408,6 +409,41 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "invite",
+        "summary": "Make an account for a viewer and email them how to sign in.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Invitation"
+              }
+            }
+          }
+        }
       }
     },
     "/admin/users/{userId}": {
@@ -456,12 +492,49 @@
         }
       }
     },
+    "/admin/users/{userId}/invitation": {
+      "post": {
+        "operationId": "invite_again",
+        "summary": "Send the invitation again, with a new temporary password. The old one stops working.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/workspaces": {
       "get": {
         "operationId": "list_workspaces",
-        "summary": "Every workspace, the last changed first, and the models that can be chosen.",
+        "summary": "The last changed first. An admin gets every workspace and the models that can be chosen, and a viewer gets",
         "x-roles": [
-          "admin"
+          "admin",
+          "viewer"
         ],
         "security": [
           {
@@ -511,9 +584,10 @@
     "/admin/workspaces/{workspaceId}": {
       "get": {
         "operationId": "read_workspace",
-        "summary": "One workspace with its dashboard and everything asked in it.",
+        "summary": "One workspace with its dashboard and everything asked in it. A viewer gets the dashboard only.",
         "x-roles": [
-          "admin"
+          "admin",
+          "viewer"
         ],
         "security": [
           {
@@ -639,7 +713,8 @@
         "operationId": "dashboard_data",
         "summary": "Run the dashboard's queries against the newest data.",
         "x-roles": [
-          "admin"
+          "admin",
+          "viewer"
         ],
         "security": [
           {
@@ -664,6 +739,52 @@
                 "schema": {
                   "$ref": "#/components/schemas/DashboardData"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/share": {
+      "post": {
+        "operationId": "share",
+        "summary": "Let one viewer open this workspace, or stop letting them. It takes effect at once.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Share"
               }
             }
           }
@@ -807,7 +928,7 @@
     "/public/cameras": {
       "get": {
         "operationId": "cameras",
-        "summary": "Beach cameras, each with a link to its own page.",
+        "summary": "Beach cameras, each with its live video stream and a link to its own page.",
         "x-roles": [],
         "security": [],
         "parameters": [],
@@ -1417,6 +1538,10 @@
             "title": "Url",
             "type": "string"
           },
+          "stream": {
+            "title": "Stream",
+            "type": "string"
+          },
           "credit": {
             "title": "Credit",
             "type": "string"
@@ -1429,6 +1554,7 @@
           "lat",
           "lon",
           "url",
+          "stream",
           "credit"
         ],
         "title": "Camera",
@@ -2155,6 +2281,30 @@
         "title": "InterviewView",
         "type": "object"
       },
+      "Invitation": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s<>\\\"',;:()\\[\\]\\\\]+@[^@\\s<>\\\"',;:()\\[\\]\\\\]+\\.[A-Za-z]{2,}$",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "Invitation",
+        "type": "object"
+      },
       "LiveDashboard": {
         "description": "React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/).",
         "properties": {
@@ -2640,6 +2790,25 @@
         "title": "SectionList",
         "type": "object"
       },
+      "Share": {
+        "additionalProperties": false,
+        "properties": {
+          "userId": {
+            "title": "Userid",
+            "type": "string"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "shared"
+        ],
+        "title": "Share",
+        "type": "object"
+      },
       "Step": {
         "description": "One thing the analyst did on the way to an answer, in the order it happened.",
         "properties": {
@@ -3047,7 +3216,10 @@
             "title": "Email"
           },
           "role": {
-            "const": "admin",
+            "enum": [
+              "admin",
+              "viewer"
+            ],
             "title": "Role",
             "type": "string"
           },
@@ -3070,6 +3242,30 @@
             ],
             "default": null,
             "title": "Createdat"
+          },
+          "invitedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Invitedat"
+          },
+          "joinedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Joinedat"
           }
         },
         "required": [
@@ -3195,6 +3391,14 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "sharedWith": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sharedwith",
+            "type": "array"
+          },
           "updatedAt": {
             "title": "Updatedat",
             "type": "string"
@@ -3260,6 +3464,14 @@
             ],
             "default": null,
             "title": "Lastturnid"
+          },
+          "sharedWith": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sharedwith",
+            "type": "array"
           },
           "revision": {
             "title": "Revision",

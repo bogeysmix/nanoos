@@ -21,7 +21,7 @@ export function Interviews() {
       <h1>Tell us what success looks like</h1>
       <div className="prose stack">
         <p>Start by looking around <PublicSite>the first version of the public site</PublicSite>. Then an AI interviewer asks what you want the site to achieve, how you would change it, and where more data should come from. It asks one question at a time.</p>
-        <p>Every answer is saved as you go, so you can stop and come back on any device. Everyone who can sign in here can read the interview.</p>
+        <p>Every answer is saved as you go, so you can stop and come back on any device. Only the people who run this site can read the interview. The people they invite to look at a workspace cannot.</p>
       </div>
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
       <Loadable loading={loading} error={error}>

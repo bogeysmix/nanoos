@@ -9,6 +9,7 @@ out in the visitor's browser.
 | The 3D coast | `public-app/src/coast/` |
 | Thirty days along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
 | Gauge, glider and mooring panels | `public-app/src/panels/` |
+| The cameras page: one player, and what the nearest instruments read | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
 | Feet and °F, or metric. Times are always Pacific | `public-app/src/units.tsx` |
 
 ## Rules it keeps
@@ -23,6 +24,8 @@ out in the visitor's browser.
 - **The map never traps the page.** The wheel and one finger still scroll. Dragging moves the map, Shift or the right
   button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under the
   map: change that list in `CoastView.tsx` whenever they change in `scene.ts`.
+- **Only a playing video is called live.** The readings beside it are collected once a day, so they carry their time. A
+  camera that sends nothing says so. Phones play one camera at a time, and a video off the screen stops loading.
 - **The page works without the 3D view.** It loads separately, and everything on it is also in a chart or table.
 
 ## The seafloor

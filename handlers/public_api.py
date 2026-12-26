@@ -128,7 +128,7 @@ def map_field(_principal, _store, params, _body, query):
 
 @router.route("GET", "/public/cameras", returns=CameraList)
 def cameras(_principal, _store, _params, _body, _query):
-    """Beach cameras, each with a link to its own page."""
+    """Beach cameras, each with its live video stream and a link to its own page."""
     return {"cameras": CAMERAS}
 
 
