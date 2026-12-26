@@ -4,6 +4,7 @@ import gzip
 import io
 import json
 import urllib.error
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -30,7 +31,9 @@ def noaa(broken=(), flags=lambda at: "0,0,0,0"):
         else:
             times = [NOW - timedelta(minutes=6 * i) for i in range(30)][::-1]
             stamps = [at.strftime("%Y-%m-%d %H:%M") for at in times]
-            if "product=predictions" in url:
+            if "product=hourly_height" in url:
+                answer = {"error": {"message": "No data was found."}}
+            elif "product=predictions" in url:
                 answer = {"predictions": [{"t": at, "v": "1.0"} for at in stamps]}
             else:
                 answer = {"data": [{"t": at, "v": "1.25", "f": flags(at)} for at in stamps]}
@@ -54,6 +57,32 @@ def test_a_tide_gauge_run_publishes_the_difference_from_the_predicted_tide(monke
     assert gauge["newestDataAt"] == "2026-12-25T23:18:00Z"
     assert len(store.all("readings")) == len(tide_gauges.STATIONS)
     assert list(files.root.glob("raw/tide-gauges/2026-12-25/9439040/*.gz"))
+
+
+def test_old_hours_come_from_the_checked_record_and_its_gaps_stay_gaps():
+    newest = NOW - timedelta(days=60)
+
+    def get_json(url):
+        query = {name: value for name, (value,) in urllib.parse.parse_qs(url.split("?")[1]).items()}
+        first, last = (datetime.strptime(query[f"{end}_date"], "%Y%m%d %H:%M").replace(tzinfo=timezone.utc)
+                       for end in ("begin", "end"))
+        hours = [first + timedelta(hours=n) for n in range((last - first) // timedelta(hours=1) + 1)]
+        if query["product"] == "hourly_height":  # nothing at all before the year began, and nothing yet for the newest weeks
+            rows = [{"t": f"{at:%Y-%m-%d %H:%M}", "v": "1.5" if at.month > 9 else ""} for at in hours if at <= newest]
+            return {"data": rows}, b""
+        tide = query["product"] == "predictions"
+        step = 1 if query.get("interval") == "h" else 10
+        times = [at + timedelta(minutes=6 * n) for at in hours for n in range(step)]
+        return {"predictions" if tide else "data": [
+            {"t": f"{at:%Y-%m-%d %H:%M}", "v": "1.0" if tide else "3.0", "f": "0,0,0,0"} for at in times if at <= NOW]}, b""
+
+    _, build = next(iter(tide_gauges.collect(NOW, lambda *_: None, 200, get_json=get_json)))
+    gauge, by_day = build(), {}
+    for i, gap in enumerate(gauge["anomaly"]):
+        by_day.setdefault((datetime.fromisoformat(gauge["startAt"]) + timedelta(hours=i)).date().isoformat(), set()).add(gap)
+    assert by_day["2026-08-01"] == {None}  # the preliminary readings of 3 m are not used
+    assert by_day["2026-10-10"] == {0.5}
+    assert by_day["2026-12-01"] == {2.0}  # not checked yet
 
 
 def test_a_faulty_sensor_is_left_out_and_a_storm_surge_is_not(monkeypatch, store, files):

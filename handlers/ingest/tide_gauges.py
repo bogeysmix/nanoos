@@ -1,7 +1,9 @@
 """NOAA CO-OPS tide gauges: observed water level, predicted tide, and the difference between them.
 
-NOAA's own hourly product is only published after a month is verified, so the hours here are averaged from the
-6-minute preliminary readings. Heights are metres above mean sea level (NOAA's MSL datum for each station).
+Older hours come from NOAA's checked record, which it publishes a month at a time once people have looked at it. Where
+that has a gap, so do we: at San Francisco in the spring of 2024 the sensor read over a metre too high for weeks, and
+only the checked record leaves it out. The newest weeks are averaged from the 6-minute preliminary readings. Heights
+are metres above mean sea level (NOAA's MSL datum for each station).
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -14,6 +16,9 @@ ID = "tide-gauges"
 API = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
 PANEL_DAYS = 30
 REQUEST_DAYS = 30  # one request can cover at most a month of 6-minute readings
+CHECKED_REQUEST_DAYS = 360  # and a year of hours
+CHECKED_AFTER_DAYS = 100  # by then NOAA has checked an hour, so one missing from the checked record is a gap for good
+READ_DAYS = 110  # every run, so that checked hours replace the preliminary ones
 AT_ONCE = 4  # requests, so years of every gauge fit in one run
 HIGHS = ("anomaly",)  # a daily mean would hide a storm surge
 SAMPLES_PER_HOUR = 10
@@ -65,27 +70,31 @@ def _series(station, product, first, last, get_json, **extra):
 
 def collect(now, keep_raw, days=None, get_json=fetch.get_json):
     """Yields (item id, a function that builds the item), so one bad station does not stop the others."""
-    hours = (days or PANEL_DAYS) * 24
+    hours = (days or READ_DAYS) * 24
     start = hour_of(now) - timedelta(hours=hours - 1)
-    months = [start + timedelta(days=n) for n in range(0, days or PANEL_DAYS, REQUEST_DAYS)]
+    preliminary_from = max(start, hour_of(now) - timedelta(days=CHECKED_AFTER_DAYS))
 
-    def everything(station_id, product, **extra):
-        def month(first):
-            last = min(now, first + timedelta(days=REQUEST_DAYS, minutes=-6))
+    def everything(station_id, product, since, request_days, needed=True, **extra):
+        def part(first):
+            last = min(now, first + timedelta(days=request_days, minutes=-6))
             return first, *_series(station_id, product, first, last, get_json, **extra)
 
-        rows = []
+        rows, parts = [], [since + timedelta(days=n) for n in range(0, (now - since).days + 1, request_days)]
         with ThreadPoolExecutor(AT_ONCE) as pool:
-            for first, some, raw, said in pool.map(month, months):
-                keep_raw(f"{station_id}/{product}-{first:%Y%m%d}.json", raw)
+            for first, some, raw, said in pool.map(part, parts):
+                keep_raw(f"{station_id}/{product}{extra.get('interval', '')}-{first:%Y%m%d}.json", raw)
                 rows += some
-        if not rows:  # a month without readings is a gap, but none at all is trouble
+        if needed and not rows:  # a month without readings is a gap, but none at all is trouble
             raise fetch.SourceError(f"{product}: {said}")
         return rows
 
     def build(station_id, name, state, lat, lon):
-        rows = everything(station_id, "water_level")
-        tide = everything(station_id, "predictions", interval="6")
+        rows = everything(station_id, "water_level", preliminary_from, REQUEST_DAYS)
+        tide = everything(station_id, "predictions", preliminary_from, REQUEST_DAYS, interval="6")
+        checked = everything(station_id, "hourly_height", start, CHECKED_REQUEST_DAYS, needed=False)
+        checked = {parse(row["t"]): fetch.number(row["v"]) for row in checked}
+        hourly_tide = {parse(row["t"]): fetch.number(row["v"])
+                       for row in everything(station_id, "predictions", start, CHECKED_REQUEST_DAYS, interval="h")}
 
         readings = [(parse(row["t"]), None if _failed_checks(row.get("f")) else fetch.number(row["v"])) for row in rows]
         good = [reading for reading in readings if reading[1] is not None]
@@ -97,15 +106,23 @@ def collect(now, keep_raw, days=None, get_json=fetch.get_json):
         half = SAMPLES_PER_HOUR // 2
         latest_at, latest = good[-1]
         predicted = tides.get(latest_at)
+        observed, predicted_tide, anomaly = (hourly(series, start, hours, 3, half) for series in (good, tides.items(), gaps))
+        # The checked record gives the height on the hour, so there the tide is the one predicted for that moment too.
+        checked_to = max([at for at, value in checked.items() if value is not None] + [preliminary_from])
+        for i in range(hours):
+            at = start + timedelta(hours=i)
+            if at > checked_to:
+                break
+            level, tide_then = checked.get(at), hourly_tide.get(at)
+            observed[i], predicted_tide[i] = (None if value is None else round(value, 3) for value in (level, tide_then))
+            anomaly[i] = None if None in (level, tide_then) else round(level - tide_then, 3)
         return {
             "id": station_id, "name": name, "state": state, "lat": lat, "lon": lon,
             "newestDataAt": iso(latest_at),
             "latest": {"observed": round(latest, 3), "predicted": predicted,
                        "anomaly": None if predicted is None else round(latest - predicted, 3)},
             "startAt": iso(start),
-            "observed": hourly(good, start, hours, 3, half),
-            "predicted": hourly(tides.items(), start, hours, 3, half),
-            "anomaly": hourly(gaps, start, hours, 3, half),
+            "observed": observed, "predicted": predicted_tide, "anomaly": anomaly,
         }
 
     for station in STATIONS:
