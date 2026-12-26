@@ -25,10 +25,18 @@ function build(system: System) {
     temperature,
     temperatureUnit: us ? '°F' : '°C',
     temperatureTicks: us ? [40, 45, 50, 55, 60, 65].map((f) => (f - 32) / 1.8) : [4, 6, 8, 10, 12, 14, 16, 18],
+    /** About five round temperatures across a range. */
+    ticksAcross: (low: number, high: number) => {
+      const [a, b] = [temperature(low), temperature(high)];
+      const step = [0.5, 1, 2, 5, 10].find((n) => (b - a) / n <= 6) ?? 10;
+      return Array.from({ length: Math.floor((b - Math.ceil(a / step) * step) / step) + 1 }, (_, i) => Math.ceil(a / step) * step + i * step).map((t) => (us ? (t - 32) / 1.8 : t));
+    },
     formatTemperature: (c: number) => `${temperature(c).toFixed(1)} ${us ? '°F' : '°C'}`,
     formatWarming: (c: number) => `${Math.abs(c * (us ? 1.8 : 1)).toFixed(1)} ${us ? '°F' : '°C'}`,
     depthTicks: us ? [100, 300, 600, 1500, 3000].map((ft) => ft / FEET) : [50, 100, 200, 500, 1000],
     formatDepth: (m: number) => (us ? `${(m < 15 ? Math.round(m * FEET) : Math.round((m * FEET) / 10) * 10).toLocaleString('en-US')} ft` : `${m < 5 ? m : Math.round(m).toLocaleString('en-US')} m`),
+    formatWave: (m: number) => (us ? `${Math.round(m * FEET)} ft` : `${m.toFixed(1)} m`),
+    waveTicks: us ? [0, 5, 10, 15, 20, 25, 30, 40, 50].map((ft) => ft / FEET) : [0, 2, 4, 6, 8, 10, 12, 14],
     distanceStep: us ? 1.609344 : 1,
     formatDistance: (km: number) => (us ? `${Math.round(km / 1.609344)} mi` : `${Math.round(km)} km`),
   };

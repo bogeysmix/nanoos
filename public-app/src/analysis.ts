@@ -1,5 +1,5 @@
 // What the page says in words is worked out here, from the data, so no sentence can outlive the numbers behind it.
-import type { GliderColumn, GliderLine, TideGauge } from '@nanoos/shared';
+import type { GliderColumn, GliderLine, MapField, TideGauge } from '@nanoos/shared';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -145,3 +145,24 @@ export function warming(earlier: Crossing, later: Crossing, step: number): numbe
 /** Average temperature near one depth over a whole crossing. */
 export const atDepth = (crossing: Crossing, step: number, metres: number) =>
   average(crossing.columns.map((c) => c.temperature[Math.floor(metres / step)] ?? null));
+
+// ---------- Maps ----------
+
+/** The average over a map layer inside a box, and how much of it is above normal. Cells shrink toward the pole, so they are weighed. */
+export function overMap(field: MapField, box: { west: number; east: number; south: number; north: number }): { mean: number; above: number } | null {
+  let [sum, above, area] = [0, 0, 0];
+  field.values.forEach((value, i) => {
+    const [lon, lat] = [field.west + (i % field.width) * field.step, field.north - Math.floor(i / field.width) * field.step];
+    if (value === null || lon < box.west || lon > box.east || lat < box.south || lat > box.north) return;
+    const cell = Math.cos((lat * Math.PI) / 180);
+    [sum, above, area] = [sum + value * cell, above + (value > 0 ? cell : 0), area + cell];
+  });
+  return area ? { mean: sum / area, above: above / area } : null;
+}
+
+/** A value from an hourly list at a moment, looking back a few hours, since buoys often skip one. */
+export function hourly(startAt: string, values: (number | null)[], time: number, back = 3): number | null {
+  const i = Math.round((time - Date.parse(startAt)) / HOUR);
+  for (let k = 0; k <= back; k++) if (values[i - k] != null) return values[i - k]!;
+  return null;
+}

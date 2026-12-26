@@ -39,7 +39,7 @@ export function LineChart({ label, lines, start, step, ticks, yTicks, include = 
   const inside = (i: number) => Math.min(Math.max(i, 0), count - 1);
 
   const path = (values: (number | null)[]) =>
-    values.reduce<string>((d, v, i) => (v === null ? d : `${d}${i && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`), '');
+    values.reduce<string>((d, v, i) => (v === null ? d : `${d}${i && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}h0`), ''); // h0 makes a dot of an hour that stands alone
   const area = (values: (number | null)[]) => {
     let d = '';
     let from = -1;

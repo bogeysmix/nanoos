@@ -1,21 +1,24 @@
 // The map layers the API serves: /public/maps lists them, /public/maps/{layer}/{date} is one day.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '@nanoos/shared';
+import { api, type MapField, type MapLayer, type MapLayerList } from '@nanoos/shared';
 import type { Units } from '../units';
-import type { Field } from './scene';
-
-export interface MapLayer { id: string; title: string; unit: string; source: string; baseline?: string; newestDataAt: string; dates: string[] }
 
 /** Whatever layers there are. None is not an error: the coast is complete without them. */
 export function useMapLayers(): MapLayer[] {
   const [layers, set] = useState<MapLayer[]>([]);
   useEffect(() => {
     let here = true;
-    api.get<{ layers: MapLayer[] }>('/public/maps').then((r) => here && set(r.layers.filter((l) => l.dates.length)), () => {});
+    api.get<MapLayerList>('/public/maps').then((r) => here && set(r.layers.filter((l) => l.dates.length)), () => {});
     return () => { here = false; };
   }, []);
   return layers;
 }
+
+/** Plain names for the layers we know. A new one goes by the API's own title until it has one here. */
+const NAMES: Record<string, string> = { 'sst-anomaly': 'Temperature, against normal', 'ssh-anomaly': 'Height, against normal' };
+const NOTES: Record<string, string> = { 'ssh-anomaly': 'It includes the usual rise and fall with the seasons.' };
+export const noteOn = (layer: MapLayer) => NOTES[layer.id] ?? '';
+export const nameOf = (layer: MapLayer) => NAMES[layer.id] ?? layer.title;
 
 /** The newest day of a layer up to a moment, or its first day when the moment is earlier than all of them. */
 export const dateFor = (layer: MapLayer, time: number) => {
@@ -25,8 +28,8 @@ export const dateFor = (layer: MapLayer, time: number) => {
 
 /** One day of one layer. The last day stays up while the next one loads, so the time slider does not flicker. */
 export function useField(layer: MapLayer | undefined, date: string | undefined) {
-  const cache = useRef(new Map<string, Promise<Field>>());
-  const [shown, set] = useState<{ layer: string; date: string; field: Field } | null>(null);
+  const cache = useRef(new Map<string, Promise<MapField>>());
+  const [shown, set] = useState<{ layer: string; date: string; field: MapField } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!layer || !date) return;
@@ -34,7 +37,7 @@ export function useField(layer: MapLayer | undefined, date: string | undefined) 
     let current = true;
     // A short wait, so dragging across a month does not ask for every day passed on the way.
     const timer = setTimeout(() => {
-      const answer = cache.current.get(key) ?? api.get<Field>(key);
+      const answer = cache.current.get(key) ?? api.get<MapField>(key);
       cache.current.set(key, answer);
       answer.then(
         (field) => { if (current) { set({ layer: layer.id, date, field }); setFailed(false); } },
@@ -47,7 +50,7 @@ export function useField(layer: MapLayer | undefined, date: string | undefined) 
 }
 
 /** Where the color scale ends. Fixed for each kind of layer, so one day can be compared with another. */
-export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 4 : layer.unit === 'm' ? 0.3 : 1);
+export const limitOf = (layer: MapLayer) => (layer.unit === 'degC' ? 5 : layer.unit === 'm' ? 0.5 : 1);
 
 export function formatValue(value: number, unit: string, units: Units): string {
   if (unit === 'm') return units.formatDifference(value);
@@ -55,7 +58,7 @@ export function formatValue(value: number, unit: string, units: Units): string {
   return `${value} ${unit}`;
 }
 
-export function valueAt(field: Field, lon: number, lat: number): number | null {
+export function valueAt(field: MapField, lon: number, lat: number): number | null {
   const [column, row] = [Math.round((lon - field.west) / field.step), Math.round((field.north - lat) / field.step)];
   return column < 0 || row < 0 || column >= field.width || row >= field.height ? null : field.values[row * field.width + column] ?? null;
 }

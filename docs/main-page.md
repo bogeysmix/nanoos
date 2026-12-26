@@ -15,8 +15,8 @@ out in the visitor's browser.
 
 - **Sentences come from the data.** The headline and the facts beside it are chosen by `analysis.ts`. Never type a
   number or a date into the page.
-- **"Above" means above the predicted tide, never "above normal".** There is no long-term record here yet, so the
-  page cannot say how unusual anything is, and says so.
+- **"Above" at a tide gauge means above the predicted tide.** Only the two map layers have a normal to compare with, and
+  the page names it wherever it says "normal". Nothing on the page says how rare a reading is.
 - **Old data is dated.** Gauges silent for two days are left out of the headline. Every panel shows its newest reading.
 - **One color, one meaning.** Crimson and blue are water level against the prediction. The purple to yellow scale is
   temperature, on the same limits everywhere, so any two pictures can be compared.
@@ -29,6 +29,6 @@ needed again to change the area shown.
 
 ## Map layers
 
-`public-app/src/coast/layers.ts` asks `/public/maps` which layers exist and lists them under "Sea surface". With none,
-the list has instruments and chart lines only. A layer measured in metres also lifts the sea surface, on the same scale
+`public-app/src/coast/layers.ts` asks `/public/maps` which layers exist and lists them under "Sea surface". The coast
+opens with the temperature map. Color scales end at 5 °C and 0.5 m, wide enough for the days seen so far. A layer measured in metres also lifts the sea surface, on the same scale
 as the tide gauge columns. The day shown follows the time slider.
