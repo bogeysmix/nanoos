@@ -229,8 +229,9 @@ def pair(**changes):
 
 def test_a_comparison_is_published_and_leaves_with_its_photo(files, call):
     add(files, BEACH, NOON.replace(year=2025), NOON)
-    status, body = call(ADMIN, "POST", "/admin/comparisons", pair(shift={"x": 0.02, "turn": -1.5}))
+    status, body = call(ADMIN, "POST", "/admin/comparisons", pair(shift={"x": 0.02, "turn": -1.5}, view=2))
     assert status == 200 and body["comparisons"][0]["shift"] == {"x": 0.02, "y": 0, "scale": 1, "turn": -1.5}
+    assert body["comparisons"][0]["view"] == 2
     shown = call(None, "GET", "/public/comparisons")[1]["comparisons"]
     assert shown[0]["title"] == "Before and after" and shown[0]["first"]["url"].endswith("20251225T2007.jpg")
     call(ADMIN, "POST", f"/admin/cameras/{BEACH}/hidden", {"at": [pair()["first"]], "hidden": True})

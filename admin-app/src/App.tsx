@@ -3,6 +3,9 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { Button, CoBrand } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
 import { Audit } from './pages/Audit';
+import { CameraDeskPage } from './pages/cameras/CameraDeskPage';
+import { Photos } from './pages/cameras/Photos';
+import { LineUp } from './pages/cameras/LineUp';
 import { Data } from './pages/Data';
 import { Dashboard } from './pages/Dashboard';
 import { Interview } from './pages/Interview';
@@ -20,6 +23,7 @@ const PAGES = [
   { to: '/', name: 'Overview' },
   { to: '/workspace', name: 'Workspace' },
   { to: '/data', name: 'Data' },
+  { to: '/cameras', name: 'Camera photos' },
   { to: '/interview', name: 'Interview' },
   { to: '/todo', name: 'To-do' },
   { to: '/requests', name: 'Requests' },
@@ -44,6 +48,9 @@ function Console() {
           <Route path="/workspace/:workspaceId?" element={<Workspaces />} />
           <Route path="/data" element={<Data />} />
           <Route path="/data/files/*" element={<Files />} />
+          <Route path="/cameras" element={<CameraDeskPage />} />
+          <Route path="/cameras/photos" element={<Photos />} />
+          <Route path="/cameras/compare" element={<LineUp />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/todo" element={<Todos />} />

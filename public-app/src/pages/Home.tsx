@@ -57,7 +57,8 @@ function Conditions({ area }: { area: Area }) {
   const areas = useMemo(() => offered(newest.data?.items ?? []), [newest.data]);
   const gauges = useMemo(() => (tides.data?.items ?? []).filter((g) => inside(area, g)), [tides.data, area]);
   const buoysHere = useMemo(() => (buoys.data?.items ?? []).filter((b) => inside(area, b)), [buoys.data, area]);
-  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => c.kind === 'beach' && inside(area, c)), [cameras.data, area]);
+  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => inside(area, c)), [cameras.data, area]);
+  const beachesHere = useMemo(() => camerasHere.filter((c) => c.kind === 'beach'), [camerasHere]); // the map marks the buoys themselves
   const mooring = chaba.data?.items.find((m) => inside(area, m));
   const now = useMemo(() => coastNow((newest.data?.items ?? []).filter((g) => inside(area, g)), Date.now()), [newest.data, area]);
   const over = useMemo(() => coastOver(gauges), [gauges]);
@@ -153,7 +154,7 @@ function Conditions({ area }: { area: Area }) {
           <UnitsSwitch />
         </section>
         {tides.error && <div className="deck-note"><Loadable loading={false} error={tides.error}>{null}</Loadable></div>}
-        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={camerasHere} layers={layers}
+        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers}
           onBuoy={toBuoy} hourIndex={hourIndex} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
         {gauges.length > 0 && <CoastStrip gauges={gauges} hourIndex={hourIndex} last={last} onHour={setHour} when={when} live={live} selected={gauge?.id ?? ''} onSelect={setGauge} />}
         {gauge && presets.length > 1 && <div id="timeline"><Timeline gauge={gauge} first={first} today={today} period={period} onPeriod={choose} /></div>}
@@ -178,7 +179,7 @@ function Conditions({ area }: { area: Area }) {
             <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} live={chaba.period.to === today} when={inWords(chaba.period)} chosen={chaba.period.preset !== PRESETS[0]!.id && lengthOf(chaba.period) < 365 ? chaba.period : null} />}</Loadable>
           </Panel>
         )}
-        {camerasHere.length > 0 && <Panel id="cameras" title="See the beach live"><CameraLinks cameras={camerasHere} /></Panel>}
+        {camerasHere.length > 0 && <Panel id="cameras" title="See the coast"><CameraLinks cameras={camerasHere} /></Panel>}
         <Panel id="next" title="What the dashboard will cover">
           <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
         </Panel>
