@@ -21,7 +21,7 @@ STARTERS = (
 1. Open https://webcoos.org and register. You can sign in with Google, or choose a username and password.
 2. Sign in, and open your profile page. Your access token (WebCOOS calls it an API token) is there.
 3. Keep the token private, like a password. Never paste it into this list, an email or a chat.
-4. Enter it on the Camera photos page of this console, under WebCOOS access token. That page is still being built. If it is not in the menu yet, leave the token on your WebCOOS profile page until it is.
+4. Enter it on the Camera photos page of this console, under WebCOOS access token. Then choose Get past photos there.
 
 WebCOOS explains the same steps here: https://webcoos.srv.axds.co/docs/doc/access/"""},
 )

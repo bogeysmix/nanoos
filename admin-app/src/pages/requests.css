@@ -1,0 +1,8 @@
+/* Feature requests. */
+.requests { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.requests > li { gap: 0.6rem; }
+.request-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.request-head h3 { min-width: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.request-head .pill { flex: none; }
+.request-details { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 42rem; }
+.request-form .btn { justify-self: start; min-height: 44px; }

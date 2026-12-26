@@ -38,6 +38,18 @@ function build(system: System) {
     formatDepth: (m: number) => (us ? `${(m < 15 ? Math.round(m * FEET) : Math.round((m * FEET) / 10) * 10).toLocaleString('en-US')} ft` : `${m < 5 ? m : Math.round(m).toLocaleString('en-US')} m`),
     formatWave: (m: number) => (us ? `${Math.round(m * FEET)} ft` : `${m.toFixed(1)} m`),
     waveTicks: us ? [0, 5, 10, 15, 20, 25, 30, 40, 50].map((ft) => ft / FEET) : [0, 2, 4, 6, 8, 10, 12, 14],
+    /** Wind in m/s. Forecasts on land say miles an hour, those at sea say knots. */
+    formatWind: (v: number) => (us ? `${Math.round(v * 2.23694)} mph` : `${Math.round(v)} m/s`),
+    formatWindFully: (v: number) => (us ? `${Math.round(v * 2.23694)} mph (${Math.round(v * 1.94384)} knots)` : `${v.toFixed(1)} m/s`),
+    windTicks: us ? [0, 10, 20, 30, 40, 50, 60, 80, 100].map((mph) => mph / 2.23694) : [0, 5, 10, 15, 20, 25, 30, 40],
+    formatPressure: (v: number) => `${Math.round(v)} ${us ? 'mb' : 'hPa'}`,
+    pressureTicks: [960, 970, 980, 990, 1000, 1010, 1020, 1030, 1040],
+    /** The instruments stop counting at 10 miles, 16.1 km. */
+    formatVisibility: (km: number) => {
+      const [value, most] = us ? [km / 1.609344, 10] : [km, 16];
+      return `${value >= most ? `${most}+` : value < 3 ? Math.round(value * 10) / 10 : Math.round(value)} ${us ? 'mi' : 'km'}`;
+    },
+    visibilityTicks: us ? [0, 2, 4, 6, 8, 10].map((mi) => mi * 1.609344) : [0, 4, 8, 12, 16],
     distanceStep: us ? 1.609344 : 1,
     formatDistance: (km: number) => (us ? `${Math.round(km / 1.609344)} mi` : `${Math.round(km)} km`),
   };
@@ -97,6 +109,7 @@ export const day = (at: number | string) => (thisYear(at) ? shortDay(at) : dayAn
 const shortHour = pacific({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
 const longHour = pacific({ month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric' });
 export const hour = (at: number | string) => (thisYear(at) ? shortHour(at) : longHour(at));
+export const weekday = pacific({ weekday: 'long' });
 export const clock = pacific({ hour: 'numeric', minute: '2-digit' });
 /** Two dates of one year name it once. */
 const two = (word: string) => (from: number | string, to: number | string) => `${year(from) === year(to) ? shortDay(from) : day(from)} ${word} ${day(to)}`;

@@ -78,7 +78,7 @@ function curl(dice: Dice) {
       const ease = t * t * (3 - 2 * t);
       points.push([-10 + (cx + 10) * t, 196 - i * 1.6 + (cy - r - 196 + i * 1.6) * ease ** 1.35]);
     }
-    for (let a = 0; a <= Math.PI * turn; a += 0.12) { // over, and in
+    for (let a = 0; a <= Math.PI * turn; a += 0.05) { // over, and in
       const shrink = r * (1 - 0.13 * a);
       points.push([cx + Math.sin(a) * shrink * 1.12, cy - Math.cos(a) * shrink]);
     }

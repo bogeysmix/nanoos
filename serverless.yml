@@ -115,6 +115,9 @@ provider:
         - Effect: Allow
           Action: [lambda:InvokeFunction]
           Resource: [!Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:nanoos-${sls:stage}-analyst"]
+        - Effect: Allow
+          Action: [ssm:GetParameter]
+          Resource: [!Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nanoos/${sls:stage}/github-token"]
 
 functions:
   preToken:
@@ -135,6 +138,8 @@ functions:
     memorySize: 2048 # the data workspace builds SQL tables in memory, and a Lambda's speed goes with its memory
     environment:
       USER_POOL_ID: !Ref UserPool # here and not under provider: the pool needs preToken, so preToken cannot need the pool
+      REQUESTS_REPO: ${self:custom.stageConfig.requestsRepo}
+      GITHUB_TOKEN_NAME: /nanoos/${sls:stage}/github-token # where the token is, not the token (scripts/store-github-token.sh)
     events:
       - httpApi: { method: GET, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: POST, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
