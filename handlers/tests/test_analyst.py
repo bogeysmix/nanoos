@@ -13,7 +13,8 @@ from handlers.common.store import FixtureStore
 from handlers.ingest.files import LocalFiles, write_panel
 from handlers.model_api import ModelError
 
-KIT = (Path(__file__).resolve().parent.parent.parent / "admin-app" / "frame" / "kit.tsx").read_text()
+FRAME = Path(__file__).resolve().parent.parent.parent / "admin-app" / "frame"
+KIT, FLINT, SEA = ((FRAME / name).read_text() for name in ("kit.tsx", "flint.tsx", "coast3d.tsx"))
 CHART = "export default function Dashboard({ data }) { return null; }"
 QUERY = {"name": "levels", "sql": "SELECT name, latest_level FROM gauges"}
 
@@ -75,6 +76,19 @@ def test_every_part_the_model_is_told_about_is_in_the_kit():
     assert len(named) > 12 and named <= exported
     assert set(re.findall(r"fmt\.(\w+)", DASHBOARD)) <= set(re.findall(r"^  (\w+)[:(]", KIT[KIT.index("export const fmt"):], re.M))
     assert set(re.search(r"import \{([^}]+)\} from 'kit'", CODE)[1].replace(" ", "").split(",")) <= exported
+
+
+@pytest.mark.parametrize("part, code, wish, not_told", [
+    ("Flint", FLINT, "FlintWish", {"width", "colors", "ramps"}), ("Coast3D", SEA, "SeaWish", {"onFail"})])
+def test_the_big_parts_are_described_as_the_frame_takes_them(part, code, wish, not_told):
+    about = DASHBOARD[DASHBOARD.index(f"- {part} {{"):]
+    given = {prop.split("=")[0] for prop in about[about.index("{") + 1:about.index("}")].replace(" ", "").split(",")}
+    body = code[code.index(f"export interface {wish}"):]
+    assert given == set(re.findall(r"^  (\w+)\??:", body[:body.index("\n}")], re.M)) - not_told
+
+
+def test_the_model_is_not_offered_flints_maps():
+    assert "Map" not in set(re.findall(r'"([A-Z][\w ]+)"', DASHBOARD))  # they would need the network
 
 
 def test_the_model_sees_the_data_and_the_conversation_and_no_names_of_people(desk):

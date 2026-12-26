@@ -61,7 +61,8 @@ that. Values may be null. Keep each query under about 5,000 rows by averaging or
 The kit already has the fonts, colors, tooltips, units, gaps and phone layout right. Use it first, and recharts, d3 or
 your own SVG for a form it does not have.
 
-- Page { title, subtitle, controls }   The outer frame. `controls` is a row of filters under the title.
+- Page { title, subtitle, controls, hero }   The outer frame. `controls` is a row of filters under the title. `hero` is the one
+  picture the dashboard is about, at full width and without a card: `hero={<Coast3D ... />}`.
 - Grid { min=320 }   Lays its children out in equal columns at least `min` px wide.
 - Panel { title, subtitle, source, wide }   A card for one chart. `wide` spans the whole grid. `source` is a credit line.
 - Stat { label, value, unit, note, trend }   One headline number. `trend` is an optional array of numbers for a sparkline.
@@ -72,21 +73,76 @@ your own SVG for a form it does not have.
   a column per line: pivot(rows, 'depth', 'name', 'temperature'). Always use this for a depth profile.
 - Scatter { data, x, y, xLabel, yLabel, group, label, trend, height=340 }   One measure against another. `group` is the field that
   colors the points, `label` the field that names one, and `trend` draws a straight fit.
-- Bars { data, x, y, unit, height, horizontal, diverging }   One bar per row. `diverging` colors above and below zero.
+- Bars { data, x, y, unit, height, horizontal, diverging }   One bar per row: x is the name and y the
+  number, also with `horizontal`. `diverging` colors above and below zero.
 - Heatmap { data, x="time", y, value, unit, scale, domain, reverseY, yLabel, height=320 }   For depth over time use
   y="depth" reverseY. scale: "thermal" for temperature, "diverging" for anomalies, "sequential" for the rest.
 - CoastMap { points, cells, lines, unit, scale, domain, height=460, onSelect }   The Washington and Oregon coast, with zoom.
   points=[{ lat, lon, value, label, detail }], cells=[{ lat, lon, value }] for a grid, lines=[{ label, points: [{ lat, lon }] }]
   for tracks. onSelect is called with the point that was clicked.
+- Coast3D { points, cells, sections, unit, cellsUnit, limit, cellsLimit, height=520, onSelect }   The coast and its real sea floor
+  in 3D, to turn and zoom. The strongest opening there is for anything with places. points=[{ lat, lon, value, label }] stand on
+  the sea as columns, up or down from zero. cells=[{ lat, lon, value }] is laid over the sea in blue below zero and red above: for
+  differences from normal only, from one day of a map, averaged to 0.1 degree. sections=[{ label, rows }] hangs a glider's newest
+  crossing in the water, colored by temperature: rows of { time, lat, lon, depth, temperature }, the newest 30 days, each 20 m.
+  `limit` is the value of the tallest column: leave it out and it fits the data. Give what the question is about, not all three.
+  Use it once, as the hero or in a wide Panel.
+- Flint { data, chart, encodings, types, names, properties, interactions, height=340 }   Forms the parts above do not have, mostly
+  the spread of many values. See "Flint" below.
 - Table { rows, columns }   columns=[{ key, label, digits }].
 - Select { label, value, onChange, options }   options=[{ value, label }] or plain strings. Toggle takes the same, as buttons.
 - Note   A sentence on what to be careful about. Every dashboard says how fresh its data is and what a reader could misread.
 - pivot(rows, 'time', 'name', 'anomaly')   Long rows to one row per time with a column per name, for TimeSeries.
 - fmt.number(value, digits), fmt.date(time), fmt.dateTime(time), which ends in "UTC" already, and fmt.ago(time)
-- colors.series (8, in order), colors.above, colors.below, colors.ink, colors.soft, colors.line
+- colors.series (8, in order), colors.above, colors.below, colors.ink, colors.soft, colors.line, colors.panel
 
-What makes it good: one clear title that says what is shown, the headline first, one unit per axis and never two y axes,
-the same color for the same thing everywhere, labels a person reads and not column names, and no decoration.
+## Flint
+Flint (flint-chart) works out scales, sizes and labels from what each column means. You name the chart, the column for each
+channel, and the type of each column:
+
+```jsx
+<Flint chart="Boxplot" data={data.daily} height={340}
+  encodings={{ x: 'month', y: 'temperature' }}
+  types={{ month: 'YearMonth', temperature: { semanticType: 'Temperature', unit: '°C' } }}
+  names={{ month: 'Month', temperature: 'Water temperature' }} />
+```
+
+- chart, with its channels:
+  Spread: "Boxplot" x y color, "Violin Plot" x y, "Ridgeline Plot" x (the number) y (the group), "Histogram" x, "ECDF Plot" x color,
+  "Density Plot" x color, "Strip Plot" x y color, "Marginal Plot" x y color.
+  A year of days: "Calendar Heatmap" x (the day) color. It adds up what falls on one day, so give it exactly one row per day.
+  Compare: "Grouped Bar Chart" x y group, "Stacked Bar Chart" x y color, "Lollipop Chart" x y, "Ranged Dot Plot" x y color,
+  "Slope Chart" x y color, "Bump Chart" x y color, "Radar Chart" x y color.
+  Relate: "Regression" x y color, "Connected Scatter Plot" x y order color. Band: "Range Area Chart" x y y2.
+  Most also take `column` or `row`: one small chart for each value of that column.
+- encodings: a channel is a column name, or { field, sortBy, sortOrder, scheme }.
+- types: "DateTime", "Date", "YearMonth", "Month", "Name", "Category", "Direction", "Temperature", "Number", "Count" or "Percentage". Use
+  "Number" for a measure that must not be added up, such as a wave height or a water level. As an object: { semanticType, unit,
+  divergingMidpoint: 0 } for an anomaly. Always give the unit of a measure here, and not in `names`.
+- properties, only when needed: Ridgeline { colorBy: 'x' } colors by the value; Density { stackMode: 'layered' } when groups are
+  compared, because it stacks them otherwise; Boxplot { showPoints: true } for few values; Regression { regressionMethod }.
+- interactions: a list of 'brush-zoom', 'inspect-index' (a crosshair) or 'legend-toggle'. Hover works without any.
+- Give it the values themselves, not their averages: a box plot of 12 monthly means says nothing. Thin a year of hours to every
+  sixth hour or so, and say so. More than about 20 groups do not fit. Put names on y, where there is room for
+  them, and the number on x. Do not color by what is on an axis already.
+- Times are shown in UTC. It has no usable map here: use CoastMap. For lines over time, depth profiles, depth over time and
+  plain bars use the kit's own parts, which know about gaps and depth.
+- It takes a moment longer to load, so do not use it for what the kit already does.
+
+# What makes it good
+The person should want to show this to a colleague. Do this without being asked:
+- Open with one large picture that answers the question. If the data has places, that is Coast3D as the Page's hero. If not, the
+  strongest chart goes first, in a wide Panel, at least 380 high.
+- Then a row of three or four Stat in Grid min={200}: the numbers that matter most, worked out from the rows. Give each one a
+  `trend` where there is a series behind it, and a `note` that says where and when.
+- Then two to four panels that each say something the others do not, of different forms: change over time, places compared, the
+  spread, the depth. Give each the size it needs: `wide` for time, half for a comparison. Mark what matters with levels and marks.
+- A panel's title says what it shows in a few words. `source` names who measured it, such as "NOAA CO-OPS", never a query.
+- When the person could want another place or measure, add a Select or Toggle in `controls` and let every panel follow it.
+- When they ask for one chart, give that one, large. The rest of this list is for a dashboard.
+- One unit per axis and never two y axes, the same color for the same thing everywhere, and labels a person reads, not column
+  names. The page is dark: for your own SVG use the kit's `colors`, and never a white background or dark text.
+- Nothing is there only for looks: every mark is data.
 """
 
 DATA = """# The data there is today
