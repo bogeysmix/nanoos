@@ -4,7 +4,7 @@ import { coastNow, crossings, earlierThan, overMap, UPPER, warming } from '../an
 import { BOUNDS } from '../coast/geo';
 import { useMapLayers } from '../coast/layers';
 import { BuoyPair } from '../panels/BuoyPair';
-import { Cameras } from '../panels/Cameras';
+import { CameraLinks } from '../panels/CameraLinks';
 import { CoastView } from '../coast/CoastView';
 import { CoastStrip } from '../charts/CoastStrip';
 import { GaugePanel } from '../panels/GaugePanel';
@@ -107,7 +107,7 @@ function Conditions() {
         <Panel id="chaba" title="Surface temperature at the Cha’Ba mooring">
           <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} />}</Loadable>
         </Panel>
-        {cameras.data && cameras.data.cameras.length > 0 && <Panel id="cameras" title="See the beach for yourself"><Cameras cameras={cameras.data.cameras} /></Panel>}
+        {cameras.data && cameras.data.cameras.length > 0 && <Panel id="cameras" title="See the beach live"><CameraLinks cameras={cameras.data.cameras} /></Panel>}
         <Panel id="next" title="What the dashboard will cover">
           <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
         </Panel>

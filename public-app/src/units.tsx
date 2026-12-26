@@ -89,5 +89,6 @@ export const dayAndYear = pacific({ month: 'short', day: 'numeric', year: 'numer
 export const month = pacific({ month: 'short' });
 export const monthAndYear = pacific({ month: 'long', year: 'numeric' });
 export const hour = pacific({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
+export const clock = pacific({ hour: 'numeric', minute: '2-digit' });
 export const between = (from: string, to: string) => `${day(from)} and ${day(to)}`;
 export const dateRange = (from: string, to: string) => `${day(from)} to ${day(to)}`;

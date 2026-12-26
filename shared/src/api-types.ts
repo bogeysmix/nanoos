@@ -56,6 +56,7 @@ export interface Camera {
   lat: number;
   lon: number;
   url: string;
+  stream: string;
   credit: string;
 }
 
