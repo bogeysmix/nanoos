@@ -2,15 +2,14 @@
 .deck { background: linear-gradient(#0c324e, #06182a 34rem); color: #fff; padding-bottom: 2.5rem; --soft: #b4cad8; --rule: #2b506a; }
 .deck :focus-visible { outline-color: #fff; }
 
-.now { position: relative; padding: clamp(1.5rem, 3vw, 2.5rem) var(--gutter) 0; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem clamp(2rem, 4vw, 4rem); align-items: start; }
-.now h1 { font-size: clamp(1.75rem, 3.3vw, 2.85rem); font-weight: 720; line-height: 1.1; letter-spacing: -0.015em; }
-.now-head { display: grid; gap: 0.75rem; }
+.now { padding: clamp(1.1rem, 2vw, 1.6rem) var(--gutter) 0; }
+.now h1 { font-size: clamp(1.5rem, 2.9vw, 2.5rem); font-weight: 720; line-height: 1.1; letter-spacing: -0.015em; }
+.now-head { display: grid; gap: 0.4rem; }
 .now-head p { color: var(--soft); }
-.now-facts { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; gap: 0.7rem; color: var(--soft); font-size: 0.9375rem; line-height: 1.5; }
+.now-facts { list-style: none; margin: 0; padding: 2rem var(--gutter) 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2.5rem; color: var(--soft); font-size: 0.9375rem; line-height: 1.5; }
 .now-facts b { color: #fff; }
-.now .switch { justify-self: end; grid-column: 2; }
-.now .now-head { grid-row: 1 / 3; }
-.now h1 { max-width: 19em; }
+.small-only { display: none; }
+.now h1 { max-width: 32em; text-wrap: balance; }
 .deck-note { padding: 1.5rem var(--gutter) 0; }
 
 /* Where and when. It stays at the top, because everything down the page follows it. */
@@ -40,15 +39,14 @@
 .switch button:focus-visible { outline-offset: -4px; }
 
 /* ---------- What the map and charts show ---------- */
-.measure-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 2rem; min-height: 5.25rem; padding: 0.75rem var(--gutter); }
-.measure-bar p { color: var(--soft); font-size: 0.9375rem; }
-.measure-bar p b { color: #fff; }
+.measure-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem 2rem; min-height: 4.25rem; padding: 0.6rem var(--gutter); }
+.measure-bar .legend { margin-left: auto; }
 .measures { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .measures button { min-height: 44px; padding: 0.5rem 1rem; border: 1px solid #55778f; border-radius: 4px; background: none; color: inherit; cursor: pointer; font: 600 0.9375rem/1.2 var(--display); }
 .measures button:hover { background: rgb(121 200 240 / 0.14); }
 .measures button[aria-pressed='true'] { background: var(--nanoos-navy); border-color: var(--nanoos-navy); color: #fff; }
 .deck .measures button[aria-pressed='true'] { background: #fff; border-color: #fff; color: var(--nanoos-navy); }
-.measures .narrow { display: none; }
+.measures .narrow, .warnings .narrow { display: none; }
 
 /* What the Weather Service warns of. The icon and the words say it, not only the color. */
 .warnings { background: #ffe9b8; color: #2b2107; font-size: 0.9375rem; }
@@ -117,7 +115,11 @@
 .mark[aria-pressed='true'] span { background: #fff; color: var(--nanoos-navy); }
 .mark[aria-pressed='true'] i { width: 16px; height: 16px; }
 .coast-bar { padding: 1rem var(--gutter) 0; display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: center; }
-.controls { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; color: var(--soft); font-size: 0.8125rem; line-height: 1.7; }
+.how { flex: 1 0 100%; font-size: 0.875rem; }
+.how summary { display: inline-block; cursor: pointer; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; padding: 0.3rem 0; }
+.how summary::-webkit-details-marker { display: none; }
+.how summary:hover { color: #fff; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.4rem 1.75rem; color: var(--soft); font-size: 0.8125rem; line-height: 1.7; }
 .controls b { color: #fff; margin-right: 0.3rem; }
 .controls kbd { display: inline-block; min-width: 1.5rem; padding: 0 0.35rem; border: 1px solid #55778f; border-radius: 4px; text-align: center; font: 600 0.75rem/1.35rem var(--body); color: #fff; }
 .with-touch { display: none; }
@@ -191,9 +193,15 @@
 .timeline-note { color: var(--soft); font-size: 0.875rem; }
 
 /* ---------- Panels ---------- */
-.cameras { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; }
-.cameras a { display: block; min-height: 44px; padding: 0.8rem 1rem; background: var(--surface); border-radius: 6px; font-weight: 600; }
-.cameras small { display: block; font-weight: 400; color: var(--ink-soft); }
+.photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.photos a { display: grid; align-content: start; color: var(--ink); text-decoration: none; font-size: 0.9375rem; }
+.photos img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; background: #dfe7ec; margin-bottom: 0.5rem; }
+.photos b { font-weight: 650; }
+.photos a:hover b { text-decoration: underline; }
+.photos small { color: var(--ink-soft); }
+.more { border-top: 1px solid #c3d0d8; scroll-margin-top: calc(var(--stuck) + var(--menu) + 0.5rem); }
+.more + .more { margin-top: -1.25rem; }
+.more-body { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); padding: 0.5rem 0 1rem; }
 .panels { gap: clamp(3rem, 6vw, 5rem); max-width: 78rem; }
 /* What stays at the top: where and when, and under it the place and the parts of the page. */
 :root { --stuck: 64px; --menu: 60px; }
@@ -223,9 +231,6 @@
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .pair figure { margin: 0; background: var(--surface); border-radius: 6px; padding: 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; }
 .pair figcaption p { color: var(--ink-soft); font-size: 0.9375rem; }
-.solo { margin: 0; background: var(--surface); border-radius: 6px; padding: 1.1rem; }
-.solo figure { margin: 0; display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
-.solo figcaption p { color: var(--ink-soft); font-size: 0.9375rem; }
 .week { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .week li { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 4.6rem 3.9rem 5rem; gap: 0.6rem; align-items: center; min-height: 2.35rem; padding: 0.3rem 0; border-top: 1px solid #e3eaee; }
 .week li > :nth-child(n + 3) { text-align: right; }
@@ -279,6 +284,8 @@
   .strip-names span { overflow: hidden; text-overflow: ellipsis; min-width: 0; line-height: 1.4; }
   .coast-stage { height: min(78svh, 36rem); }
   /* The headline, then the coast, then the facts. */
+  .photos { display: flex; overflow-x: auto; scroll-snap-type: x proximity; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); }
+  .photos li { flex: 0 0 72%; scroll-snap-align: start; }
   .deck { display: flex; flex-direction: column; }
   /* Only the periods stay in view: the areas scroll away above them. */
   .where-when:has(.areas) { top: calc(-55px - 1.1rem); }
@@ -287,7 +294,9 @@
   .periods button { flex: 1; padding-inline: 0.2rem; font-size: 0.875rem; background: rgb(255 255 255 / 0.09); }
   .periods .narrow { display: inline; }
   .periods .wide { display: none; }
-  .measure-bar { gap: 0.6rem; min-height: 6.4rem; padding-block: 0.4rem 0.7rem; align-content: start; }
+  .measure-bar { gap: 0.6rem; min-height: 0; padding-block: 0.4rem 0.7rem; }
+  .warnings .narrow { display: inline; }
+  .warnings .wide { display: none; }
   .measures { width: 100%; }
   .measures button { flex: 1 1 auto; padding-inline: 0.45rem; font-size: 0.875rem; }
   .measures .narrow { display: inline; }
@@ -308,10 +317,11 @@
   .timeline-dates label { flex: 1; min-width: 0; display: grid; gap: 0.2rem; }
   .timeline-dates input { width: 100%; min-width: 0; min-height: 44px; }
   .areas a { flex: 1; min-width: 0; padding: 0.5rem 0.25rem; justify-content: center; text-align: center; background: rgb(255 255 255 / 0.09); }
-  .now { display: contents; }
-  .now-head { padding: 1.5rem var(--gutter) 1rem; }
-  .now .switch { order: 3; align-self: flex-start; margin: 1.25rem var(--gutter) 0; }
-  .now-facts { order: 2; margin: 0; padding: 1.75rem var(--gutter) 0; }
+  .now { padding-top: 1rem; }
+  .now-head p, .measure-bar .switch { display: none; }
+  .small-only { display: revert; }
+  .units-below { order: 3; padding: 1.25rem var(--gutter) 0; }
+  .now-facts { order: 2; }
   .mark small { display: none; }
   .readout { font-size: 0.75rem; }
   .pair figure { padding: 0.9rem 0.6rem; }

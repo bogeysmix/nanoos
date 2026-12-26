@@ -320,15 +320,18 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
       {!failed && (
         <div className="coast-bar">
           <p className="coast-more" ref={hidden} />
-          <div className="controls" id="coast-keys">
-            <p className="with-mouse"><b>Move</b> Drag, or {ARROWS}</p>
-            <p className="with-mouse"><b>Turn</b> Right-drag, <kbd>Shift</kbd> and drag, or <kbd>Shift</kbd> {ARROWS}</p>
-            <p className="with-mouse"><b>Zoom</b> Pinch, <kbd>Ctrl</kbd> and scroll, or <kbd>+</kbd> <kbd>−</kbd></p>
-            <p className="with-mouse"><b>Views</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></p>
-            <p className="with-mouse">Click the map before using keys.</p>
-            <p className="with-touch"><b>Move and zoom</b> Two fingers</p>
-            <p className="with-touch"><b>Turn</b> One finger, sideways</p>
-          </div>
+          <details className="how">
+            <summary>How to move the map</summary>
+            <div className="controls" id="coast-keys">
+              <p className="with-mouse"><b>Move</b> Drag, or {ARROWS}</p>
+              <p className="with-mouse"><b>Turn</b> Right-drag, <kbd>Shift</kbd> and drag, or <kbd>Shift</kbd> {ARROWS}</p>
+              <p className="with-mouse"><b>Zoom</b> Pinch, <kbd>Ctrl</kbd> and scroll, or <kbd>+</kbd> <kbd>−</kbd></p>
+              <p className="with-mouse"><b>Views</b> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></p>
+              <p className="with-mouse">Click the map before using keys.</p>
+              <p className="with-touch"><b>Move and zoom</b> Two fingers</p>
+              <p className="with-touch"><b>Turn</b> One finger, sideways</p>
+            </div>
+          </details>
           <div className="switch" role="group" aria-label="View">
             {VIEWS.map(({ id, label }) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => look(id)}>{label}</button>

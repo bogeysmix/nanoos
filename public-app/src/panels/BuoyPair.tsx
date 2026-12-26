@@ -1,5 +1,6 @@
 import type { Buoy } from '@nanoos/shared';
 import { average, daily, DAY, highest, timeAt } from '../analysis';
+import { More } from '../More';
 import { LineChart } from '../charts/LineChart';
 import { dateMarks, day, dayAndYear, hour, useUnits } from '../units';
 import type { Spot } from '../place';
@@ -35,18 +36,19 @@ export function BuoyPair({ buoys, buoy, when, live, place }: { buoys: Buoy[]; bu
             <span>{when[0]!.toUpperCase() + when.slice(1)}{peak && `, reached on ${day(peak.at)}`}.</span></>}
         </p>
       </div>
-      <div className="pair">
-        <figure>
-          <figcaption><h4>Wave height</h4><p>The average of the highest third of waves. Single waves can be about twice as high.</p></figcaption>
-          {chart(buoy.waveHeight, byDay ? buoy.waveHeightMax : null, 'Wave height', '#006a94', units.waveTicks, units.formatWave, units.formatWave, [0])}
-        </figure>
-        <figure>
+      <figure className="alone">
+        <figcaption><h4>Wave height</h4><p>The average of the highest third of waves. Single waves can be about twice as high.</p></figcaption>
+        {chart(buoy.waveHeight, byDay ? buoy.waveHeightMax : null, 'Wave height', '#006a94', units.waveTicks, units.formatWave, units.formatWave, [0])}
+      </figure>
+      <More label={`Water temperature, all ${buoys.length} buoys, and where this comes from`}>
+        <figure className="alone">
           <figcaption><h4>Water temperature</h4><p>Measured at the surface, by the buoy itself.</p></figcaption>
           {chart(buoy.temperature, null, 'Water temperature', '#a62c47', units.ticksAcross(Math.min(...warm), Math.max(...warm)), units.formatTemperature, (v) => `${Math.round(units.temperature(v) * 10) / 10} ${units.temperatureUnit}`, [])}
         </figure>
-      </div>
-      <details>
-        <summary>All {buoys.length} buoys as a table</summary>
+        <p className="source">
+          <b>Newest reading {dayAndYear(buoy.newestDataAt)}.</b> {NDBC.test(buoy.id) ? <a href={`https://www.ndbc.noaa.gov/station_page.php?station=${buoy.id}`}>Buoy {buoy.id}</a> : buoy.name}, from
+          NOAA’s National Data Buoy Center and the Coastal Data Information Program, hourly averages, collected every 20 minutes.
+        </p>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Buoy</th><th>Newest reading</th><th>Waves then</th><th>Water then</th><th>Highest waves {when}</th></tr></thead>
@@ -66,11 +68,7 @@ export function BuoyPair({ buoys, buoy, when, live, place }: { buoys: Buoy[]; bu
             </tbody>
           </table>
         </div>
-      </details>
-      <p className="source">
-        <b>Newest reading {dayAndYear(buoy.newestDataAt)}.</b> {NDBC.test(buoy.id) ? <a href={`https://www.ndbc.noaa.gov/station_page.php?station=${buoy.id}`}>Buoy {buoy.id}</a> : buoy.name}, from
-        NOAA’s National Data Buoy Center and the Coastal Data Information Program, hourly averages, collected every 20 minutes.
-      </p>
+      </More>
     </>
   );
 }
