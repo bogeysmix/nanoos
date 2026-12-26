@@ -120,10 +120,10 @@ function Open({ first, models, onChanged }: { first: WorkspaceView; models: Mode
     seen.current = version;
   }, [version]);
 
-  // On a phone, start past the menu, so that the box to ask in is on the screen.
+  // On a phone, either way round, start past the menu, so that the box to ask in is on the screen.
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (matchMedia('(max-width: 760px)').matches) top.current?.closest('.ws')?.scrollIntoView();
+    if (matchMedia('(max-width: 760px), (max-height: 500px)').matches) top.current?.closest('.ws')?.scrollIntoView();
   }, []);
 
   return (

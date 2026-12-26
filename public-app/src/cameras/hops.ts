@@ -1,6 +1,6 @@
 // Going from camera to camera along the coast.
 import type { Camera } from '@nanoos/shared';
-import { kilometres } from './nearby';
+import { kilometres } from './nearby.ts';
 
 export const STATES: Record<string, string> = { WA: 'Washington', OR: 'Oregon', CA: 'California' };
 

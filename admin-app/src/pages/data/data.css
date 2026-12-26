@@ -81,6 +81,13 @@
 .map-scale { height: 12px; border-radius: 3px; }
 .map-ends { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--ink-soft); }
 
+@media (pointer: coarse) {
+  .data-tabs a { min-height: 44px; display: flex; align-items: center; }
+  .files th button, .files-name a, .trail :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; }
+  .files-name svg { margin-top: 0; }
+  .trail li { display: flex; align-items: center; }
+  .inside-list button { min-height: 44px; }
+}
 @media (max-width: 760px) {
   .inv-row { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 1rem; }
   .inv-when { grid-column: 1 / -1; grid-row: 2; }

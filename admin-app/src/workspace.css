@@ -131,6 +131,11 @@ summary.ws-heading { cursor: pointer; margin-bottom: 1rem; }
 .card { min-width: 0; }
 .card > * { min-width: 0; }
 
+@media (max-width: 1200px) and (min-width: 761px) and (min-height: 501px) {
+  /* The menu lies above it (shared/src/styles.css), and the workspace has the rest of the window. */
+  .console:has(.ws) { height: 100dvh; grid-template-rows: auto minmax(0, 1fr); }
+  .console .ws { height: auto; min-height: 0; }
+}
 @media (max-width: 1000px) {
   .ws-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .ws-sides { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -139,6 +144,15 @@ summary.ws-heading { cursor: pointer; margin-bottom: 1rem; }
   .ws-open[data-side='chat'] .ws-board, .ws-open[data-side='dashboard'] .ws-chat { display: none; }
   .ws-chat { border-left: 0; }
   .ws-hint .ws-ideas { display: grid; }
+}
+@media (pointer: coarse) {
+  .ws-link, .ws-all, .share-open, .ws-tabs-row a, .ws-work > summary { min-height: 44px; }
+  .ws-tabs-row a, .ws-all { display: flex; align-items: center; }
+  .ws-link { padding-inline: 0.25rem; }
+  .ws-work > summary { padding-block: 0.7rem; }
+  .ws-step summary { padding-block: 0.6rem; }
+  .ws select { min-height: 44px; }
+  .ws-about button { width: 44px; height: 44px; }
 }
 @media (max-width: 760px) {
   .ws-overview input { order: 1; width: 100%; }
@@ -150,3 +164,19 @@ summary.ws-heading { cursor: pointer; margin-bottom: 1rem; }
   .ws-bar h2 { flex: 1 1 100%; }
   .ws-bar-tools { margin-left: 0; }
 }
+/* A phone held sideways: the workspace has the whole window, and the box to ask in is one row. */
+@media (max-height: 500px) and (max-width: 1000px) {
+  .ws { height: 100dvh; }
+  .ws-overview { height: auto; }
+  .ws-tabs { padding-block: 0.1rem; }
+  .ws-sides button { min-height: 44px; padding-block: 0.4rem; }
+  .ws-bar { padding-block: 0.1rem; }
+  .ws-bar h2 { flex: 0 1 auto; }
+  .ws-bar-tools { margin-left: auto; }
+  .ws-composer { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0.5rem; align-items: end; }
+  .ws-composer > :is(.ws-about, .ws-pick) { grid-column: 1 / -1; }
+  .ws-composer textarea { min-height: 44px; padding-block: 0.55rem; }
+  .ws-composer > div select { max-width: 9rem; }
+}
+/* Clear of the camera at the side of a phone. */
+.ws-tabs, .ws-bar, .ws-composer, .ws-talk { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
