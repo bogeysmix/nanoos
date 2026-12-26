@@ -2901,6 +2901,121 @@
         "title": "CatalogEntry",
         "type": "object"
       },
+      "CoastalWarning": {
+        "description": "`lat` and `lon` are the middle of its first zone, and null if its zones could not be looked up.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "areas": {
+            "title": "Areas",
+            "type": "string"
+          },
+          "issuedAt": {
+            "title": "Issuedat",
+            "type": "string"
+          },
+          "startsAt": {
+            "title": "Startsat",
+            "type": "string"
+          },
+          "endsAt": {
+            "title": "Endsat",
+            "type": "string"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "office": {
+            "title": "Office",
+            "type": "string"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/WarningZone"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "headline",
+          "severity",
+          "areas",
+          "issuedAt",
+          "startsAt",
+          "endsAt",
+          "newestDataAt",
+          "lat",
+          "lon",
+          "description",
+          "instruction",
+          "office",
+          "zones"
+        ],
+        "title": "CoastalWarning",
+        "type": "object"
+      },
       "Comparison": {
         "description": "Two photos from one camera that an admin has put on the public site.",
         "properties": {
@@ -3298,6 +3413,266 @@
         "title": "FileLink",
         "type": "object"
       },
+      "FloodDay": {
+        "description": "`level` is the highest reached, and `height` the day's highest water, metres above mean sea level.",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "minor",
+              "moderate",
+              "major"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "level",
+          "height"
+        ],
+        "title": "FloodDay",
+        "type": "object"
+      },
+      "FloodGauge": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "firstDataAt": {
+            "title": "Firstdataat",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/FloodLatest"
+          },
+          "levels": {
+            "$ref": "#/components/schemas/FloodLevels"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/FloodYear"
+            },
+            "title": "Years",
+            "type": "array"
+          },
+          "floods": {
+            "items": {
+              "$ref": "#/components/schemas/FloodDay"
+            },
+            "title": "Floods",
+            "type": "array"
+          },
+          "outlook": {
+            "items": {
+              "$ref": "#/components/schemas/FloodOutlook"
+            },
+            "title": "Outlook",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "state",
+          "firstDataAt",
+          "latest",
+          "levels",
+          "years",
+          "floods",
+          "outlook"
+        ],
+        "title": "FloodGauge",
+        "type": "object"
+      },
+      "FloodLatest": {
+        "properties": {
+          "daysThisYear": {
+            "title": "Daysthisyear",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "daysThisYear"
+        ],
+        "title": "FloodLatest",
+        "type": "object"
+      },
+      "FloodLevels": {
+        "description": "Metres above mean sea level, as in the tide gauge panel.",
+        "properties": {
+          "minor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minor"
+          },
+          "moderate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moderate"
+          },
+          "major": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Major"
+          }
+        },
+        "required": [
+          "minor",
+          "moderate",
+          "major"
+        ],
+        "title": "FloodLevels",
+        "type": "object"
+      },
+      "FloodOutlook": {
+        "description": "Minor flood days NOAA expects from May of `year` to the next April.",
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "required": [
+          "year",
+          "low",
+          "high"
+        ],
+        "title": "FloodOutlook",
+        "type": "object"
+      },
+      "FloodPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FloodGauge"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "FloodPanel",
+        "type": "object"
+      },
+      "FloodYear": {
+        "description": "Days that reached each level. A moderate day is also a minor one.",
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "minor": {
+            "title": "Minor",
+            "type": "integer"
+          },
+          "moderate": {
+            "title": "Moderate",
+            "type": "integer"
+          },
+          "major": {
+            "title": "Major",
+            "type": "integer"
+          },
+          "daysMeasured": {
+            "title": "Daysmeasured",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "minor",
+          "moderate",
+          "major",
+          "daysMeasured"
+        ],
+        "title": "FloodYear",
+        "type": "object"
+      },
       "FolderEntry": {
         "properties": {
           "name": {
@@ -3346,6 +3721,175 @@
           "modified"
         ],
         "title": "FolderEntry",
+        "type": "object"
+      },
+      "ForecastLatest": {
+        "properties": {
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "windHigh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windhigh"
+          },
+          "rainChance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rainchance"
+          }
+        },
+        "required": [
+          "temperature",
+          "windHigh",
+          "rainChance"
+        ],
+        "title": "ForecastLatest",
+        "type": "object"
+      },
+      "ForecastPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceForecast"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "ForecastPanel",
+        "type": "object"
+      },
+      "ForecastPeriod": {
+        "description": "Half a day. Degrees C, metres a second and percent.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "startAt": {
+            "title": "Startat",
+            "type": "string"
+          },
+          "endAt": {
+            "title": "Endat",
+            "type": "string"
+          },
+          "daytime": {
+            "title": "Daytime",
+            "type": "boolean"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "windLow": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windlow"
+          },
+          "windHigh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windhigh"
+          },
+          "windFrom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windfrom"
+          },
+          "rainChance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rainchance"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "startAt",
+          "endAt",
+          "daytime",
+          "temperature",
+          "windLow",
+          "windHigh",
+          "windFrom",
+          "rainChance",
+          "summary",
+          "detail"
+        ],
+        "title": "ForecastPeriod",
         "type": "object"
       },
       "GliderColumn": {
@@ -4731,6 +5275,66 @@
         "title": "PictureOf",
         "type": "object"
       },
+      "PlaceForecast": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "issuedAt": {
+            "title": "Issuedat",
+            "type": "string"
+          },
+          "firstDataAt": {
+            "title": "Firstdataat",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/ForecastLatest"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastPeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "state",
+          "issuedAt",
+          "firstDataAt",
+          "latest",
+          "periods"
+        ],
+        "title": "PlaceForecast",
+        "type": "object"
+      },
       "QueryResult": {
         "properties": {
           "columns": {
@@ -4891,6 +5495,135 @@
           "readings"
         ],
         "title": "ReadingList",
+        "type": "object"
+      },
+      "SeaLatest": {
+        "properties": {
+          "temperature": {
+            "title": "Temperature",
+            "type": "number"
+          },
+          "anomaly": {
+            "title": "Anomaly",
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperature",
+          "anomaly"
+        ],
+        "title": "SeaLatest",
+        "type": "object"
+      },
+      "SeaMonth": {
+        "description": "Degrees C. `days` is how many daily maps went into the month, which is all of them only when it is over.",
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "temperature": {
+            "title": "Temperature",
+            "type": "number"
+          },
+          "anomaly": {
+            "title": "Anomaly",
+            "type": "number"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "temperature",
+          "anomaly",
+          "days"
+        ],
+        "title": "SeaMonth",
+        "type": "object"
+      },
+      "SeaPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeaStretch"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "SeaPanel",
+        "type": "object"
+      },
+      "SeaStretch": {
+        "description": "The sea within about 120 km of the shore, between the latitudes `south` and `north`.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "south": {
+            "title": "South",
+            "type": "number"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/SeaLatest"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/SeaMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "south",
+          "north",
+          "latest",
+          "months"
+        ],
+        "title": "SeaStretch",
         "type": "object"
       },
       "Section": {
@@ -5708,6 +6441,525 @@
           "status"
         ],
         "title": "UserPatch",
+        "type": "object"
+      },
+      "WarningPanel": {
+        "description": "The most severe first. `generatedAt` is when the service was last asked: if that is long ago, do not say that\nnothing is in force.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CoastalWarning"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "WarningPanel",
+        "type": "object"
+      },
+      "WarningZone": {
+        "description": "A forecast zone: its middle and its edges.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "west": {
+            "title": "West",
+            "type": "number"
+          },
+          "south": {
+            "title": "South",
+            "type": "number"
+          },
+          "east": {
+            "title": "East",
+            "type": "number"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "west",
+          "south",
+          "east",
+          "north"
+        ],
+        "title": "WarningZone",
+        "type": "object"
+      },
+      "WaveForecast": {
+        "description": "Lists hold one value per hour from `startAt`, 16 days ahead: metres, seconds, and degrees the waves come from.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "issuedAt": {
+            "title": "Issuedat",
+            "type": "string"
+          },
+          "firstDataAt": {
+            "title": "Firstdataat",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/WaveForecastLatest"
+          },
+          "startAt": {
+            "title": "Startat",
+            "type": "string"
+          },
+          "stepHours": {
+            "title": "Stephours",
+            "type": "integer"
+          },
+          "waveHeight": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Waveheight",
+            "type": "array"
+          },
+          "wavePeriod": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Waveperiod",
+            "type": "array"
+          },
+          "waveDirection": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wavedirection",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "state",
+          "issuedAt",
+          "firstDataAt",
+          "latest",
+          "startAt",
+          "stepHours",
+          "waveHeight",
+          "wavePeriod",
+          "waveDirection"
+        ],
+        "title": "WaveForecast",
+        "type": "object"
+      },
+      "WaveForecastLatest": {
+        "properties": {
+          "waveHeight": {
+            "title": "Waveheight",
+            "type": "number"
+          },
+          "wavePeriod": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waveperiod"
+          },
+          "waveDirection": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wavedirection"
+          }
+        },
+        "required": [
+          "waveHeight",
+          "wavePeriod",
+          "waveDirection"
+        ],
+        "title": "WaveForecastLatest",
+        "type": "object"
+      },
+      "WaveForecastPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WaveForecast"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "WaveForecastPanel",
+        "type": "object"
+      },
+      "WeatherLatest": {
+        "description": "Null where the station has no such instrument, or it has been silent for hours.",
+        "properties": {
+          "windSpeed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windspeed"
+          },
+          "windGust": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windgust"
+          },
+          "windDirection": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winddirection"
+          },
+          "airTemperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Airtemperature"
+          },
+          "pressure": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressure"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility"
+          }
+        },
+        "required": [
+          "windSpeed",
+          "windGust",
+          "windDirection",
+          "airTemperature",
+          "pressure",
+          "visibility"
+        ],
+        "title": "WeatherLatest",
+        "type": "object"
+      },
+      "WeatherPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherStation"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "WeatherPanel",
+        "type": "object"
+      },
+      "WeatherStation": {
+        "description": "Metres a second, degrees the wind comes from, degrees C, hPa, and kilometres up to 16.1 (\"10 miles or more\").\n\nLists hold one value per `stepHours` from `startAt`, null for a gap or no instrument: means, a vector mean for the\ndirection, and the strongest gust. With steps of 24 hours, `windGustMax` holds each day's strongest.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/WeatherLatest"
+          },
+          "startAt": {
+            "title": "Startat",
+            "type": "string"
+          },
+          "stepHours": {
+            "default": 1,
+            "title": "Stephours",
+            "type": "integer"
+          },
+          "windSpeed": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Windspeed",
+            "type": "array"
+          },
+          "windGust": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Windgust",
+            "type": "array"
+          },
+          "windDirection": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Winddirection",
+            "type": "array"
+          },
+          "airTemperature": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Airtemperature",
+            "type": "array"
+          },
+          "pressure": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pressure",
+            "type": "array"
+          },
+          "visibility": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Visibility",
+            "type": "array"
+          },
+          "windGustMax": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Windgustmax"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "state",
+          "latest",
+          "startAt",
+          "windSpeed",
+          "windGust",
+          "windDirection",
+          "airTemperature",
+          "pressure",
+          "visibility"
+        ],
+        "title": "WeatherStation",
         "type": "object"
       },
       "WebcoosToken": {

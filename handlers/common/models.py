@@ -1023,6 +1023,7 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               FeatureRequest, FeatureRequestList, NewFeatureRequest,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
+              FloodPanel, WaveForecastPanel, SeaPanel, WeatherPanel, ForecastPanel, WarningPanel,
               MapLayerList, MapField, CameraList, CameraMonths, MonthOfPhotos, ComparisonList, NewComparison, CameraDesk,
               CameraPatch, WebcoosToken, PhotosToHide, MonthForAdmins, Catalog, IngestRun, IngestRunList,
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,

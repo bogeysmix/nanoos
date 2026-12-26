@@ -112,6 +112,25 @@ export interface CatalogEntry {
   newestDataAt: string | null;
 }
 
+/** `lat` and `lon` are the middle of its first zone, and null if its zones could not be looked up. */
+export interface CoastalWarning {
+  id: string;
+  name: string;
+  headline: string;
+  severity: string;
+  areas: string;
+  issuedAt: string;
+  startsAt: string;
+  endsAt: string;
+  newestDataAt: string;
+  lat: number | null;
+  lon: number | null;
+  description: string | null;
+  instruction: string | null;
+  office: string;
+  zones: WarningZone[];
+}
+
 /** Two photos from one camera that an admin has put on the public site. */
 export interface Comparison {
   id: string;
@@ -201,6 +220,61 @@ export interface FileLink {
   url: string;
 }
 
+/** `level` is the highest reached, and `height` the day's highest water, metres above mean sea level. */
+export interface FloodDay {
+  date: string;
+  level: "minor" | "moderate" | "major";
+  height: number;
+}
+
+export interface FloodGauge {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  state: string;
+  firstDataAt: string;
+  latest: FloodLatest;
+  levels: FloodLevels;
+  years: FloodYear[];
+  floods: FloodDay[];
+  outlook: FloodOutlook[];
+}
+
+export interface FloodLatest {
+  daysThisYear: number;
+}
+
+/** Metres above mean sea level, as in the tide gauge panel. */
+export interface FloodLevels {
+  minor: number | null;
+  moderate: number | null;
+  major: number | null;
+}
+
+/** Minor flood days NOAA expects from May of `year` to the next April. */
+export interface FloodOutlook {
+  year: number;
+  low: number | null;
+  high: number | null;
+}
+
+export interface FloodPanel {
+  id: string;
+  generatedAt: string;
+  items: FloodGauge[];
+}
+
+/** Days that reached each level. A moderate day is also a minor one. */
+export interface FloodYear {
+  year: number;
+  minor: number;
+  moderate: number;
+  major: number;
+  daysMeasured: number;
+}
+
 export interface FolderEntry {
   name: string;
   key: string;
@@ -209,6 +283,33 @@ export interface FolderEntry {
   files: number;
   bytes: number;
   modified: string;
+}
+
+export interface ForecastLatest {
+  temperature: number | null;
+  windHigh: number | null;
+  rainChance: number | null;
+}
+
+export interface ForecastPanel {
+  id: string;
+  generatedAt: string;
+  items: PlaceForecast[];
+}
+
+/** Half a day. Degrees C, metres a second and percent. */
+export interface ForecastPeriod {
+  name: string;
+  startAt: string;
+  endAt: string;
+  daytime: boolean;
+  temperature: number | null;
+  windLow: number | null;
+  windHigh: number | null;
+  windFrom: string | null;
+  rainChance: number | null;
+  summary: string;
+  detail: string;
 }
 
 /** Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step. */
@@ -485,6 +586,19 @@ export interface PictureOf {
   picture: string;
 }
 
+export interface PlaceForecast {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  state: string;
+  issuedAt: string;
+  firstDataAt: string;
+  latest: ForecastLatest;
+  periods: ForecastPeriod[];
+}
+
 export interface QueryResult {
   columns?: string[];
   rows?: unknown[][];
@@ -514,6 +628,38 @@ export interface Reading {
 
 export interface ReadingList {
   readings: Reading[];
+}
+
+export interface SeaLatest {
+  temperature: number;
+  anomaly: number;
+}
+
+/** Degrees C. `days` is how many daily maps went into the month, which is all of them only when it is over. */
+export interface SeaMonth {
+  month: string;
+  temperature: number;
+  anomaly: number;
+  days: number;
+}
+
+export interface SeaPanel {
+  id: string;
+  generatedAt: string;
+  items: SeaStretch[];
+}
+
+/** The sea within about 120 km of the shore, between the latitudes `south` and `north`. */
+export interface SeaStretch {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  south: number;
+  north: number;
+  latest: SeaLatest;
+  months: SeaMonth[];
 }
 
 /** One part of the dashboard (handlers/sections.py). */
@@ -662,6 +808,91 @@ export interface UserList {
 
 export interface UserPatch {
   status: "active" | "disabled";
+}
+
+/** The most severe first. `generatedAt` is when the service was last asked: if that is long ago, do not say that */
+export interface WarningPanel {
+  id: string;
+  generatedAt: string;
+  items: CoastalWarning[];
+}
+
+/** A forecast zone: its middle and its edges. */
+export interface WarningZone {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+/** Lists hold one value per hour from `startAt`, 16 days ahead: metres, seconds, and degrees the waves come from. */
+export interface WaveForecast {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  state: string;
+  issuedAt: string;
+  firstDataAt: string;
+  latest: WaveForecastLatest;
+  startAt: string;
+  stepHours: number;
+  waveHeight: (number | null)[];
+  wavePeriod: (number | null)[];
+  waveDirection: (number | null)[];
+}
+
+export interface WaveForecastLatest {
+  waveHeight: number;
+  wavePeriod: number | null;
+  waveDirection: number | null;
+}
+
+export interface WaveForecastPanel {
+  id: string;
+  generatedAt: string;
+  items: WaveForecast[];
+}
+
+/** Null where the station has no such instrument, or it has been silent for hours. */
+export interface WeatherLatest {
+  windSpeed: number | null;
+  windGust: number | null;
+  windDirection: number | null;
+  airTemperature: number | null;
+  pressure: number | null;
+  visibility: number | null;
+}
+
+export interface WeatherPanel {
+  id: string;
+  generatedAt: string;
+  items: WeatherStation[];
+}
+
+/** Metres a second, degrees the wind comes from, degrees C, hPa, and kilometres up to 16.1 ("10 miles or more"). */
+export interface WeatherStation {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  state: string;
+  latest: WeatherLatest;
+  startAt: string;
+  stepHours?: number;
+  windSpeed: (number | null)[];
+  windGust: (number | null)[];
+  windDirection: (number | null)[];
+  airTemperature: (number | null)[];
+  pressure: (number | null)[];
+  visibility: (number | null)[];
+  windGustMax?: (number | null)[] | null;
 }
 
 export interface WebcoosToken {
