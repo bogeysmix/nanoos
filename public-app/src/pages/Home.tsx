@@ -1,23 +1,29 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useParams } from 'react-router';
-import { Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel } from '@nanoos/shared';
+import { NavLink, useLocation, useParams, useSearchParams } from 'react-router';
+import { api, Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type Catalog, type ForecastPanel, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel, type WarningPanel, type WeatherPanel as Weather } from '@nanoos/shared';
 import { coastNow, coastOver, crossings, earlierThan, DAY, indexAt, middle, overMap, peakAlong, timeAt, UPPER, warming, type Standing } from '../analysis';
 import { AREAS, inside, offered, type Area, type Box } from '../coast/areas';
 import { dateFor, mapPath, useMapLayers } from '../coast/layers';
 import { BuoyPair } from '../panels/BuoyPair';
 import { CameraLinks } from '../panels/CameraLinks';
 import { CoastView } from '../coast/CoastView';
+import { MeasureBar } from '../coast/MeasureBar';
+import { levelColor } from '../colors';
 import { CoastStrip } from '../charts/CoastStrip';
 import { Timeline } from '../charts/Timeline';
 import { comparedTo, dayNumber, gliderPaths, lengthOf, mooringPath, noonOf, panelPath, past, PRESETS, presetsFor, sameSeason, type Period } from '../period';
-import { once, useForPeriod, usePeriod } from '../usePeriod';
+import { once, useEvery, useForPeriod, usePeriod } from '../usePeriod';
 import { GaugePanel } from '../panels/GaugePanel';
 import { GliderLines, type LineChoice } from '../panels/GliderLines';
 import { MooringYear } from '../panels/MooringYear';
+import { Warnings } from '../panels/Warnings';
+import { WeatherPanel } from '../panels/WeatherPanel';
+import { along, clockOf, MEASURES, measures, nearest, readingsAt, reporting, spread, strongest, type Measure } from '../weather';
 import { NotFound } from './NotFound';
 import { between, dateRange, day, hour, inWords, UnitsProvider, UnitsSwitch, useUnits } from '../units';
 import '../home.css';
 
+const ROWS = 14; // of weather stations in the strip
 const LONGEST = PRESETS.at(-1)!.days;
 
 /** Conditions along one area of the coast. Moving to another keeps the page, and the 3D coast flies there. */
@@ -42,6 +48,12 @@ function Conditions({ area }: { area: Area }) {
   const buoys = useForPeriod(period, (p) => once<BuoyPanel>(panelPath('buoys', p)));
   const water = useForPeriod(period, (p) => Promise.all(gliderPaths(p).map((path) => once<GliderPanel>(path))).then(joined));
   const chaba = useForPeriod(period, (p) => once<MooringPanel>(mooringPath(p)));
+  // The weather is refreshed while the page is open. An API without any leaves out everything about it.
+  const hasWeather = !!catalog.data?.datasets.find((d) => d.id === 'weather')?.firstDataAt;
+  const turn = useEvery(10);
+  const weather = useForPeriod(period, (p) => (!hasWeather ? Promise.resolve(null) : (turn ? api.get<Weather> : once<Weather>)(panelPath('weather', p))), `${hasWeather} ${period.to === today && turn}`);
+  const forecast = useNow<ForecastPanel>('/public/panels/weather-forecast', hasWeather, turn);
+  const warnings = useNow<WarningPanel>('/public/panels/warnings', hasWeather, turn);
   const cameras = useFetch<CameraList>('/public/cameras');
   const sections = useFetch<Sections>('/public/sections');
   const layers = useMapLayers();
@@ -57,21 +69,56 @@ function Conditions({ area }: { area: Area }) {
   const areas = useMemo(() => offered(newest.data?.items ?? []), [newest.data]);
   const gauges = useMemo(() => (tides.data?.items ?? []).filter((g) => inside(area, g)), [tides.data, area]);
   const buoysHere = useMemo(() => (buoys.data?.items ?? []).filter((b) => inside(area, b)), [buoys.data, area]);
-  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => c.kind === 'beach' && inside(area, c)), [cameras.data, area]);
+  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => inside(area, c)), [cameras.data, area]);
+  const beachesHere = useMemo(() => camerasHere.filter((c) => c.kind === 'beach'), [camerasHere]); // the map marks the buoys themselves
   const mooring = chaba.data?.items.find((m) => inside(area, m));
   const now = useMemo(() => coastNow((newest.data?.items ?? []).filter((g) => inside(area, g)), Date.now()), [newest.data, area]);
   const over = useMemo(() => coastOver(gauges), [gauges]);
   const peak = useMemo(() => peakAlong(gauges), [gauges]);
 
+  const stations = useMemo(() => (weather.data?.items ?? []).filter((s) => inside(area, s)), [weather.data, area]);
+  const [params, setParams] = useSearchParams();
+  const measure = stations.length ? MEASURES.find((m) => m.id === params.get('show')) ?? null : null;
+  const setMeasure = (to: Measure | null) => setParams((before) => {
+    const next = new URLSearchParams(before);
+    if (to) next.set('show', to.id);
+    else next.delete('show');
+    return next;
+  }, { preventScrollReset: true, replace: true });
+
   // The slider keeps its moment when the period changes around it, and goes to the end when it falls outside.
   const [moment, setMoment] = useState<number | null>(null);
-  const last = Math.max(lastHour(gauges), 0);
-  const asked = moment !== null && gauges[0] ? indexAt(gauges[0], moment) : -1;
-  const hourIndex = asked >= 0 && asked <= last ? asked : last;
-  const setHour = useCallback((i: number) => { if (gauges[0]) setMoment(timeAt(gauges[0], i)); }, [gauges]);
+  // The weather is hours newer than the gauges, so it brings its own clock.
+  const measured = useMemo(() => (measure ? stations.filter((s) => measures(s, measure.key)) : []), [stations, measure]);
+  const clock = useMemo(() => (measure ? clockOf(measured) : undefined) ?? gauges[0], [measured, measure, gauges]);
+  const lists = useMemo(() => (measure && measured.length ? measured.map((s) => along(clockOf(measured)!, s, measure.key)) : gauges.map((g) => g.anomaly)), [measured, measure, gauges]);
+  const last = Math.max(lastHour(lists), 0);
+  const asked = moment !== null && clock ? indexAt(clock, moment) : -1;
+  const step = asked >= 0 && asked <= last ? asked : last;
+  const setStep = useCallback((i: number) => { if (clock) setMoment(timeAt(clock, i)); }, [clock]);
+  const time = clock ? timeAt(clock, step) : Date.now();
+  const hourIndex = useMemo(() => {
+    const newestHour = Math.max(lastHour(gauges.map((g) => g.anomaly)), 0);
+    return gauges[0] ? Math.min(Math.max(indexAt(gauges[0], time), 0), newestHour) : 0;
+  }, [gauges, time]);
   const [gaugeChosen, setGauge] = useState<string | null>(null);
   const highestNow = gauges.reduce<typeof gauges[number] | undefined>((a, b) => ((b.latest.anomaly ?? -9) > (a?.latest.anomaly ?? -9) ? b : a), undefined);
   const gauge = gauges.find((g) => g.id === gaugeChosen) ?? highestNow;
+
+  const readings = useMemo(() => (measure ? readingsAt(measured, measure.key, time) : []), [measured, measure, time]);
+  const [stationChosen, setStation] = useState<string | null>(null);
+  const windiest = useMemo(() => strongest(stations, Date.now()), [stations]);
+  // The charts open on the station with the most to say: the windiest one, or the most notable of those that measure it.
+  const shownMeasure = measure ?? MEASURES[0]!;
+  // One chosen for its wind may measure no visibility: then the nearest that does.
+  const wanted = stations.find((s) => s.id === stationChosen);
+  const station = (wanted && (measures(wanted, shownMeasure.key) ? wanted : nearest(stations.filter((s) => measures(s, shownMeasure.key)), wanted))) ?? (shownMeasure.key === 'windSpeed' ? windiest?.station : undefined)
+    ?? stations.filter((s) => s.latest[shownMeasure.key] !== null && reporting(s, Date.now())).sort((a, b) => shownMeasure.notable(b.latest[shownMeasure.key]!) - shownMeasure.notable(a.latest[shownMeasure.key]!))[0]
+    ?? stations.find((s) => measures(s, shownMeasure.key)) ?? stations[0];
+  const rows = useMemo(() => (measure && measured.length
+    ? spread(measured, measure.key, ROWS, station?.id).map((s) => ({ id: s.id, name: s.name, values: along(clockOf(measured)!, s, measure.key) }))
+    : [...gauges].reverse().map((g) => ({ id: g.id, name: g.name, values: g.anomaly }))), [measured, measure, gauges, station?.id]); // the API lists gauges south to north
+  const weatherLive = weather.period.to === today;
 
   const against = useMemo(() => (water.period.preset === PRESETS[0]!.id ? undefined : (at: number) => comparedTo(water.period, at)), [water.period]);
   const lines = useMemo(() => (water.data?.items ?? []).filter((line) => line.columns.some((c) => c.lat !== null && c.lon !== null && inside(area, { lat: c.lat, lon: c.lon }))).map((line) => ({ line, all: crossings(line) })).filter(({ all }) => all.length > 0), [water.data, area]);
@@ -118,6 +165,7 @@ function Conditions({ area }: { area: Area }) {
         </div>
       )}
       <div className="deck">
+        {warnings && <Warnings panel={warnings} area={area} />}
         <section className="now">
           <div className="now-head">
             {live ? (
@@ -153,13 +201,28 @@ function Conditions({ area }: { area: Area }) {
           <UnitsSwitch />
         </section>
         {tides.error && <div className="deck-note"><Loadable loading={false} error={tides.error}>{null}</Loadable></div>}
-        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={camerasHere} layers={layers}
-          onBuoy={toBuoy} hourIndex={hourIndex} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
-        {gauges.length > 0 && <CoastStrip gauges={gauges} hourIndex={hourIndex} last={last} onHour={setHour} when={when} live={live} selected={gauge?.id ?? ''} onSelect={setGauge} />}
+        {stations.length > 0 && (
+          <MeasureBar chosen={measure} onChoose={setMeasure}>
+            {weatherLive && windiest && <>Strongest wind now: <b>{units.formatWind(windiest.gust)}</b> at {windiest.station.name}</>}
+          </MeasureBar>
+        )}
+        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers}
+          onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: setStation } : null} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
+        {clock && rows.length > 0 && (measure && measured.length ? (
+          <CoastStrip rows={rows} clock={clock} color={measure.color} format={(v) => measure.format(units, v)} hourIndex={step} last={last} onHour={setStep}
+            when={inWords(weather.period)} live={weatherLive} selected={station?.id ?? ''} onSelect={setStation} />
+        ) : (
+          <CoastStrip rows={rows} clock={clock} color={levelColor} format={units.formatDifference} hourIndex={step} last={last} onHour={setStep} when={when} live={live} selected={gauge?.id ?? ''} onSelect={setGauge} />
+        ))}
         {gauge && presets.length > 1 && <div id="timeline"><Timeline gauge={gauge} first={first} today={today} period={period} onPeriod={choose} /></div>}
       </div>
 
       <div className="wrap panels">
+        {station && (
+          <Panel id="weather" title="Weather along the coast">
+            <WeatherPanel stations={stations} station={station} forecast={forecast} measure={shownMeasure} when={inWords(weather.period)} live={weatherLive} time={measure ? time : undefined} onChoose={setStation} onMeasure={setMeasure} />
+          </Panel>
+        )}
         {gauge && <GaugePanel gauges={gauges} gauge={gauge} hourIndex={hourIndex} when={when} today={today} onSelect={setGauge} />}
         {(!water.data || lines.length > 0) && (
           <Panel id="gliders" title="Under the surface">
@@ -178,7 +241,7 @@ function Conditions({ area }: { area: Area }) {
             <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} live={chaba.period.to === today} when={inWords(chaba.period)} chosen={chaba.period.preset !== PRESETS[0]!.id && lengthOf(chaba.period) < 365 ? chaba.period : null} />}</Loadable>
           </Panel>
         )}
-        {camerasHere.length > 0 && <Panel id="cameras" title="See the beach live"><CameraLinks cameras={camerasHere} /></Panel>}
+        {camerasHere.length > 0 && <Panel id="cameras" title="See the coast"><CameraLinks cameras={camerasHere} /></Panel>}
         <Panel id="next" title="What the dashboard will cover">
           <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
         </Panel>
@@ -222,10 +285,22 @@ function useMapOf(layer: MapLayer | undefined, period: Period, box: Box) {
   return found?.box === box && found.date === date ? found : null; // never another area's or day's number under this name
 }
 
-/** The newest hour in which most gauges have reported. */
-function lastHour(gauges: TideGaugePanel['items']): number {
-  const hours = gauges[0]?.anomaly.length ?? 0;
-  for (let i = hours - 1; i >= 0; i--) if (gauges.filter((g) => g.anomaly[i] != null).length > gauges.length / 2) return i;
+/** What is asked for again while the page is open. null: there is none, or it could not be read yet. */
+function useNow<T>(path: string, able: boolean, turn: number): T | null {
+  const [data, set] = useState<T | null>(null);
+  useEffect(() => {
+    if (!able) return;
+    let here = true;
+    api.get<T>(path).then((found) => here && set(found), () => {}); // the last answer stays, and says how old it is
+    return () => { here = false; };
+  }, [path, able, turn]);
+  return data;
+}
+
+/** The newest hour in which most places have reported. */
+function lastHour(lists: (number | null)[][]): number {
+  const hours = lists[0]?.length ?? 0;
+  for (let i = hours - 1; i >= 0; i--) if (lists.filter((values) => values[i] != null).length > lists.length / 2) return i;
   return hours - 1;
 }
 

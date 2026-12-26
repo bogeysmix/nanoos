@@ -66,7 +66,7 @@ five past every hour. The live video on the site still comes straight from WebCO
 - **A beach camera that is down still answers with old video.** Only video under 20 minutes old gives a photo.
 - **Dark pictures are not kept**, and at night nobody is asked.
 - **Past beach photos** come from WebCOOS, which has kept one a minute since March 2025 at the earliest. They need a personal
-  token from webcoos.org. An admin enters it through `/admin/camera-token`, and it is kept encrypted in AWS Systems Manager as
+  token from webcoos.org. An admin enters it on the console's Camera photos page, and it is kept encrypted in AWS Systems Manager as
   `/nanoos/<stage>/webcoos-token`. `/admin/past-photos` then starts the work, which goes on every fifteen minutes until done.
 - About 20 MB a day: 7 GB a year, or about 17 cents a month for each year kept.
 

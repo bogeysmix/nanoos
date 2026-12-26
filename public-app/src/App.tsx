@@ -4,6 +4,7 @@ import { CoBrand, NANOOS, SITE_NAME, UW } from '@nanoos/shared';
 import { AREAS } from './coast/areas';
 import { About } from './pages/About';
 import { Cameras } from './pages/Cameras';
+import { Compare } from './pages/Compare';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 
@@ -37,6 +38,7 @@ function Site() {
       <main>
         <Routes>
           <Route path="/cameras" element={<Cameras />} />
+          <Route path="/cameras/compare" element={<Compare />} />
           <Route path="/about" element={<About />} />
           <Route path="/:area?" element={<Home />} />
           <Route path="*" element={<NotFound />} />

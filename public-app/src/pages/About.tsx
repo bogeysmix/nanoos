@@ -16,7 +16,7 @@ export function About() {
         Waves and water temperature at the buoys are from the <a href="https://www.ndbc.noaa.gov">National Data Buoy Center</a> and
         the Coastal Data Information Program, and the maps of sea temperature (made by
         NASA’s Jet Propulsion Laboratory) and sea height from <a href="https://coastwatch.noaa.gov">NOAA CoastWatch</a>. All of it is collected once a day.
-        The beach cameras belong to <a href="https://webcoos.org">WebCOOS</a>, and their video comes straight from it.
+        The beach cameras belong to <a href="https://webcoos.org">WebCOOS</a>, and their video comes straight from it. The buoy pictures are from NOAA’s <a href="https://www.ndbc.noaa.gov/buoycams.php">National Data Buoy Center</a>. We keep one photo an hour from each.
         The land and seafloor in the 3D coast are from the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open
         data set, which draws on NOAA’s ETOPO1 and the U.S. Geological Survey’s elevation data.
       </p>

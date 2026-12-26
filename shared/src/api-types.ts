@@ -140,6 +140,7 @@ export interface Comparison {
   first: Photo;
   second: Photo;
   mode: "slide" | "fade" | "flip" | "difference";
+  view: number;
   shift: Shift;
   tone: Tone;
 }
@@ -553,6 +554,7 @@ export interface NewComparison {
   first: string;
   second: string;
   mode?: "slide" | "fade" | "flip" | "difference";
+  view?: number;
   shift?: Shift;
   tone?: Tone;
 }

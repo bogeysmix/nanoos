@@ -1,36 +1,34 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { TideGauge } from '@nanoos/shared';
-import { daily, timeAt } from '../analysis';
-import { levelColor } from '../colors';
-import { dateMarks, day, hour, useUnits } from '../units';
+import { daily, timeAt, type Listed } from '../analysis';
+import { dateMarks, day, hour } from '../units';
 import { useWidth } from './useWidth';
 
-interface Props { gauges: TideGauge[]; hourIndex: number; /** The newest value to show. */ last: number; onHour: (index: number) => void; /** The period, in words. */ when: string; /** It ends now. */ live: boolean; selected: string; onSelect: (gauge: string) => void }
+/** One place, with a value for each step of the clock. */
+export interface Row { id: string; name: string; values: (number | null)[] }
+interface Props { /** From north to south. */ rows: Row[]; /** When the values are. */ clock: Listed; color: (value: number) => [number, number, number]; format: (value: number) => string; hourIndex: number; /** The newest value to show. */ last: number; onHour: (index: number) => void; /** The period, in words. */ when: string; /** It ends now. */ live: boolean; selected: string; onSelect: (id: string) => void }
 
 const ROW = 24;
 const GAP = 2;
 
-/** The period for the whole coast at once: a row for each gauge, north at the top. It is also the time slider. */
-export function CoastStrip({ gauges, hourIndex, last, onHour, when, live, selected, onSelect }: Props) {
-  const units = useUnits();
+/** The period for the whole coast at once: a row for each place, north at the top. It is also the time slider. */
+export function CoastStrip({ rows, clock, color, format, hourIndex, last, onHour, when, live, selected, onSelect }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false);
-  const rows = [...gauges].reverse(); // the API lists them south to north
-  const hours = gauges[0]?.anomaly.length ?? 0;
-  const byDay = !!gauges[0] && daily(gauges[0]);
-  const [start, now, end] = [0, hourIndex, hours - 1].map((i) => (gauges[0] ? timeAt(gauges[0], i) : 0)) as [number, number, number];
+  const hours = rows[0]?.values.length ?? 0;
+  const byDay = daily(clock);
+  const [start, now, end] = [0, hourIndex, hours - 1].map((i) => timeAt(clock, i)) as [number, number, number];
   const said = byDay ? day(now) : `${hour(now)} Pacific`;
 
   useEffect(() => {
     const pen = canvas.current?.getContext('2d');
     if (!pen) return;
     const image = pen.createImageData(hours, rows.length);
-    rows.forEach((gauge, r) => gauge.anomaly.forEach((value, i) => {
-      if (value !== null) image.data.set([...levelColor(value), 255], (r * hours + i) * 4);
+    rows.forEach((row, r) => row.values.forEach((value, i) => {
+      if (value !== null) image.data.set([...color(value), 255], (r * hours + i) * 4);
     }));
     pen.putImageData(image, 0, 0);
-  }, [gauges]);
+  }, [rows, color]);
 
   // Playing: a month hour by hour in about twenty seconds, anything longer in about 120 pictures, so its maps can keep up.
   const long = byDay || hours > 24 * 45;
@@ -52,10 +50,11 @@ export function CoastStrip({ gauges, hourIndex, last, onHour, when, live, select
     onHour(Math.min(Math.max(Math.round(((e.clientX - box.left) / box.width) * (hours - 1)), 0), last));
     if (e.type === 'pointerdown') {
       e.currentTarget.setPointerCapture(e.pointerId);
-      const gauge = rows[Math.floor(((e.clientY - box.top) / box.height) * rows.length)];
-      if (gauge) onSelect(gauge.id);
+      const row = rows[Math.floor(((e.clientY - box.top) / box.height) * rows.length)];
+      if (row) onSelect(row.id);
     }
   };
+  const first = Math.min(...rows.map((r) => r.values.findIndex((v) => v !== null)).filter((i) => i >= 0));
   const left = `${(hourIndex / Math.max(hours - 1, 1)) * 100}%`;
   const ticks = dateMarks(start, end, Math.max(width / 90, 2)).map((m) => ({ ...m, left: (m.at - start) / (end - start || 1) })).filter((m) => m.left > 0.03 && m.left < 0.97);
 
@@ -73,9 +72,9 @@ export function CoastStrip({ gauges, hourIndex, last, onHour, when, live, select
       </div>
       <div className="strip-grid" style={{ '--rows': rows.length, '--row': `${ROW}px`, '--gap': `${GAP}px` } as React.CSSProperties}>
         <div className="strip-names">
-          {rows.map((g) => (
-            <button key={g.id} type="button" aria-pressed={g.id === selected} onClick={() => onSelect(g.id)}>
-              <span>{g.name}</span> <b>{g.anomaly[hourIndex] == null ? '–' : units.formatDifference(g.anomaly[hourIndex]!)}</b>
+          {rows.map((r) => (
+            <button key={r.id} type="button" aria-pressed={r.id === selected} onClick={() => onSelect(r.id)}>
+              <span>{r.name}</span> <b>{r.values[hourIndex] == null ? '–' : format(r.values[hourIndex]!)}</b>
             </button>
           ))}
         </div>
@@ -89,6 +88,7 @@ export function CoastStrip({ gauges, hourIndex, last, onHour, when, live, select
           <div className="strip-dates" aria-hidden="true">
             {ticks.map((t) => <span key={t.at} style={{ left: `${t.left * 100}%` }}>{t.text}</span>)}
           </div>
+          {first > hours / 10 && first < hours && <p className="strip-note">These readings begin on {day(timeAt(clock, first))}.</p>}
         </div>
       </div>
     </div>
