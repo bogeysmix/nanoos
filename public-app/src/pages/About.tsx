@@ -12,7 +12,11 @@ export function About() {
       <h2>Where the data comes from</h2>
       <p>
         Water levels are from <a href="https://tidesandcurrents.noaa.gov">NOAA tide gauges</a>, glider temperatures from
-        the <a href="https://gliders.ioos.us">IOOS glider archive</a>, and the Cha’Ba mooring from the {UW.long}. They are collected once a day.
+        the <a href="https://gliders.ioos.us">IOOS glider archive</a>, and the Cha’Ba mooring from the {UW.long}.
+        Waves and water temperature at the buoys are from the <a href="https://www.ndbc.noaa.gov">National Data Buoy Center</a> and
+        the Coastal Data Information Program, and the maps of sea temperature (made by
+        NASA’s Jet Propulsion Laboratory) and sea height from <a href="https://coastwatch.noaa.gov">NOAA CoastWatch</a>. All of it is collected once a day.
+        The beach cameras belong to <a href="https://webcoos.org">WebCOOS</a>, and we link to them there.
         The land and seafloor in the 3D coast are from the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open
         data set, which draws on NOAA’s ETOPO1 and the U.S. Geological Survey’s elevation data.
       </p>
