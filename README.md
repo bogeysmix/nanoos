@@ -110,7 +110,8 @@ The name is `ROOT_DOMAIN` in `stage-config.js`. A deploy makes the DNS records i
 ## The interview
 
 `Interview` in the admin console is an AI interviewer. Its goal is to learn what success looks like to the
-person who leads the dashboard, and then which public features would get there. It works on a phone, saves
+person who leads the dashboard, then how the first public version should change to get there and where more data
+comes from. Which parts of the site it says are up comes from `handlers/sections.py`. It works on a phone, saves
 every answer before the model is asked anything, and ends with a summary the person can correct. Every admin
 can read every interview.
 

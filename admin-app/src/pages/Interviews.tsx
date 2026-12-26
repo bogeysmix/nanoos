@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import { api, Button, Card, Empty, ErrorNote, formatDateTime, Loadable, Pill, useAction, useFetch, type InterviewList, type InterviewView } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
+import { PublicSite } from './PublicSite';
 
 export function Interviews() {
   const { me } = useAuth();
@@ -19,7 +20,7 @@ export function Interviews() {
     <main className="page">
       <h1>Tell us what success looks like</h1>
       <div className="prose stack">
-        <p>An AI interviewer has read the draft plan for the dashboard. It asks what you want the site to achieve, then which features the public should see first. It asks one question at a time.</p>
+        <p>Start by looking around <PublicSite>the first version of the public site</PublicSite>. Then an AI interviewer asks what you want the site to achieve, how you would change it, and where more data should come from. It asks one question at a time.</p>
         <p>Every answer is saved as you go, so you can stop and come back on any device. Everyone who can sign in here can read the interview.</p>
       </div>
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
