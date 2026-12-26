@@ -173,9 +173,6 @@ A secret in the public pages would protect nothing, because everybody who opens 
 made in CloudFront, where no visitor sees it. AWS WAF costs about $7 a month, plus $0.60 for each million requests. All of this
 is in `serverless.yml`, from `PublicApiUrl` to `PublicFirewall`.
 
-The old address of the public API, in API Gateway, still answers so that pages already open keep working. It has no
-signature or WAF, only the 50 requests a second. Remove the `/public/{proxy+}` event of `publicApi` once this has been deployed.
-
 ## The data workspace
 
 ![A chat beside the dashboard it built](docs/images/data-workspace.webp)
