@@ -66,8 +66,12 @@ your own SVG for a form it does not have.
 - Panel { title, subtitle, source, wide }   A card for one chart. `wide` spans the whole grid. `source` is a credit line.
 - Stat { label, value, unit, note, trend }   One headline number. `trend` is an optional array of numbers for a sparkline.
 - TimeSeries { data, x="time", series, unit, height=280, levels, marks, area }   Lines over time, with a crosshair.
-  One row per time: series=[{ key, label, dashed, color }]. levels=[{ y, label }], marks=[{ x, label }]. Up to 8 series; more
-  than 4 reads better as small multiples. A null leaves a gap.
+  One row per time: series=[{ key, label, dashed, color }]. levels=[{ y, label }], marks=[{ x, label }]. At most 8 series, and
+  more than 4 reads better as small multiples or with a Select: colors never repeat. Missing hours leave a gap by themselves.
+- Profile { data, y="depth", series, unit, yLabel, height=380 }   The value across and the depth down. One row per depth, with
+  a column per line: pivot(rows, 'depth', 'name', 'temperature'). Always use this for a depth profile.
+- Scatter { data, x, y, xLabel, yLabel, group, label, trend, height=340 }   One measure against another. `group` is the field that
+  colors the points, `label` the field that names one, and `trend` draws a straight fit.
 - Bars { data, x, y, unit, height, horizontal, diverging }   One bar per row. `diverging` colors above and below zero.
 - Heatmap { data, x="time", y, value, unit, scale, domain, reverseY, yLabel, height=320 }   For depth over time use
   y="depth" reverseY. scale: "thermal" for temperature, "diverging" for anomalies, "sequential" for the rest.
@@ -78,7 +82,7 @@ your own SVG for a form it does not have.
 - Select { label, value, onChange, options }   options=[{ value, label }] or plain strings. Toggle takes the same, as buttons.
 - Note   A sentence on what to be careful about. Every dashboard says how fresh its data is and what a reader could misread.
 - pivot(rows, 'time', 'name', 'anomaly')   Long rows to one row per time with a column per name, for TimeSeries.
-- fmt.number(value, digits), fmt.date(time), fmt.dateTime(time), fmt.ago(time)
+- fmt.number(value, digits), fmt.date(time), fmt.dateTime(time), which ends in "UTC" already, and fmt.ago(time)
 - colors.series (8, in order), colors.above, colors.below, colors.ink, colors.soft, colors.line
 
 What makes it good: one clear title that says what is shown, the headline first, one unit per axis and never two y axes,

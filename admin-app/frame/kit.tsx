@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import * as d3 from 'd3';
 import {
-  Bar, BarChart, CartesianGrid, Cell, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Area, ComposedChart,
+  Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter as Dots, ScatterChart, Tooltip, XAxis, YAxis, Area, ComposedChart,
 } from 'recharts';
 import land from './coast.json';
 
@@ -205,19 +205,51 @@ function valueAxis(values: number[]) {
   return { domain: scale.domain() as [number, number], ticks: scale.ticks(5) };
 }
 
-// ---------- Lines over time ----------
 interface Series { key: string; label?: string; color?: string; dashed?: boolean }
+/** Colors run out after eight, and are never used twice: the rest are gray, and the list under the pointer tells them apart. */
+const styled = (series: (Series | string)[]) => series.map((s) => (typeof s === 'string' ? { key: s } as Series : s))
+  .map((s, i) => ({ ...s, label: s.label ?? s.key, color: (i < colors.series.length && s.color) || colors.series[i] || '#9fb0bc' }));
+
+type Timed = Row & { __at: number };
+/** The rows with each line's points to draw in __0, __1... A line joins its own readings, and stops where it has none for
+ * a while. Rows can be missing altogether and lines read at different times share rows, so a gap is judged by how often
+ * that line usually reads. An empty row is put in each gap to end the line there. */
+function withGaps(rows: Timed[], keys: string[]): Timed[] {
+  const each = keys.map((key) => {
+    const known = rows.filter((row) => isNumber(row[key]));
+    const longest = 2.5 * (d3.median(d3.pairs(known), ([a, b]) => b.__at - a.__at) ?? 0);
+    return { key, known, longest, gaps: d3.pairs(known).filter(([a, b]) => b.__at - a.__at > longest).map(([a, b]) => (a.__at + b.__at) / 2) };
+  });
+  const all: Timed[] = [...rows.map((row) => ({ ...row })), ...[...new Set(each.flatMap((line) => line.gaps))].map((__at) => ({ __at }))]
+    .sort((a, b) => a.__at - b.__at);
+  each.forEach(({ key, known, longest }, i) => {
+    let next = 0; // the first known reading at or after this row
+    for (const row of all) {
+      while (next < known.length && known[next].__at < row.__at) next++;
+      const [a, b] = [known[next - 1], known[next]];
+      if (b?.__at === row.__at) row[`__${i}`] = b[key];
+      else if (a && b && b.__at - a.__at <= longest) {
+        const [u, v] = [a[key] as number, b[key] as number];
+        row[`__${i}`] = u + ((v - u) * (row.__at - a.__at)) / (b.__at - a.__at);
+      } else row[`__${i}`] = null;
+    }
+  });
+  return all;
+}
+
+// ---------- Lines over time ----------
 export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 280, levels = [], marks = [], area }: {
   data?: Row[]; x?: string; series?: (Series | string)[]; unit?: string; height?: number;
   levels?: { y: number; label?: string }[]; marks?: { x: When; label?: string }[]; area?: boolean;
 }) {
   const [zoom, setZoom] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
-  const lines = series.map((s) => (typeof s === 'string' ? { key: s } as Series : s))
-    .map((s, i) => ({ ...s, label: s.label ?? s.key, color: s.color ?? colors.series[i % colors.series.length] }));
+  const lines = styled(series);
+  const keys = lines.map((line) => line.key).join('\n');
   const rows = useMemo(() => data.map((row) => ({ ...row, __at: ms(row[x]) })).filter((row) => !Number.isNaN(row.__at))
-    .sort((a, b) => a.__at - b.__at) as (Row & { __at: number })[], [data, x]);
+    .sort((a, b) => a.__at - b.__at) as Timed[], [data, x]);
   const shown = zoom ? rows.filter((row) => row.__at >= zoom[0] && row.__at <= zoom[1]) : rows;
+  const plotted = useMemo(() => withGaps(rows, keys.split('\n')), [rows, keys]);
   if (!shown.length || !lines.length) return <Nothing height={height} />;
 
   const [first, last] = [shown[0].__at, shown[shown.length - 1].__at];
@@ -232,7 +264,7 @@ export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 
       {zoom && <button type="button" className="small reset" onClick={() => setZoom(null)}>Show all</button>}
       {lines.length > 1 && <Legend items={lines} />}
       <ResponsiveContainer width="100%" height={height}>
-        <ComposedChart data={shown} margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
+        <ComposedChart data={plotted.filter((row) => row.__at >= first && row.__at <= last)} margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
           onMouseDown={(event) => { const t = at(event); if (t !== null) setDrag([t, t]); }}
           onMouseMove={(event) => { const t = at(event); if (t !== null && drag) setDrag([drag[0], t]); }}
           onMouseUp={finish} onMouseLeave={() => setDrag(null)}>
@@ -241,17 +273,18 @@ export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 
             ticks={d3.scaleUtc([first, last], [0, 1]).ticks(7).map(Number)} tickFormatter={(t) => timeTick(last - first)(new Date(t))} />
           <YAxis domain={axis.domain} ticks={axis.ticks} {...AXIS} axisLine={false} width={54} tickFormatter={(v) => fmt.number(v)}
             label={unit ? { value: unit, position: 'insideTopLeft', dx: 8, dy: -14, fill: colors.soft, fontSize: 12 } : undefined} />
-          <Tooltip isAnimationActive={false} cursor={{ stroke: colors.soft }} content={({ active, payload, label }) => (active && payload?.length ? (
+          <Tooltip isAnimationActive={false} cursor={{ stroke: colors.soft }} content={({ active, payload, label }) => (active && payload?.length && lines.some((line) => isNumber((payload[0].payload as Row)[line.key])) ? (
             <div className="tip">
               <div className="tip-head">{fmt.dateTime(label as number)}</div>
-              {lines.map((line) => <TipRow key={line.key} color={line.color} label={line.label} value={withUnit((payload[0].payload as Row)[line.key], unit)} />)}
+              {lines.filter((line) => lines.length === 1 || isNumber((payload[0].payload as Row)[line.key]))
+                .map((line) => <TipRow key={line.key} color={line.color} label={line.label} value={withUnit((payload[0].payload as Row)[line.key], unit)} />)}
             </div>
           ) : null)} />
-          {area && lines.map((line) => <Area key={`a-${line.key}`} dataKey={line.key} stroke="none" fill={line.color} fillOpacity={0.1} isAnimationActive={false} activeDot={false} />)}
+          {area && lines.map((line, n) => <Area key={`a-${line.key}`} dataKey={`__${n}`} stroke="none" fill={line.color} fillOpacity={0.1} isAnimationActive={false} activeDot={false} />)}
           {levels.map((level, n) => <ReferenceLine key={n} y={level.y} stroke={colors.soft} strokeWidth={1.5} strokeDasharray="6 4"
             label={{ value: level.label, position: 'insideBottomRight', fill: colors.soft, fontSize: 12, style: HALO }} />)}
           {marks.map((mark, n) => <ReferenceLine key={n} x={ms(mark.x)} stroke={colors.soft} label={{ value: mark.label, position: 'insideTopLeft', fill: colors.soft, fontSize: 12 }} />)}
-          {lines.map((line) => <Line key={line.key} dataKey={line.key} stroke={line.color} strokeWidth={2} strokeDasharray={line.dashed ? '6 4' : undefined}
+          {lines.map((line, n) => <Line key={line.key} dataKey={`__${n}`} stroke={line.color} strokeWidth={2} strokeDasharray={line.dashed ? '6 4' : undefined}
             dot={false} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} connectNulls={false} />)}
           {drag && drag[0] !== drag[1] && <ReferenceArea x1={drag[0]} x2={drag[1]} fill={colors.series[0]} fillOpacity={0.12} />}
         </ComposedChart>
@@ -269,6 +302,77 @@ const Key = ({ color, dashed }: { color: string; dashed?: boolean }) => (
 const Legend = ({ items }: { items: { label?: string; color: string; dashed?: boolean }[] }) => (
   <div className="legend">{items.map((item, n) => <span key={n}><Key {...item} />{item.label}</span>)}</div>
 );
+
+// ---------- Down through the water: the value across, the depth down ----------
+export function Profile({ data = [], y = 'depth', series = [], unit, yLabel = 'Depth (m)', height = 380 }: {
+  data?: Row[]; y?: string; series?: (Series | string)[]; unit?: string; yLabel?: string; height?: number;
+}) {
+  const lines = styled(series);
+  const rows = data.map((row) => ({ ...row, __y: Number(row[y]) })).filter((row) => Number.isFinite(row.__y)).sort((a, b) => a.__y - b.__y) as Row[];
+  const values = lines.flatMap((line) => rows.map((row) => row[line.key]).filter(isNumber));
+  if (!values.length) return <Nothing height={height} />;
+  const [across, down] = [valueAxis(values), valueAxis(rows.map((row) => row.__y as number))];
+  return (
+    <div className="plot">
+      {lines.length > 1 && <Legend items={lines} />}
+      <ResponsiveContainer width="100%" height={height}>
+        <LineChart layout="vertical" data={rows} margin={{ top: 14, right: 16, bottom: 20, left: 6 }}>
+          <CartesianGrid stroke={colors.line} />
+          <XAxis type="number" domain={across.domain} ticks={across.ticks} {...AXIS} tickFormatter={(v) => fmt.number(v)}
+            label={unit ? { value: unit, position: 'insideBottom', dy: 16, fill: colors.soft, fontSize: 12 } : undefined} />
+          <YAxis dataKey="__y" type="number" domain={down.domain} ticks={down.ticks} {...AXIS} width={62} tickFormatter={(v) => fmt.number(v)}
+            label={{ value: yLabel, angle: -90, position: 'insideLeft', fill: colors.soft, fontSize: 12, style: { textAnchor: 'middle' } }} />
+          <Tooltip isAnimationActive={false} cursor={{ stroke: colors.soft }} content={({ active, payload }) => (active && payload?.length ? (
+            <div className="tip">
+              <div className="tip-head">{yLabel}: {fmt.number((payload[0].payload as Row).__y)}</div>
+              {lines.map((line) => <TipRow key={line.key} color={line.color} label={line.label} value={withUnit((payload[0].payload as Row)[line.key], unit)} />)}
+            </div>
+          ) : null)} />
+          {lines.map((line) => <Line key={line.key} dataKey={line.key} stroke={line.color} strokeWidth={2} strokeDasharray={line.dashed ? '6 4' : undefined}
+            dot={false} isAnimationActive={false} connectNulls />)}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+// ---------- One measure against another ----------
+export function Scatter({ data = [], x, y, group, xLabel, yLabel, label, trend, height = 340 }: {
+  data?: Row[]; x: string; y: string; group?: string; xLabel?: string; yLabel?: string; label?: string; trend?: boolean; height?: number;
+}) {
+  const rows = data.filter((row) => isNumber(row[x]) && isNumber(row[y]));
+  if (!rows.length) return <Nothing height={height} />;
+  const [across, up] = [valueAxis(rows.map((row) => row[x] as number)), valueAxis(rows.map((row) => row[y] as number))];
+  const groups = styled(group ? [...new Set(rows.map((row) => String(row[group])))] : [yLabel ?? y]);
+  const [mx, my] = [d3.mean(rows, (row) => row[x] as number)!, d3.mean(rows, (row) => row[y] as number)!];
+  const slope = d3.sum(rows, (row) => ((row[x] as number) - mx) * ((row[y] as number) - my)) / d3.sum(rows, (row) => ((row[x] as number) - mx) ** 2);
+  const ends = d3.extent(rows, (row) => row[x] as number) as [number, number];
+  return (
+    <div className="plot">
+      {groups.length > 1 && <Legend items={groups} />}
+      <ResponsiveContainer width="100%" height={height}>
+        <ScatterChart margin={{ top: 14, right: 16, bottom: 20, left: 6 }}>
+          <CartesianGrid stroke={colors.line} />
+          <XAxis dataKey={x} type="number" domain={across.domain} ticks={across.ticks} {...AXIS} tickFormatter={(v) => fmt.number(v)}
+            label={{ value: xLabel ?? x, position: 'insideBottom', dy: 16, fill: colors.soft, fontSize: 12 }} />
+          <YAxis dataKey={y} type="number" domain={up.domain} ticks={up.ticks} {...AXIS} width={62} tickFormatter={(v) => fmt.number(v)}
+            label={{ value: yLabel ?? y, angle: -90, position: 'insideLeft', fill: colors.soft, fontSize: 12, style: { textAnchor: 'middle' } }} />
+          <Tooltip isAnimationActive={false} cursor={false} content={({ active, payload }) => (active && payload?.length ? (
+            <div className="tip">
+              {[label, group].map((name) => name && <div key={name} className="tip-head">{String((payload[0].payload as Row)[name] ?? '')}</div>)}
+              <TipRow label={xLabel ?? x} value={fmt.number((payload[0].payload as Row)[x])} />
+              <TipRow label={yLabel ?? y} value={fmt.number((payload[0].payload as Row)[y])} />
+            </div>
+          ) : null)} />
+          {groups.map((one) => <Dots key={one.key} data={group ? rows.filter((row) => String(row[group]) === one.key) : rows} fill={one.color}
+            fillOpacity={rows.length > 300 ? 0.35 : 0.8} isAnimationActive={false} />)}
+          {trend && Number.isFinite(slope) && <ReferenceLine stroke={colors.ink} strokeWidth={1.5} strokeDasharray="6 4"
+            segment={ends.map((at) => ({ x: at, y: my + slope * (at - mx) })) as [{ x: number; y: number }, { x: number; y: number }]} ifOverflow="hidden" />}
+        </ScatterChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 // ---------- Bars ----------
 export function Bars({ data = [], x = 'name', y = 'value', unit, height, horizontal, diverging, color = colors.series[0] }: {
@@ -472,7 +576,7 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
                 onPointerEnter={() => setNear({ place, left: xy[0], top: xy[1] })} onFocus={() => setNear({ place, left: xy[0], top: xy[1] })} onBlur={() => setNear(null)}
                 onClick={() => onSelect?.(place)} onKeyDown={(event) => event.key === 'Enter' && onSelect?.(place)}>
                 <circle r="14" fill="transparent" />
-                <circle r="7" fill={isNumber(place.value) ? paint.paint(place.value) : colors.series[0]} stroke={colors.ink} strokeWidth="1.5" />
+                <circle r={points.length > 60 ? 4.5 : 7} fill={isNumber(place.value) ? paint.paint(place.value) : colors.series[0]} stroke={colors.ink} strokeWidth={points.length > 60 ? 0.75 : 1.5} />
               </g>
             ))}
             <g pointerEvents="none" fontSize="12">

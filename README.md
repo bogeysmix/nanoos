@@ -133,6 +133,8 @@ for the account in Amazon Bedrock.
 
 ## The data workspace
 
+![A chat beside the dashboard it built](docs/images/data-workspace.png)
+
 `Workspace` in the admin console is a chat with everything the pipeline has collected, next to a dashboard the model
 builds as you talk. Ask a question and it queries the data and answers, with its thinking and every query there to
 open. Ask it to show something and it writes the dashboard as React code, choosing the display if you do not say. Each
