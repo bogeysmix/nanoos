@@ -17,6 +17,62 @@ export interface AuditList {
   entries: AuditEntry[];
 }
 
+/** Degrees C and metres. Lists hold one mean per hour from `startAt`; null is a gap, and some buoys lack one. */
+export interface Buoy {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  newestDataAt: string;
+  state: string;
+  latest: BuoyLatest;
+  startAt: string;
+  temperature: (number | null)[];
+  waveHeight: (number | null)[];
+}
+
+/** Null when that instrument has been silent for hours while the other still reports. */
+export interface BuoyLatest {
+  temperature: number | null;
+  waveHeight: number | null;
+}
+
+export interface BuoyPanel {
+  id: string;
+  generatedAt: string;
+  items: Buoy[];
+}
+
+export interface Camera {
+  id: string;
+  name: string;
+  state: string;
+  lat: number;
+  lon: number;
+  url: string;
+  credit: string;
+}
+
+export interface CameraList {
+  cameras: Camera[];
+}
+
+export interface Catalog {
+  datasets: CatalogEntry[];
+}
+
+/** What a dataset is and what to watch out for, for people and for tools that read the data. */
+export interface CatalogEntry {
+  id: string;
+  title: string;
+  kind: "panel" | "map";
+  measures: string;
+  provider: string;
+  url: string;
+  caveats: string;
+  fields: Record<string, string>;
+}
+
 /** Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step. */
 export interface GliderColumn {
   at: string;
@@ -98,6 +154,34 @@ export interface InterviewView {
   updatedAt: string;
   topics: InterviewTopic[];
   waiting: boolean;
+}
+
+/** One day of one layer. `values` run west to east, row by row from the north; null is land or no data. */
+export interface MapField {
+  id: string;
+  date: string;
+  unit: string;
+  west: number;
+  north: number;
+  step: number;
+  width: number;
+  height: number;
+  values: (number | null)[];
+}
+
+/** `baseline` says what "normal" is. `dates` are the days there is a map for, oldest first. */
+export interface MapLayer {
+  id: string;
+  title: string;
+  unit: string;
+  source: string;
+  baseline: string;
+  newestDataAt: string | null;
+  dates: string[];
+}
+
+export interface MapLayerList {
+  layers: MapLayer[];
 }
 
 export interface Me {

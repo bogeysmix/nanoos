@@ -1,17 +1,21 @@
-"""One run of one source: fetch, keep the raw files, publish the panel, note how it went.
+"""One run of one source: fetch, keep the raw files, publish the panel or maps, add to the year, note how it went.
 
 On a stage: a schedule in serverless.yml calls `handler` with {"source": "tide-gauges"}.
 On your computer: npm run ingest            (all sources, into .data)
+With "backfill": true, or --backfill, a run collects the past year instead and leaves the panel alone.
 """
 import sys
 import traceback
 from datetime import datetime, timedelta, timezone
 
 from handlers.common.store import get_store
-from handlers.ingest import chaba, files as storage, gliders, tide_gauges
+from handlers.cameras import CAMERAS
+from handlers.ingest import buoys, chaba, files as storage, gliders, history, maps, tide_gauges
 from handlers.ingest.timebins import iso
 
-SOURCES = {module.ID: module for module in (tide_gauges, chaba, gliders)}
+PANELS = {module.ID: module for module in (tide_gauges, chaba, gliders, buoys)}
+LAYERS = {layer.ID: layer for layer in maps.LAYERS}
+SOURCES = {**PANELS, **LAYERS}
 KEEP_RUNS_DAYS = 90
 
 
@@ -19,26 +23,21 @@ class RunFailed(Exception):
     """Raised at the end of a run that had any failure, so the alarm sees it. What worked is already saved."""
 
 
-def ingest(source, store=None, files=None, now=None):
-    if source not in SOURCES:
-        raise ValueError(f"Unknown source {source!r}. One of: {', '.join(SOURCES)}")
-    module, store, files = SOURCES[source], store or get_store(), files or storage.get_files()
-    now = now or datetime.now(timezone.utc)
-    day = now.strftime("%Y-%m-%d")
-
-    def keep_raw(name, body):
-        storage.write_raw(files, source, day, name, body)
-
-    fresh, problems, order = {}, {}, []
-    for item_id, build in module.collect(now, keep_raw):
+def _panel(module, store, files, now, keep_raw, backfill):
+    """(items updated, problems, when the newest data is from)."""
+    source, fresh, problems, order = module.ID, {}, {}, []
+    for item_id, build in module.collect(now, keep_raw, history.DAYS if backfill else None):
         order.append(item_id)
         try:
-            fresh[item_id] = build()
+            item, key = build(), storage.history_key(source, item_id)
+            year = history.merge(storage.read_json(files, key), item)
+            storage.write_json(files, key, history.newest(year, history.DAYS))
+            fresh[item_id] = history.newest(item, module.PANEL_DAYS)
         except Exception as err:  # one station's trouble must not cost the others their update
             traceback.print_exc()
             problems[item_id] = f"{type(err).__name__}: {err}"[:500]
 
-    if fresh:
+    if fresh and not backfill:
         # An item that failed today keeps yesterday's data, whose newestDataAt says how old it is.
         before = {item["id"]: item for item in (storage.read_panel(files, source) or {}).get("items", [])}
         merged = {**before, **fresh}
@@ -47,12 +46,39 @@ def ingest(source, store=None, files=None, now=None):
         for item in fresh.values():
             store.put("readings", {"seriesId": f"{source}/{item['id']}", "source": source, "at": item["newestDataAt"],
                                    "ingestedAt": iso(now), **module.readings(item)})
+    return len(fresh), problems, max((item["newestDataAt"] for item in fresh.values()), default=None)
+
+
+def _maps(layer, files, now, keep_raw, backfill):
+    try:
+        written, problems = maps.update(layer, files, now, keep_raw, backfill)
+    except Exception as err:  # the server would not even say which days it has
+        traceback.print_exc()
+        return 0, {layer.ID: f"{type(err).__name__}: {err}"[:500]}, None
+    return len(written), problems, maps.describe(files, layer, now)["newestDataAt"]
+
+
+def ingest(source, store=None, files=None, now=None, backfill=False):
+    if source not in SOURCES:
+        raise ValueError(f"Unknown source {source!r}. One of: {', '.join(SOURCES)}")
+    store, files = store or get_store(), files or storage.get_files()
+    now = now or datetime.now(timezone.utc)
+    day = now.strftime("%Y-%m-%d")
+
+    def keep_raw(name, body):
+        storage.write_raw(files, source, day, name, body)
+
+    if source in LAYERS:
+        updated, problems, newest = _maps(LAYERS[source], files, now, keep_raw, backfill)
+    else:
+        updated, problems, newest = _panel(PANELS[source], store, files, now, keep_raw, backfill)
+    # A fixed list with nothing to fetch. Stored with the rest for tools that read the files and not the API.
+    storage.write_panel(files, "cameras", {"id": "cameras", "generatedAt": iso(now), "items": CAMERAS})
 
     run = {
         "source": source, "startedAt": iso(now),
-        "status": "ok" if not problems else "partial" if fresh else "failed",
-        "itemsUpdated": len(fresh), "problems": problems,
-        "newestDataAt": max((item["newestDataAt"] for item in fresh.values()), default=None),
+        "status": "ok" if not problems else "partial" if updated else "failed",
+        "itemsUpdated": updated, "problems": problems, "newestDataAt": newest,
         "expiresAt": int((now + timedelta(days=KEEP_RUNS_DAYS)).timestamp()),
     }
     store.put("runs", run)
@@ -63,14 +89,16 @@ def ingest(source, store=None, files=None, now=None):
 
 
 def handler(event, context=None):
-    return ingest(event["source"])
+    return ingest(event["source"], backfill=event.get("backfill") is True)
 
 
 if __name__ == "__main__":
-    failed = False
-    for name in sys.argv[1:] or SOURCES:
+    failed, names = False, sys.argv[1:]
+    if backfilling := "--backfill" in names:
+        names.remove("--backfill")
+    for name in names or SOURCES:
         try:
-            ingest(name)
+            ingest(name, backfill=backfilling)
         except RunFailed as err:
             print(err, file=sys.stderr)
             failed = True

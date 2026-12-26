@@ -1,4 +1,6 @@
 """Tiny router for API Gateway HTTP API (payload v2) events. One Lambda serves one route family."""
+import base64
+import gzip
 import json
 import re
 import traceback
@@ -33,6 +35,17 @@ def response(status, body, cache="no-store"):
         "headers": {"content-type": "application/json", "cache-control": cache},
         "body": json.dumps(body, default=_json_default),
     }
+
+
+GZIP_FROM_BYTES = 10_000  # API Gateway does not compress. A map or a year of readings shrinks to a quarter or less.
+
+
+def _compressed(answer, event):
+    accepts = (event.get("headers") or {}).get("accept-encoding", "")
+    if "gzip" not in accepts or len(answer["body"]) < GZIP_FROM_BYTES:
+        return answer
+    return {**answer, "headers": {**answer["headers"], "content-encoding": "gzip", "vary": "accept-encoding"},
+            "body": base64.b64encode(gzip.compress(answer["body"].encode(), 6)).decode(), "isBase64Encoded": True}
 
 
 class Router:
@@ -102,7 +115,7 @@ class Router:
                 result = route.fn(principal, active_store, match.groupdict(), body, query)
                 if route.returns:
                     result = route.returns.model_validate(result).model_dump(mode="json")
-                return response(200, result, self._cache)
+                return _compressed(response(200, result, self._cache), event)
             raise HttpError(404, "Not found.")
         except HttpError as err:
             return response(err.status, {"error": err.message})

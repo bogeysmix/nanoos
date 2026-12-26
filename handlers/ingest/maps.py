@@ -1,0 +1,149 @@
+"""Daily anomaly maps of the sea off Washington and Oregon: how far each spot is from its normal.
+
+One file per layer and day, maps/<layer>/<date>.json. A run reads the days it is missing, plus the newest week
+again because both providers revise recent days. A backfill looks for missing days through the past year.
+"""
+import time
+from dataclasses import dataclass
+from datetime import timedelta
+
+from handlers.ingest import fetch
+from handlers.ingest.files import write_json
+from handlers.ingest.timebins import iso, parse
+
+REFRESH_DAYS = 7
+LOOK_BACK_DAYS = 30
+STOP_AFTER_SECONDS = 500  # a Lambda has 600. What is left is found missing by the next run.
+YEAR = 365
+
+
+@dataclass(frozen=True)
+class Dataset:
+    server: str
+    name: str
+    days_per_request: int
+
+
+@dataclass(frozen=True)
+class Layer:
+    ID: str
+    title: str
+    unit: str
+    source: str
+    baseline: str
+    variable: str
+    hour: int  # of the day each map is stamped with, UTC
+    south: float  # the first and last cells asked for, by their centres
+    north: float
+    west: float
+    east: float
+    every: int  # take every nth cell
+    step: float  # degrees between the cells we keep
+    digits: int
+    dataset: Dataset
+    archive: Dataset | None = None  # the same maps on a faster server that runs weeks behind, for backfills
+
+
+LAYERS = (
+    Layer("sst-anomaly", "Sea surface temperature anomaly", "degC", "NASA JPL MUR v4.1, by NOAA CoastWatch",
+          "the 2003 to 2014 average for the same day of the year", "sstAnom", 9,
+          40, 50, -132, -122, 5, 0.05, 2,
+          Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "jplMURSST41anom1day", 5)),
+    # This server needs half a minute to answer anything, then about three seconds more for each day.
+    Layer("ssh-anomaly", "Sea surface height anomaly", "m",
+          "NOAA CoastWatch blended altimetry, using Copernicus and AVISO+ data",
+          "the 20-year mean sea surface (DTU15)", "sla", 0,
+          40.125, 49.875, -131.875, -122.125, 1, 0.25, 3,
+          Dataset("https://coastwatch.noaa.gov/erddap", "noaacwBLENDEDsshDaily", 10),
+          Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "nesdisSSH1day", 30)),
+)
+
+
+def map_key(layer_id, date):
+    return f"maps/{layer_id}/{date}.json"
+
+
+def dates(files, layer_id):
+    return [key.rsplit("/", 1)[1].removesuffix(".json") for key in files.list(f"maps/{layer_id}/")]
+
+
+def describe(files, layer, now):
+    """What /public/maps says about a layer: the past year of it."""
+    since = f"{now - timedelta(days=YEAR):%Y-%m-%d}"
+    days = [date for date in dates(files, layer.ID) if date >= since]
+    return {"id": layer.ID, "title": layer.title, "unit": layer.unit, "source": layer.source,
+            "baseline": layer.baseline, "newestDataAt": _stamp(layer, days[-1]) if days else None, "dates": days}
+
+
+def _stamp(layer, date):
+    return f"{date}T{layer.hour:02}:00:00Z"
+
+
+def _available(layer, dataset, since, get):
+    url = fetch.griddap_url(dataset.server, dataset.name, "time", f"({iso(since)}):(last)")
+    return [f"{parse(line):%Y-%m-%d}" for line in get(url).decode().split("\n")[2:] if line]
+
+
+def _requests(wanted, days_per_request):
+    """Newest first, as (first, last) spans of at most `days_per_request` days."""
+    spans = []
+    for date in sorted(wanted, reverse=True):
+        if spans and parse(spans[-1][1]) - parse(date) < timedelta(days=days_per_request):
+            spans[-1][0] = date
+        else:
+            spans.append([date, date])
+    return spans
+
+
+def _fields(layer, body):
+    """The maps in one answer. ERDDAP sends a row per cell: by time, then south to north, then west to east."""
+    width = round((layer.east - layer.west) / layer.step) + 1
+    height = round((layer.north - layer.south) / layer.step) + 1
+    size = width * height
+    lines = body.decode().split("\n")
+    rows = [line for line in lines[2:] if line]
+    if lines[0] != f"time,latitude,longitude,{layer.variable}" or not rows or len(rows) % size:
+        raise fetch.SourceError(f"{layer.ID}: expected maps of {width} by {height} cells, got {len(rows)} rows")
+    for first in range(0, len(rows), size):
+        at, south, west, _ = rows[first].split(",")
+        if abs(float(south) - layer.south) > layer.step / 2 or abs(float(west) - layer.west) > layer.step / 2:
+            raise fetch.SourceError(f"{layer.ID}: the grid starts at {south}, {west}, not {layer.south}, {layer.west}")
+        values = [fetch.number(row.rsplit(",", 1)[1]) for row in rows[first:first + size]]
+        values = [None if value is None else round(value, layer.digits) for value in values]
+        yield {
+            "id": layer.ID, "date": at[:10], "unit": layer.unit,
+            "west": layer.west, "north": layer.north, "step": layer.step, "width": width, "height": height,
+            "values": [value for row in reversed(range(height)) for value in values[row * width:(row + 1) * width]],
+        }
+
+
+def update(layer, files, now, keep_raw, backfill=False, get=fetch.get, clock=time.monotonic):
+    """(days written, problems by name)."""
+    started, written, problems = clock(), set(), {}
+    today = f"{now:%Y-%m-%d}"
+    since = now - timedelta(days=YEAR if backfill else LOOK_BACK_DAYS)
+    have = set(dates(files, layer.ID))
+
+    def read(dataset, wanted):
+        for first, last in _requests(wanted, dataset.days_per_request):
+            if clock() - started > STOP_AFTER_SECONDS:
+                problems["unfinished"] = f"out of time before {last}. The next run goes on from there."
+                return
+            try:
+                url = fetch.griddap_url(
+                    dataset.server, dataset.name, layer.variable, f"({_stamp(layer, first)}):({_stamp(layer, last)})",
+                    f"({layer.south}):{layer.every}:({layer.north})", f"({layer.west}):{layer.every}:({layer.east})")
+                body = get(url)
+                keep_raw(f"{first}_{last}.csv", body)
+                for field in _fields(layer, body):
+                    if field["date"] <= today and any(value is not None for value in field["values"]):
+                        write_json(files, map_key(layer.ID, field["date"]), field)
+                        written.add(field["date"])
+            except Exception as err:  # one bad answer must not cost the other days
+                problems[f"{first} to {last}"] = f"{type(err).__name__}: {err}"[:500]
+
+    if backfill and layer.archive:
+        read(layer.archive, set(_available(layer, layer.archive, since, get)) - have)
+    current = _available(layer, layer.dataset, since, get)
+    read(layer.dataset, (set(current) - have - written) | set(current[-REFRESH_DAYS:]))
+    return sorted(written), problems
