@@ -4,18 +4,22 @@ import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge } from '@na
 import { DAY, HOUR, hourly, type Crossing, type Placed } from '../analysis';
 import { differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
 import { day, useUnits } from '../units';
-import { BOUNDS, LEVEL } from './geo';
+import { inside, type Area } from './areas';
+import { BLOCKS, LEVEL } from './geo';
 import { dateFor, formatValue, limitOf, nameOf, noteOn, useField, valueAt } from './layers';
 import type { CoastScene, Project, View } from './scene';
 
 export interface GliderShown { line: GliderLine; crossing: Crossing | undefined }
 interface Props {
+  area: Area;
   gauges: TideGauge[];
   gliders: GliderShown[];
   mooring: Mooring | undefined;
   buoys: Buoy[];
   cameras: Camera[];
   layers: MapLayer[];
+  /** Other areas can be visited: get their ground ready. */
+  ahead: boolean;
   hourIndex: number;
   selected: string;
   onSelect: (gauge: string) => void;
@@ -28,16 +32,12 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'above', label: 'From above' },
   { id: 'below', label: 'Under the surface' },
 ];
-const DEGREES = [
-  ...[42, 44, 46, 48].map((lat) => ({ lon: -128, lat, text: `${lat}°N` })),
-  ...[-127, -126, -125].map((lon) => ({ lon, lat: 40.4, text: `${-lon}°W` })),
-];
 const ARROWS = <><kbd aria-label="left">←</kbd> <kbd aria-label="up">↑</kbd> <kbd aria-label="down">↓</kbd> <kbd aria-label="right">→</kbd></>;
 const START = { gauges: true, gliders: true, mooring: true, buoys: true, cameras: false, grid: true, contours: true };
 type Shown = typeof START;
 const placed = (line: GliderLine) => line.columns.filter((c): c is Placed => c.lat !== null && c.lon !== null);
 
-export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, layers, hourIndex, selected, onSelect, onGlider, onBuoy }: Props) {
+export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cameras, layers, ahead, hourIndex, selected, onSelect, onGlider, onBuoy }: Props) {
   const units = useUnits();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -50,12 +50,13 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
   // The temperature map is what the coast opens with, when there is one.
   const [layerId, setLayer] = useState('sst-anomaly');
   const layer = layers.find((l) => l.id === layerId);
+  const start = useRef(area);
   const labels = useRef(new Map<string, HTMLElement>());
   const place = useRef<(project: Project) => void>(() => {});
 
   const time = gauges[0] ? Date.parse(gauges[0].startAt) + hourIndex * HOUR : Date.now();
-  const { field, date, failed: fieldFailed } = useField(layer, layer && dateFor(layer, time));
-  const onMap = (p: { lon: number; lat: number }) => p.lon > BOUNDS.west && p.lon < BOUNDS.east && p.lat > BOUNDS.south && p.lat < BOUNDS.north;
+  const { field, date, failed: fieldFailed } = useField(layer, layer && dateFor(layer, time), area.box);
+  const onMap = (p: { lon: number; lat: number }) => inside(area, p);
   const buoys = allBuoys.filter(onMap).map((b) => ({ ...b, warm: hourly(b.startAt, b.temperature, time), waves: hourly(b.startAt, b.waveHeight, time) }));
   // Two cameras on one roof are one mark.
   const spots = cameras.filter((c, i) => onMap(c) && cameras.findIndex((o) => o.lat === c.lat && o.lon === c.lon) === i);
@@ -77,7 +78,7 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
     ].sort((a, b) => b.rank - a.rank);
     const taken: DOMRect[] = [];
     const { width = 0, height = 0 } = box.current?.getBoundingClientRect() ?? {};
-    for (const { text, lon, lat } of DEGREES) {
+    for (const { text, lon, lat } of area.degrees) {
       const label = labels.current.get(text);
       const at = on.grid ? project(lon, lat, 0) : null;
       if (label) label.style.cssText = at ? `transform: translate(${at.x}px, ${at.y}px)` : 'display: none';
@@ -115,6 +116,7 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
         if (gone || !canvas.current || !box.current) return;
         made = new CoastScene(canvas.current, (project) => place.current(project), still);
         watch.observe(box.current);
+        made.start(start.current);
         setScene(made);
         await made.load();
       })
@@ -132,13 +134,26 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
   }, [scene, gauges, hourIndex]);
   useEffect(() => scene?.draw(), [scene, selected, units, on]);
   useEffect(() => {
-    if (scene && mooring) scene.setMooring(mooring.lon, mooring.lat);
+    scene?.setMooring(mooring ?? null);
   }, [scene, mooring]);
   useEffect(() => {
-    if (scene) for (const { line, crossing } of gliders) scene.setCurtain(line.id, placed(line), crossing, line.depthStep);
+    if (!scene) return;
+    scene.keepLines(gliders.map(({ line }) => line.id));
+    for (const { line, crossing } of gliders) scene.setCurtain(line.id, placed(line), crossing, line.depthStep);
   }, [scene, gliders]);
   useEffect(() => scene?.setField(field, layer ? limitOf(layer) : 1), [scene, field, layer]);
   useEffect(() => scene?.show(on), [scene, on]);
+  useEffect(() => {
+    if (!scene) return;
+    setProbe(null);
+    scene.setArea(area).catch(() => {}); // the instruments still show, without ground under them
+  }, [scene, area]);
+  // The rest of the coast is fetched when the page has nothing else to do, so that going there is a flight and not a wait.
+  useEffect(() => {
+    if (!scene || !ahead) return;
+    const timer = setTimeout(() => BLOCKS.forEach((_, block) => scene.lay(block).catch(() => {})), 2500);
+    return () => clearTimeout(timer);
+  }, [scene, ahead]);
   useEffect(() => {
     if (!scene) return;
     for (const { line } of gliders) {
@@ -177,7 +192,7 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
           <>
             <canvas ref={canvas} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setProbe(null)} tabIndex={0} role="application"
               aria-label="3D map of the coast and seafloor, with a column at each tide gauge" aria-describedby="coast-keys" />
-            {scene && DEGREES.map(({ text }) => <span key={text} ref={keep(text)} className="degree" aria-hidden="true">{text}</span>)}
+            {scene && area.degrees.map(({ text }) => <span key={text} ref={keep(text)} className="degree" aria-hidden="true">{text}</span>)}
             {scene && on.gauges && gauges.map((g, i) => (
               <button key={g.id} type="button" ref={keep(g.id)} className="mark" aria-pressed={g.id === selected} onClick={() => onSelect(g.id)}
                 style={{ '--mark': `rgb(${levelColor(values[i] ?? 0).map(Math.round).join(' ')})` } as React.CSSProperties}>
@@ -237,7 +252,7 @@ export function CoastView({ gauges, gliders, mooring, buoys: allBuoys, cameras, 
                       <Legend title="Water temperature" background={gradient(temperatureColor, ...TEMPERATURE)}
                         ends={[units.formatTemperature(TEMPERATURE[0]), units.formatTemperature(TEMPERATURE[1])]} />
                     )}
-                    {toggle('mooring', 'Cha’Ba mooring')}
+                    {mooring && toggle('mooring', 'Cha’Ba mooring')}
                     {allBuoys.length > 0 && toggle('buoys', 'Buoys: temperature, waves')}
                     {cameras.length > 0 && toggle('cameras', 'Beach cameras')}
                   </fieldset>

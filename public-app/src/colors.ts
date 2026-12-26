@@ -22,5 +22,5 @@ export const LEVEL_LIMIT = 0.9;
 export const levelColor = differenceColor(LEVEL_LIMIT);
 
 /** Water temperature, °C: the "thermal" scale oceanographers use (cmocean, Thyng et al. 2016). */
-export const TEMPERATURE = [4, 18] as const;
+export const TEMPERATURE = [4, 22] as const;
 export const temperatureColor = scale(...TEMPERATURE, ['#042333', '#2c3395', '#744992', '#b15f82', '#eb7958', '#fbb43d', '#e8fa5b']);
