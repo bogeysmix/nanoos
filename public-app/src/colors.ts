@@ -1,4 +1,4 @@
-// The two color scales. Both run dark to light, so they still read in gray and for color-blind visitors.
+// The color scales. All of them run dark to light, so they still read in gray and for color-blind visitors.
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 
@@ -24,3 +24,13 @@ export const levelColor = differenceColor(LEVEL_LIMIT);
 /** Water temperature, °C: the "thermal" scale oceanographers use (cmocean, Thyng et al. 2016). */
 export const TEMPERATURE = [4, 22] as const;
 export const temperatureColor = scale(...TEMPERATURE, ['#042333', '#2c3395', '#744992', '#b15f82', '#eb7958', '#fbb43d', '#e8fa5b']);
+
+/** Wind in metres a second. The top of the scale is a storm (Beaufort 10). */
+export const WIND = [0, 25] as const;
+export const windColor = scale(...WIND, ['#1c4a4a', '#1f7a6a', '#4fb37c', '#a9dd8f', '#f4fbd2']);
+/** Air pressure in hPa. Low is the end to notice, so it is the light one. */
+export const PRESSURE = [985, 1035] as const;
+export const pressureColor = scale(...PRESSURE, ['#fff1d6', '#ecc083', '#bb8347', '#7c532d', '#46301f']);
+/** Visibility in kilometres: white for fog. The instruments stop at 10 miles. */
+export const VISIBILITY = [0, 16.1] as const;
+export const visibilityColor = scale(...VISIBILITY, ['#ffffff', '#c3d0da', '#8199a9', '#3f637c']);

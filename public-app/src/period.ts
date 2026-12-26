@@ -44,6 +44,7 @@ export function readPeriod(search: URLSearchParams, first: number, today: number
   return past(PRESETS.find((p) => p.id === search.get('period')) ?? PRESETS[0]!, today);
 }
 
+/** The part of the address about the period. */
 export function writePeriod(period: Period): Record<string, string> {
   if (period.preset) return period.preset === PRESETS[0]!.id ? {} : { period: period.preset };
   return { from: isoDay(period.from), to: isoDay(period.to) };
