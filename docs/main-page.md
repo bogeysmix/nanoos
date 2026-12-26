@@ -13,7 +13,8 @@ out in the visitor's browser.
 | Every day on record, with a window to drag | `public-app/src/charts/Timeline.tsx` |
 | The choice of ocean, wind, air temperature, pressure or visibility | `public-app/src/weather.ts`, `coast/MeasureBar.tsx` |
 | Gauge, glider, mooring and weather panels, and the warnings | `public-app/src/panels/` |
-| The cameras page: one player, and what the nearest instruments read | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
+| The cameras page: a map to hop from camera to camera, one big screen, saved photos, nearest instruments | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
+| Laying two photos over each other, `/cameras/compare` | `public-app/src/pages/Compare.tsx`, `shared/src/photos/` (the console uses the same parts) |
 | Feet and °F, or metric. Times are always Pacific | `public-app/src/units.tsx` |
 
 ## Rules it keeps

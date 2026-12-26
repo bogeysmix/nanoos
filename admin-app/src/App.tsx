@@ -3,12 +3,16 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { Button, CoBrand } from '@nanoos/shared';
 import { useAuth } from '@nanoos/shared/auth';
 import { Audit } from './pages/Audit';
+import { CameraDeskPage } from './pages/cameras/CameraDeskPage';
+import { Photos } from './pages/cameras/Photos';
+import { LineUp } from './pages/cameras/LineUp';
 import { Data } from './pages/Data';
 import { Dashboard } from './pages/Dashboard';
 import { Interview } from './pages/Interview';
 import { Interviews } from './pages/Interviews';
 import { People } from './pages/People';
 import { Todos } from './pages/Todos';
+import { Requests } from './pages/Requests';
 import { Viewer } from './pages/share/Viewer';
 
 // Loaded when they are opened, so the rest of the console stays light on a phone.
@@ -19,8 +23,10 @@ const PAGES = [
   { to: '/', name: 'Overview' },
   { to: '/workspace', name: 'Workspace' },
   { to: '/data', name: 'Data' },
+  { to: '/cameras', name: 'Camera photos' },
   { to: '/interview', name: 'Interview' },
   { to: '/todo', name: 'To-do' },
+  { to: '/requests', name: 'Requests' },
   { to: '/people', name: 'People' },
   { to: '/audit', name: 'Audit log' },
 ];
@@ -42,9 +48,13 @@ function Console() {
           <Route path="/workspace/:workspaceId?" element={<Workspaces />} />
           <Route path="/data" element={<Data />} />
           <Route path="/data/files/*" element={<Files />} />
+          <Route path="/cameras" element={<CameraDeskPage />} />
+          <Route path="/cameras/photos" element={<Photos />} />
+          <Route path="/cameras/compare" element={<LineUp />} />
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/todo" element={<Todos />} />
+          <Route path="/requests" element={<Requests />} />
           <Route path="/people" element={<People />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />

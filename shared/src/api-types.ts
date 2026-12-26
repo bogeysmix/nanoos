@@ -140,6 +140,7 @@ export interface Comparison {
   first: Photo;
   second: Photo;
   mode: "slide" | "fade" | "flip" | "difference";
+  view: number;
   shift: Shift;
   tone: Tone;
 }
@@ -192,6 +193,22 @@ export interface DataTable {
   about: string;
   columns: string[];
   meanings: Record<string, string>;
+}
+
+/** One issue on GitHub that was sent from the console (handlers/feature_requests.py). */
+export interface FeatureRequest {
+  number: number;
+  title: string;
+  details: string;
+  url: string;
+  status: "open" | "done" | "declined";
+  askedAt: string;
+}
+
+export interface FeatureRequestList {
+  connected: boolean;
+  public: boolean;
+  requests: FeatureRequest[];
 }
 
 export interface FileFolder {
@@ -500,8 +517,14 @@ export interface NewComparison {
   first: string;
   second: string;
   mode?: "slide" | "fade" | "flip" | "difference";
+  view?: number;
   shift?: Shift;
   tone?: Tone;
+}
+
+export interface NewFeatureRequest {
+  title: string;
+  details?: string;
 }
 
 export interface NewTodo {
