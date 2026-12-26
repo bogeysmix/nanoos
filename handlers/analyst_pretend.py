@@ -22,14 +22,14 @@ CODE = """import { useState } from 'react';
 import { Page, Grid, Panel, Stat, Coast3D, TimeSeries, Bars, Flint, Heatmap, Toggle, Note, pivot, fmt } from 'kit';
 
 export default function Dashboard({ data }) {
-  const [state, setState] = useState('Both');
-  const gauges = data.gauges.filter((g) => state === 'Both' || g.state === state);
+  const [state, setState] = useState('All');
+  const gauges = data.gauges.filter((g) => state === 'All' || g.state === state);
   const highest = [...gauges].sort((a, b) => b.latest_anomaly - a.latest_anomaly)[0];
   const names = [...new Set(data.surge.map((r) => r.name))];
   const newest = data.coast.at(-1);
   return (
     <Page title="Water levels along the coast" subtitle="Measured minus predicted tide, past 30 days"
-      controls={<Toggle label="State" value={state} onChange={setState} options={['Both', 'WA', 'OR']} />}
+      controls={<Toggle label="State" value={state} onChange={setState} options={['All', 'WA', 'OR', 'CA']} />}
       hero={<Coast3D height={540} points={gauges.map((g) => ({ lat: g.lat, lon: g.lon, value: g.latest_anomaly, label: g.name }))} unit="m"
         sections={[{ label: 'Trinidad Head glider', rows: data.crossing }]} />}>
       <Grid min={200}>
@@ -73,7 +73,7 @@ class PretendAnalyst:
             return self._say("I should look at the newest reading of every gauge first, and compare each with its predicted tide.",
                              "", ("query_data", {"purpose": "The newest reading at every tide gauge", "sql": LOOK}), on_part)
         if done == 1 and drawing:
-            return self._say("There are twelve gauges on a coast that runs north to south, so a map in 3D and bars in the same order "
+            return self._say("The gauges stand along a coast that runs north to south, so a map in 3D and bars in the same order "
                              "suit them. The past month is a line for each gauge.", "", ("write_dashboard", {
                                  "title": "Water levels along the coast", "summary": "Map, bars and the past month",
                                  "queries": QUERIES, "code": CODE}), on_part)

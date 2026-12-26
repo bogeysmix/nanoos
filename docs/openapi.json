@@ -96,6 +96,87 @@
         }
       }
     },
+    "/admin/files": {
+      "get": {
+        "operationId": "list_folder",
+        "summary": "What is directly inside the folder `?in=`, and how much each folder there holds.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileFolder"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/files/link": {
+      "get": {
+        "operationId": "link_to_file",
+        "summary": "An address the browser can download the file `?key=` from, good for a few minutes.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/files/open": {
+      "get": {
+        "operationId": "open_file",
+        "summary": "What is inside the file `?key=`. A table comes a page at a time, from row `?from=`.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/ingest-runs": {
       "get": {
         "operationId": "list_ingest_runs",
@@ -322,6 +403,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/inventory": {
+      "get": {
+        "operationId": "read_inventory",
+        "summary": "How much of everything there is, and which dates it covers.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
                 }
               }
             }
@@ -2146,6 +2254,95 @@
         "title": "DataTable",
         "type": "object"
       },
+      "FileFolder": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "about": {
+            "title": "About",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FolderEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "about",
+          "entries"
+        ],
+        "title": "FileFolder",
+        "type": "object"
+      },
+      "FileLink": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "FileLink",
+        "type": "object"
+      },
+      "FolderEntry": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "boolean"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "modified": {
+            "title": "Modified",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "key",
+          "label",
+          "folder",
+          "files",
+          "bytes",
+          "modified"
+        ],
+        "title": "FolderEntry",
+        "type": "object"
+      },
       "GliderColumn": {
         "description": "Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step.",
         "properties": {
@@ -2562,6 +2759,169 @@
         "title": "InterviewView",
         "type": "object"
       },
+      "Inventory": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/InventorySource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "bytes",
+          "sources"
+        ],
+        "title": "Inventory",
+        "type": "object"
+      },
+      "InventoryItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Until"
+          },
+          "readings": {
+            "default": 0,
+            "title": "Readings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "key"
+        ],
+        "title": "InventoryItem",
+        "type": "object"
+      },
+      "InventorySource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "mapDays": {
+            "title": "Mapdays",
+            "type": "integer"
+          },
+          "readings": {
+            "title": "Readings",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "files",
+          "bytes",
+          "since",
+          "until",
+          "mapDays",
+          "readings",
+          "items",
+          "places"
+        ],
+        "title": "InventorySource",
+        "type": "object"
+      },
       "Invitation": {
         "additionalProperties": false,
         "properties": {
@@ -2921,6 +3281,83 @@
           "items"
         ],
         "title": "MooringPanel",
+        "type": "object"
+      },
+      "OpenFile": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "modified": {
+            "title": "Modified",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "table",
+              "json",
+              "text",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "columns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "first": {
+            "default": 0,
+            "title": "First",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "value": {
+            "default": null,
+            "title": "Value"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "cut": {
+            "default": false,
+            "title": "Cut",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "bytes",
+          "modified",
+          "kind"
+        ],
+        "title": "OpenFile",
         "type": "object"
       },
       "PickedPart": {

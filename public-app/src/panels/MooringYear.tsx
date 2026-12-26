@@ -1,43 +1,47 @@
 import type { Mooring } from '@nanoos/shared';
-import { average, DAY, HOUR } from '../analysis';
+import { average, daily, DAY, timeAt } from '../analysis';
 import { LineChart } from '../charts/LineChart';
-import { day, dayAndYear, hour, month, monthAndYear, useUnits } from '../units';
+import { noonOf, type Period } from '../period';
+import { dateMarks, day, dayAndYear, hour, monthAndYear, useUnits } from '../units';
 
-export function MooringYear({ mooring }: { mooring: Mooring }) {
+/** At least a year, so that the season shows. `chosen` marks a shorter period in it. */
+export function MooringYear({ mooring, live, when, chosen }: { mooring: Mooring; live: boolean; when: string; chosen: Period | null }) {
   const units = useUnits();
-  const start = Date.parse(mooring.startAt);
+  const byDay = daily(mooring);
+  const start = timeAt(mooring, 0);
   const newest = Date.parse(mooring.newestDataAt);
-  const end = start + (mooring.temperature.length - 1) * HOUR;
-  const silent = end - newest > 2 * DAY;
+  const end = timeAt(mooring, mooring.temperature.length - 1);
+  const silent = live && end - newest > 2 * DAY;
 
+  const mean = average(mooring.temperature.filter((_, i) => !chosen || (timeAt(mooring, i) >= noonOf(chosen.from) - DAY / 2 && timeAt(mooring, i) < noonOf(chosen.to) + DAY / 2)));
   const months = new Map<string, (number | null)[]>();
   mooring.temperature.forEach((value, i) => {
-    const key = monthAndYear(start + i * HOUR);
+    const key = monthAndYear(timeAt(mooring, i));
     months.set(key, [...(months.get(key) ?? []), value]);
   });
-  const firsts: { at: number; text: string }[] = [];
-  for (let at = start + 12 * HOUR; at < end; at += DAY) if (day(at).endsWith(' 1')) firsts.push({ at, text: month(at) });
 
   return (
     <>
       <p className="reading">
-        <b>{units.formatTemperature(mooring.latest.temperature)}</b> {silent ? 'at the last good reading' : 'at the newest reading'}
-        <span>{hour(newest)} Pacific, {units.formatDepth(mooring.latest.depth)} down, off La Push.{silent && ' The mooring has sent no good surface temperature since.'}</span>
+        {live ? <><b>{units.formatTemperature(mooring.latest.temperature)}</b> {silent ? 'at the last good reading' : 'at the newest reading'}
+        <span>{hour(newest)} Pacific, {units.formatDepth(mooring.latest.depth)} down, off La Push.{silent && ' The mooring has sent no good surface temperature since.'}</span></> : <><b>{mean === null ? 'No good reading' : units.formatTemperature(mean)}</b>{mean !== null && ' on average'}
+          <span>{when[0]!.toUpperCase() + when.slice(1)}, {units.formatDepth(mooring.latest.depth)} down, off La Push.</span></>}
       </p>
-      <LineChart label="Surface temperature at the Cha'Ba mooring over the past year" start={start} step={HOUR} height={260}
+      <LineChart label="Surface temperature at the Cha'Ba mooring" start={start} step={(end - start) / Math.max(mooring.temperature.length - 1, 1)} height={260}
         lines={[{ name: 'Surface temperature', color: 'var(--nanoos-crimson)', values: mooring.temperature }]}
         shade={silent ? { from: newest, to: end, text: 'No data' } : undefined}
-        ticks={firsts.filter((_, i) => i % 2 === 0)} yTicks={units.temperatureTicks}
-        formatTick={(v) => `${Math.round(units.temperature(v))} ${units.temperatureUnit}`} formatValue={units.formatTemperature} formatTime={hour} />
+        chosen={chosen ? { from: noonOf(chosen.from), to: noonOf(chosen.to) } : undefined} ticks={dateMarks(start, end, 6)} yTicks={units.temperatureTicks}
+        formatTick={(v) => `${Math.round(units.temperature(v))} ${units.temperatureUnit}`} formatValue={units.formatTemperature} formatTime={byDay ? day : hour} />
+      {chosen && <p className="chart-under">The marked part is the period you chose. This chart never shows less than a year, so that the season can be seen.</p>}
       <details>
         <summary>Monthly averages as a table</summary>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Month</th><th>Average</th><th>Hours with good data</th></tr></thead>
+            <thead><tr><th>Month</th><th>Average</th><th>{byDay ? 'Days' : 'Hours'} with good data</th></tr></thead>
             <tbody>
               {[...months].map(([name, values]) => {
                 const mean = average(values);
-                return mean === null ? null : <tr key={name}><td data-label="Month">{name}</td><td data-label="Average">{units.formatTemperature(mean)}</td><td data-label="Hours">{values.filter((v) => v !== null).length} of {values.length}</td></tr>;
+                return mean === null ? null : <tr key={name}><td data-label="Month">{name}</td><td data-label="Average">{units.formatTemperature(mean)}</td><td data-label={byDay ? 'Days' : 'Hours'}>{values.filter((v) => v !== null).length} of {values.length}</td></tr>;
               })}
             </tbody>
           </table>

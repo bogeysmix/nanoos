@@ -7,12 +7,19 @@
   coverage/<source>.json    when a source's first stored reading is from
   maps/<layer>/<date>.json  one day of one map layer
 """
+import base64
 import gzip
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 LOCAL = Path(__file__).resolve().parent.parent.parent / ".data"
+LINK_SECONDS = 300
+
+
+def _entry(key, size, modified):
+    return {"key": key, "bytes": size, "modified": modified.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
 class LocalFiles:
@@ -30,15 +37,25 @@ class LocalFiles:
 
     def list(self, prefix):
         """Every key that begins with `prefix`, in order."""
-        keys = (path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file())
-        return sorted(key for key in keys if key.startswith(prefix))
+        return [entry["key"] for entry in self.entries(prefix)]
+
+    def entries(self, prefix):
+        """The same, with the size of each file and when it was written."""
+        found = ((path.relative_to(self.root).as_posix(), path.stat()) for path in self.root.rglob("*") if path.is_file())
+        return [_entry(key, stat.st_size, datetime.fromtimestamp(stat.st_mtime, timezone.utc))
+                for key, stat in sorted(found) if key.startswith(prefix)]
+
+    def link(self, key):
+        """Where a browser can download the file."""
+        return "data:application/octet-stream;base64," + base64.b64encode(self.read(key)).decode()
 
 
 class S3Files:
     def __init__(self, bucket):
         import boto3  # in the Lambda runtime
+        from botocore.config import Config
 
-        self._s3, self._bucket = boto3.client("s3"), bucket
+        self._s3, self._bucket = boto3.client("s3", config=Config(signature_version="s3v4")), bucket
 
     def write(self, key, body, content_type):
         self._s3.put_object(Bucket=self._bucket, Key=key, Body=body, ContentType=content_type)
@@ -50,8 +67,17 @@ class S3Files:
             return None
 
     def list(self, prefix):
+        return [entry["key"] for entry in self.entries(prefix)]
+
+    def entries(self, prefix):
         pages = self._s3.get_paginator("list_objects_v2").paginate(Bucket=self._bucket, Prefix=prefix)
-        return sorted(item["Key"] for page in pages for item in page.get("Contents", []))
+        return sorted((_entry(item["Key"], item["Size"], item["LastModified"])
+                       for page in pages for item in page.get("Contents", [])), key=lambda entry: entry["key"])
+
+    def link(self, key):
+        name = key.rsplit("/", 1)[-1].replace('"', "")
+        return self._s3.generate_presigned_url("get_object", ExpiresIn=LINK_SECONDS, Params={
+            "Bucket": self._bucket, "Key": key, "ResponseContentDisposition": f'attachment; filename="{name}"'})
 
 
 _files = None

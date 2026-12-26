@@ -8,7 +8,9 @@ out in the visitor's browser.
 | What the page says in words, and how a glider's record is cut into crossings | `public-app/src/analysis.ts` |
 | The 3D coast | `public-app/src/coast/` |
 | The areas a visitor can switch between | `public-app/src/coast/areas.ts` |
-| Thirty days along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
+| The period a visitor looks at, and what the API is asked for it | `public-app/src/period.ts`, `usePeriod.ts` |
+| The period along the coast, which is also the time slider | `public-app/src/charts/CoastStrip.tsx` |
+| Every day on record, with a window to drag | `public-app/src/charts/Timeline.tsx` |
 | Gauge, glider and mooring panels | `public-app/src/panels/` |
 | The cameras page: one player, and what the nearest instruments read | `public-app/src/pages/Cameras.tsx`, `public-app/src/cameras/` |
 | Feet and °F, or metric. Times are always Pacific | `public-app/src/units.tsx` |
@@ -36,6 +38,22 @@ area with the box of coast it covers and where the 3D views look from, and every
 An area is offered once at least three tide gauges stand in it, so a new one appears when its data does. The page
 holds every area's readings from the start, so switching waits for nothing but the map of the day, which it asks for
 with `?box=`. Areas overlap a little: an instrument near an edge shows in both.
+
+## The period
+
+One choice sets the time for the map and every chart: past 30 days, 3 months, year or 5 years, or any dates. It is kept
+in the address, and going to another area keeps it.
+
+- **Words follow the data on screen.** The last answer stays up while the next loads, together with the period it is
+  about, so never write dates from the period that was asked for.
+- **Up to 92 days come by the hour, longer ones as a value a day**: the average, and the highest hour beside it, or a
+  storm would vanish. The tide itself is only drawn by the hour, so the three days around the slider are asked for apart.
+- **The headline says "is" only when the period ends today.** For an earlier one it says how the sea ran on average.
+- **Gliders are asked for whole seasons**, since one crossing takes weeks. Over a year or more, a crossing is set
+  against the same season at the period's start, and the page says nothing when there was none.
+- **A map is shown only within ten days of the moment on the slider.**
+- Playing a long period shows about 120 days of it, to keep the number of maps asked for small.
+- A new kind of map layer stays hidden until `layers.ts` has a name for it.
 
 ## The seafloor
 

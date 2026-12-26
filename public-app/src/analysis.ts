@@ -13,32 +13,42 @@ export const average = (values: (number | null)[]): number | null => {
   return good.length ? good.reduce((sum, v) => sum + v, 0) / good.length : null;
 };
 
-export interface CoastNow {
+export interface Standing {
   state: 'above' | 'below' | 'close' | 'mixed' | 'silent';
   low: number;
   high: number;
   reporting: number;
   above: number;
-  newestAt: number;
-  peak: { gauge: TideGauge; value: number; at: number } | null;
 }
 
 /** The last 24 hours along the whole coast. One reading swings by the hour; a day's average does not. */
-export function coastNow(gauges: TideGauge[], now: number): CoastNow {
+export function coastNow(gauges: TideGauge[], now: number): Standing & { newestAt: number } {
   const fresh = gauges.filter((g) => now - Date.parse(g.newestDataAt) < FRESH);
   const means = fresh.map((g) => average(g.anomaly.slice(-24))).filter((v) => v !== null);
-  let peak: CoastNow['peak'] = null;
+  return { ...standing(means), newestAt: Math.max(...gauges.map((g) => Date.parse(g.newestDataAt))) };
+}
+
+/** A whole period along the coast, from the gauges that reported for at least half of it. */
+export const coastOver = (gauges: TideGauge[]) =>
+  standing(gauges.filter((g) => g.anomaly.filter((v) => v !== null).length >= g.anomaly.length / 2).map((g) => average(g.anomaly)!));
+
+/** The highest reading at any gauge, and when. */
+export function peakAlong(gauges: TideGauge[]) {
+  let peak: { gauge: TideGauge; value: number; at: number } | null = null;
   for (const gauge of gauges) {
-    gauge.anomaly.forEach((value, i) => {
-      if (value !== null && (!peak || value > peak.value)) peak = { gauge, value, at: Date.parse(gauge.startAt) + i * HOUR };
-    });
+    const top = highest(gauge, gauge.anomaly, gauge.anomalyMax);
+    if (top && (!peak || top.value > peak.value)) peak = { gauge, ...top };
   }
+  return peak;
+}
+
+function standing(means: number[]): Standing {
   const low = Math.min(...means);
   const high = Math.max(...means);
   const above = means.filter((v) => v > CLOSE).length;
   const below = means.filter((v) => v < -CLOSE).length;
   const state = !means.length ? 'silent' : above === means.length ? 'above' : below === means.length ? 'below' : !above && !below ? 'close' : 'mixed';
-  return { state, low, high, reporting: means.length, above, newestAt: Math.max(...gauges.map((g) => Date.parse(g.newestDataAt))), peak };
+  return { state, low, high, reporting: means.length, above };
 }
 
 // ---------- Gliders ----------
@@ -117,11 +127,18 @@ export function crossings(line: GliderLine): Crossing[] {
     .map((r) => ({ id: r[0]!.at, from: r[0]!.at, to: r.at(-1)!.at, columns: r }));
 }
 
-const middle = (c: Crossing) => (Date.parse(c.from) + Date.parse(c.to)) / 2;
+export const middle = (c: Crossing) => (Date.parse(c.from) + Date.parse(c.to)) / 2;
 
-/** The crossing to set the newest one against: the latest that is about a month older, or else the oldest. */
-export function earlierThan(all: Crossing[], later: Crossing): Crossing | undefined {
+/**
+ * The crossing to set the newest one against: the latest that is about a month older, or else the oldest. With `target`,
+ * the one nearest that moment.
+ */
+export function earlierThan(all: Crossing[], later: Crossing, target?: (later: number) => number): Crossing | undefined {
   const before = all.filter((c) => middle(c) < middle(later));
+  if (target && before.length) {
+    const wanted = target(middle(later));
+    return before.reduce((a, b) => (Math.abs(middle(b) - wanted) < Math.abs(middle(a) - wanted) ? b : a));
+  }
   return before.findLast((c) => middle(later) - middle(c) >= 25 * DAY) ?? before[0];
 }
 
@@ -160,9 +177,28 @@ export function overMap(field: MapField, box: { west: number; east: number; sout
   return area ? { mean: sum / area, above: above / area } : null;
 }
 
-/** A value from an hourly list at a moment, looking back a few hours, since buoys often skip one. */
-export function hourly(startAt: string, values: (number | null)[], time: number, back = 3): number | null {
-  const i = Math.round((time - Date.parse(startAt)) / HOUR);
-  for (let k = 0; k <= back; k++) if (values[i - k] != null) return values[i - k]!;
+// ---------- Lists of readings ----------
+
+/** Long periods come as one average for each UTC day, short ones by the hour. */
+export interface Listed { startAt: string; stepHours?: number }
+const stepOf = (item: Listed) => item.stepHours ?? 1;
+export const daily = (item: Listed) => stepOf(item) >= 24;
+/** The moment a value stands for: its hour, or the middle of its day. */
+export const timeAt = (item: Listed, i: number) => Date.parse(item.startAt) + (i + (daily(item) ? 0.5 : 0)) * stepOf(item) * HOUR;
+export const indexAt = (item: Listed, time: number) => (daily(item) ? Math.floor : Math.round)((time - Date.parse(item.startAt)) / (stepOf(item) * HOUR));
+
+/** The highest of a list, and when. `highs` holds each day's highest hour when the values are averages. */
+export function highest(item: Listed, values: (number | null)[], highs?: (number | null)[] | null): { value: number; at: number } | null {
+  let best: { value: number; at: number } | null = null;
+  (highs ?? values).forEach((value, i) => {
+    if (value !== null && (!best || value > best.value)) best = { value, at: timeAt(item, i) };
+  });
+  return best;
+}
+
+/** A value from a list at a moment. Hourly ones look back a few hours, since buoys often skip one. */
+export function valueAround(item: Listed, values: (number | null)[], time: number): number | null {
+  const i = indexAt(item, time);
+  for (let k = 0; k <= (daily(item) ? 0 : 3); k++) if (values[i - k] != null) return values[i - k]!;
   return null;
 }
