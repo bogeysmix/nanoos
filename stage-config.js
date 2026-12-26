@@ -17,6 +17,16 @@ const ROOT_DOMAIN = 'pnwocean.org';
 // may subscribe to it, and some also need data retention turned on, before a Lambda can: README, "The interview".
 const INTERVIEW_MODEL = 'us.anthropic.claude-sonnet-5';
 
+// The models that can be chosen in the data workspace (handlers/analyst_model.py). The first is the usual one. A model
+// goes on this list only when the account can already use it: README, "The data workspace". `thinking` is how it is
+// asked to think.
+const ANALYST_MODELS = [
+  { id: 'us.anthropic.claude-sonnet-5', label: 'Claude Sonnet 5', note: 'quick and capable', thinking: 'adaptive' },
+  { id: 'us.anthropic.claude-opus-5', label: 'Claude Opus 5', note: 'most thorough, slower', thinking: 'adaptive' },
+  { id: 'us.anthropic.claude-haiku-4-5-20251001-v1:0', label: 'Claude Haiku 4.5', note: 'fastest, for simple questions', thinking: 'budget' },
+];
+const profileArn = (id) => ({ 'Fn::Sub': `arn:aws:bedrock:\${AWS::Region}:\${AWS::AccountId}:inference-profile/${id}` });
+
 // The fixed hosted zone ID AWS uses for every CloudFront alias record.
 const CLOUDFRONT_ZONE_ID = 'Z2FDTNDATAQYW2';
 const DEV_ORIGINS = ['http://localhost:5183', 'http://localhost:5184'];
@@ -67,6 +77,9 @@ function buildStageConfig(stage, settings = {}) {
     corsOrigins: hasDomains ? [...[...publicHosts, adminHost].map((host) => `https://${host}`), ...devOrigins] : ['*'],
     interviewModel: INTERVIEW_MODEL,
     interviewFoundationModel: INTERVIEW_MODEL.replace(/^[a-z]+\./, ''),
+    analystModels: JSON.stringify(ANALYST_MODELS),
+    analystProfiles: ANALYST_MODELS.map((model) => profileArn(model.id)),
+    analystFoundationModels: ANALYST_MODELS.map((model) => `arn:aws:bedrock:*::foundation-model/${model.id.replace(/^[a-z]+\./, '')}`),
     idTokenMinutes: 60,
     refreshTokenDays: isProd ? 30 : 1,
   };

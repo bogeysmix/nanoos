@@ -5,6 +5,9 @@ against fixture data. Nothing here touches AWS.
 The interview is answered by a stand-in. To talk to the real model, and be billed for it by Amazon Bedrock:
   INTERVIEW_MODEL=us.anthropic.claude-sonnet-5 AWS_PROFILE=<profile> AWS_REGION=us-east-1 npm run dev:api
 
+The data workspace is too. For the real models there, set ANALYST_MODELS the same way, to the list that
+`node -p "require('./stage-config.js').buildStageConfig('prod').analystModels"` prints.
+
 Instead of Cognito, the admin console sends `X-Dev-User: <userId from handlers/fixtures/users.json>`
 and this server builds the same token claims the pre-token trigger would produce.
 """
@@ -17,6 +20,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 os.environ.pop("STAGE", None)
 os.environ.pop("DATA_BUCKET", None)
+os.environ.pop("ANALYST_FUNCTION", None)
 os.environ.pop("USERS_TABLE", None)  # never a deployed stage's tables, whatever is set in this shell
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

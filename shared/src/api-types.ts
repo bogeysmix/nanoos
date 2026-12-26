@@ -1,6 +1,12 @@
 // GENERATED FILE. Do not edit by hand.
 // Source: handlers/common/models.py. Regenerate with: npm run generate:types
 
+export interface AnalystModel {
+  id: string;
+  label: string;
+  note: string;
+}
+
 export interface AuditEntry {
   auditId: string;
   at: string;
@@ -15,6 +21,52 @@ export interface AuditEntry {
 
 export interface AuditList {
   entries: AuditEntry[];
+}
+
+export interface DashboardChoice {
+  turnId: string;
+}
+
+export interface DashboardData {
+  turnId: string;
+  results: Record<string, QueryResult>;
+}
+
+/** Run again each time the dashboard is opened, so it always shows the newest data. */
+export interface DashboardQuery {
+  name: string;
+  sql: string;
+  mapDays?: number;
+  mapUntil?: string | null;
+}
+
+export interface DataCatalog {
+  sources: DataSource[];
+}
+
+export interface DataItem {
+  id: string;
+  name: string;
+  newestDataAt: string | null;
+}
+
+export interface DataSource {
+  id: string;
+  title: string;
+  measures: string;
+  provider: string;
+  url: string;
+  caveats: string;
+  newestDataAt: string | null;
+  items: DataItem[];
+  tables: DataTable[];
+}
+
+export interface DataTable {
+  name: string;
+  about: string;
+  columns: string[];
+  meanings: Record<string, string>;
 }
 
 /** Twelve hours of a glider's dives. temperature[i] covers depths from i * depthStep metres down one step. */
@@ -100,6 +152,15 @@ export interface InterviewView {
   waiting: boolean;
 }
 
+/** React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/). */
+export interface LiveDashboard {
+  turnId: string;
+  title: string;
+  summary?: string;
+  code: string;
+  queries: DashboardQuery[];
+}
+
 export interface Me {
   user: User;
 }
@@ -125,6 +186,19 @@ export interface MooringPanel {
   id: string;
   generatedAt: string;
   items: Mooring[];
+}
+
+export interface QueryResult {
+  columns?: string[];
+  rows?: unknown[][];
+  more?: boolean;
+  problem?: string | null;
+}
+
+export interface Question {
+  text: string;
+  model: string;
+  kind?: "question" | "repair";
 }
 
 /** The newest good reading of one station, mooring or glider line. */
@@ -154,6 +228,17 @@ export interface Section {
 
 export interface SectionList {
   sections: Section[];
+}
+
+/** One thing the analyst did on the way to an answer, in the order it happened. */
+export interface Step {
+  kind: "thinking" | "note" | "query" | "file" | "dashboard";
+  text?: string;
+  sql?: string | null;
+  columns?: string[];
+  rows?: unknown[][];
+  count?: number | null;
+  problem?: string | null;
 }
 
 export interface Summary {
@@ -189,6 +274,26 @@ export interface TideLatest {
   anomaly: number | null;
 }
 
+/** One question and everything done to answer it (handlers/analyst.py). */
+export interface Turn {
+  workspaceId: string;
+  turnId: string;
+  kind: "question" | "repair";
+  question: string;
+  model: string;
+  status: "queued" | "working" | "done" | "failed" | "stopped";
+  steps?: Step[];
+  writing?: string | null;
+  answer?: string;
+  problem?: string | null;
+  dashboard?: LiveDashboard | null;
+  askedAt: string;
+  updatedAt: string;
+  tokensIn?: number;
+  tokensOut?: number;
+  revision: number;
+}
+
 export interface User {
   userId: string;
   name: string;
@@ -204,4 +309,37 @@ export interface UserList {
 
 export interface UserPatch {
   status: "active" | "disabled";
+}
+
+export interface WorkspaceList {
+  workspaces: WorkspaceRow[];
+  models: AnalystModel[];
+}
+
+export interface WorkspacePatch {
+  title?: string | null;
+  archived?: boolean | null;
+}
+
+export interface WorkspaceRow {
+  workspaceId: string;
+  userId: string;
+  personName: string;
+  title: string;
+  archived: boolean;
+  updatedAt: string;
+}
+
+export interface WorkspaceView {
+  workspaceId: string;
+  userId: string;
+  personName: string;
+  title: string;
+  model: string;
+  archived?: boolean;
+  dashboard?: LiveDashboard | null;
+  lastTurnId?: string | null;
+  revision: number;
+  updatedAt: string;
+  turns: Turn[];
 }

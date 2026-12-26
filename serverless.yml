@@ -44,6 +44,10 @@ provider:
     AUDIT_TABLE: !Ref AuditTable
     INTERVIEWS_TABLE: !Ref InterviewsTable
     INTERVIEW_MODEL: ${self:custom.stageConfig.interviewModel}
+    ANALYST_MODELS: ${self:custom.stageConfig.analystModels}
+    ANALYST_FUNCTION: nanoos-${sls:stage}-analyst # by name, like its permission below: a reference would go round in a circle
+    WORKSPACES_TABLE: !Ref WorkspacesTable
+    TURNS_TABLE: !Ref TurnsTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -69,12 +73,15 @@ provider:
             - dynamodb:PutItem
             - dynamodb:DeleteItem
             - dynamodb:Scan
+            - dynamodb:Query
           Resource:
             - !GetAtt UsersTable.Arn
             - !GetAtt AuditTable.Arn
             - !GetAtt InterviewsTable.Arn
             - !GetAtt ReadingsTable.Arn
             - !GetAtt RunsTable.Arn
+            - !GetAtt WorkspacesTable.Arn
+            - !GetAtt TurnsTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -82,6 +89,9 @@ provider:
         - Effect: Allow
           Action: [s3:ListBucket]
           Resource: [!GetAtt DataBucket.Arn]
+        - Effect: Allow
+          Action: [lambda:InvokeFunction]
+          Resource: [!Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:nanoos-${sls:stage}-analyst"]
 
 functions:
   preToken:
@@ -99,10 +109,18 @@ functions:
   adminApi:
     handler: handlers/admin_api.handler
     timeout: 29 # the interview waits on a language model (handlers/model_api.py). API Gateway stops at 30.
+    memorySize: 1024 # the data workspace builds SQL tables in memory, and a Lambda's speed goes with its memory
     events:
       - httpApi: { method: GET, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: POST, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
       - httpApi: { method: PATCH, path: "/admin/{proxy+}", authorizer: { name: cognitoJwt } }
+
+  # Answers the questions asked in the data workspace. It has no address: adminApi starts it for each question and
+  # does not wait (handlers/analyst.py). The time limit is the longest a Lambda can have, less a margin.
+  analyst:
+    handler: handlers/analyst.handler
+    timeout: 840
+    memorySize: 1024
 
   # Pulls the public data in once a day, a source at a time so one failing leaves the others alone.
   # Early morning on the west coast. Each run fetches its whole window again, so a missed day heals itself.
@@ -242,6 +260,56 @@ resources:
               Condition:
                 StringLike:
                   bedrock:InferenceProfileArn: !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${self:custom.stageConfig.interviewModel}
+
+    # ---------- The data workspace: leave to ask the models on its list ----------
+    # The same two steps as above, and streaming, for each model in ANALYST_MODELS (stage-config.js).
+    AnalystModelsPolicy:
+      Type: AWS::IAM::Policy
+      Properties:
+        PolicyName: nanoos-${sls:stage}-analyst-models
+        Roles: [!Ref IamRoleLambdaExecution]
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource: ${self:custom.stageConfig.analystProfiles}
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource: ${self:custom.stageConfig.analystFoundationModels}
+              Condition:
+                StringLike:
+                  bedrock:InferenceProfileArn: ${self:custom.stageConfig.analystProfiles}
+
+    # A workspace is one row with its current dashboard, and each question asked in it is a row of its own.
+    WorkspacesTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Workspaces-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: workspaceId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: workspaceId, KeyType: HASH }
+    TurnsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Turns-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: workspaceId, AttributeType: S }
+          - { AttributeName: turnId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: workspaceId, KeyType: HASH }
+          - { AttributeName: turnId, KeyType: RANGE }
 
     ReadingsTable:
       Type: AWS::DynamoDB::Table

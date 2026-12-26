@@ -33,6 +33,69 @@
         }
       }
     },
+    "/admin/data": {
+      "get": {
+        "operationId": "read_catalog",
+        "summary": "Every data source that has been collected, with its tables.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataCatalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/data/{table}": {
+      "get": {
+        "operationId": "read_table",
+        "summary": "The first rows of one table.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/ingest-runs": {
       "get": {
         "operationId": "list_ingest_runs",
@@ -393,6 +456,354 @@
         }
       }
     },
+    "/admin/workspaces": {
+      "get": {
+        "operationId": "list_workspaces",
+        "summary": "Every workspace, the last changed first, and the models that can be chosen.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "make_workspace",
+        "summary": "Make an empty workspace.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}": {
+      "get": {
+        "operationId": "read_workspace",
+        "summary": "One workspace with its dashboard and everything asked in it.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "change_workspace",
+        "summary": "Rename a workspace, or put it away and take it out again. Nothing is deleted.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspacePatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/dashboard": {
+      "post": {
+        "operationId": "choose_dashboard",
+        "summary": "Bring back an earlier version of the dashboard.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardChoice"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/data": {
+      "get": {
+        "operationId": "dashboard_data",
+        "summary": "Run the dashboard's queries against the newest data.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/turns": {
+      "post": {
+        "operationId": "ask",
+        "summary": "Store a question and set the analyst to work on it. The page then reads the turn until it is finished.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/turns/{turnId}": {
+      "get": {
+        "operationId": "read_turn",
+        "summary": "One question and what has been done about it so far.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/workspaces/{workspaceId}/turns/{turnId}/stop": {
+      "post": {
+        "operationId": "stop_turn",
+        "summary": "Stop work on a question. The worker finds the row changed and puts its work down.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/chaba-surface-temperature": {
       "get": {
         "operationId": "chaba_surface_temperature",
@@ -508,6 +919,29 @@
       }
     },
     "schemas": {
+      "AnalystModel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "note"
+        ],
+        "title": "AnalystModel",
+        "type": "object"
+      },
       "AuditEntry": {
         "properties": {
           "auditId": {
@@ -576,6 +1010,223 @@
           "entries"
         ],
         "title": "AuditList",
+        "type": "object"
+      },
+      "DashboardChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "turnId": {
+            "title": "Turnid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turnId"
+        ],
+        "title": "DashboardChoice",
+        "type": "object"
+      },
+      "DashboardData": {
+        "properties": {
+          "turnId": {
+            "title": "Turnid",
+            "type": "string"
+          },
+          "results": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QueryResult"
+            },
+            "title": "Results",
+            "type": "object"
+          }
+        },
+        "required": [
+          "turnId",
+          "results"
+        ],
+        "title": "DashboardData",
+        "type": "object"
+      },
+      "DashboardQuery": {
+        "description": "Run again each time the dashboard is opened, so it always shows the newest data.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sql": {
+            "title": "Sql",
+            "type": "string"
+          },
+          "mapDays": {
+            "default": 1,
+            "title": "Mapdays",
+            "type": "integer"
+          },
+          "mapUntil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mapuntil"
+          }
+        },
+        "required": [
+          "name",
+          "sql"
+        ],
+        "title": "DashboardQuery",
+        "type": "object"
+      },
+      "DataCatalog": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/DataSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "title": "DataCatalog",
+        "type": "object"
+      },
+      "DataItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "newestDataAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newestdataat"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "newestDataAt"
+        ],
+        "title": "DataItem",
+        "type": "object"
+      },
+      "DataSource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "measures": {
+            "title": "Measures",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "caveats": {
+            "title": "Caveats",
+            "type": "string"
+          },
+          "newestDataAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newestdataat"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DataItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/DataTable"
+            },
+            "title": "Tables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "measures",
+          "provider",
+          "url",
+          "caveats",
+          "newestDataAt",
+          "items",
+          "tables"
+        ],
+        "title": "DataSource",
+        "type": "object"
+      },
+      "DataTable": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "about": {
+            "title": "About",
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "meanings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Meanings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "about",
+          "columns",
+          "meanings"
+        ],
+        "title": "DataTable",
         "type": "object"
       },
       "GliderColumn": {
@@ -994,6 +1645,43 @@
         "title": "InterviewView",
         "type": "object"
       },
+      "LiveDashboard": {
+        "description": "React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/).",
+        "properties": {
+          "turnId": {
+            "title": "Turnid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "queries": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardQuery"
+            },
+            "title": "Queries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "turnId",
+          "title",
+          "code",
+          "queries"
+        ],
+        "title": "LiveDashboard",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "user": {
@@ -1106,6 +1794,77 @@
           "items"
         ],
         "title": "MooringPanel",
+        "type": "object"
+      },
+      "QueryResult": {
+        "properties": {
+          "columns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Problem"
+          }
+        },
+        "title": "QueryResult",
+        "type": "object"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Text",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "kind": {
+            "default": "question",
+            "enum": [
+              "question",
+              "repair"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "model"
+        ],
+        "title": "Question",
         "type": "object"
       },
       "Reading": {
@@ -1235,6 +1994,85 @@
           "sections"
         ],
         "title": "SectionList",
+        "type": "object"
+      },
+      "Step": {
+        "description": "One thing the analyst did on the way to an answer, in the order it happened.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "thinking",
+              "note",
+              "query",
+              "file",
+              "dashboard"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sql"
+          },
+          "columns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Count"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "Step",
         "type": "object"
       },
       "Summary": {
@@ -1419,6 +2257,129 @@
         "title": "TideLatest",
         "type": "object"
       },
+      "Turn": {
+        "description": "One question and everything done to answer it (handlers/analyst.py).",
+        "properties": {
+          "workspaceId": {
+            "title": "Workspaceid",
+            "type": "string"
+          },
+          "turnId": {
+            "title": "Turnid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "question",
+              "repair"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "working",
+              "done",
+              "failed",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "writing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Writing"
+          },
+          "answer": {
+            "default": "",
+            "title": "Answer",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Problem"
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveDashboard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "askedAt": {
+            "title": "Askedat",
+            "type": "string"
+          },
+          "updatedAt": {
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "tokensIn": {
+            "default": 0,
+            "title": "Tokensin",
+            "type": "integer"
+          },
+          "tokensOut": {
+            "default": 0,
+            "title": "Tokensout",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "turnId",
+          "kind",
+          "question",
+          "model",
+          "status",
+          "askedAt",
+          "updatedAt",
+          "revision"
+        ],
+        "title": "Turn",
+        "type": "object"
+      },
       "User": {
         "properties": {
           "userId": {
@@ -1508,6 +2469,181 @@
           "status"
         ],
         "title": "UserPatch",
+        "type": "object"
+      },
+      "WorkspaceList": {
+        "properties": {
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceRow"
+            },
+            "title": "Workspaces",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AnalystModel"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaces",
+          "models"
+        ],
+        "title": "WorkspaceList",
+        "type": "object"
+      },
+      "WorkspacePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Archived"
+          }
+        },
+        "title": "WorkspacePatch",
+        "type": "object"
+      },
+      "WorkspaceRow": {
+        "properties": {
+          "workspaceId": {
+            "title": "Workspaceid",
+            "type": "string"
+          },
+          "userId": {
+            "title": "Userid",
+            "type": "string"
+          },
+          "personName": {
+            "title": "Personname",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "userId",
+          "personName",
+          "title",
+          "archived",
+          "updatedAt"
+        ],
+        "title": "WorkspaceRow",
+        "type": "object"
+      },
+      "WorkspaceView": {
+        "properties": {
+          "workspaceId": {
+            "title": "Workspaceid",
+            "type": "string"
+          },
+          "userId": {
+            "title": "Userid",
+            "type": "string"
+          },
+          "personName": {
+            "title": "Personname",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveDashboard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "lastTurnId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lastturnid"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "userId",
+          "personName",
+          "title",
+          "model",
+          "revision",
+          "updatedAt",
+          "turns"
+        ],
+        "title": "WorkspaceView",
         "type": "object"
       }
     }

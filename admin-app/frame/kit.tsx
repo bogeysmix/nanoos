@@ -1,0 +1,541 @@
+// The parts a dashboard is built from. handlers/analyst_brief.py describes them to the model, prop for prop: change one
+// and change the other. They are forgiving on purpose: an empty list, a null or a time as text is drawn, not a crash.
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import * as d3 from 'd3';
+import {
+  Bar, BarChart, CartesianGrid, Cell, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Area, ComposedChart,
+} from 'recharts';
+import land from './coast.json';
+
+type Row = Record<string, unknown>;
+type When = string | number | Date;
+
+// ---------- Colors: a set checked for color blindness, always used in this order ----------
+export const colors = {
+  series: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+  above: '#dc3c3d',
+  below: '#257de0',
+  ink: '#0c324e',
+  soft: '#4a6274',
+  line: '#dbe4ea',
+};
+const RAMPS: Record<string, string[]> = {
+  // "thermal" is the ocean science one (cmocean). The others are one hue, and two hues with gray for nothing.
+  thermal: ['#042333', '#2c3395', '#744992', '#b15f82', '#eb7958', '#fbb43d', '#e8fa5b'],
+  sequential: ['#cce3fd', '#84b9f3', '#338ced', '#1b64be', '#0e3d7e'],
+  diverging: ['#0f4a96', '#338ced', '#b6d5f8', '#efefef', '#f6bdb8', '#dc3c3d', '#8c1a1f'],
+};
+
+// ---------- Numbers and times. Every time is UTC, like the data ----------
+const missing = '–';
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const ms = (time: unknown) => (isNumber(time) ? time : time instanceof Date ? time.getTime() : Date.parse(String(time)));
+const written = (time: unknown, options: Intl.DateTimeFormatOptions) =>
+  time == null || Number.isNaN(ms(time)) ? missing : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(ms(time));
+export const fmt = {
+  number: (value: unknown, digits?: number) => (isNumber(value)
+    ? value.toLocaleString('en-US', { minimumFractionDigits: digits ?? 0, maximumFractionDigits: digits ?? 2 }).replace(/^-/, '−') : missing),
+  date: (time?: When | null) => written(time, { month: 'short', day: 'numeric', year: 'numeric' }),
+  dateTime: (time?: When | null) => {
+    const text = written(time, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return text === missing ? text : `${text} UTC`;
+  },
+  ago: (time?: When | null) => {
+    const minutes = (Date.now() - ms(time)) / 60000;
+    if (time == null || Number.isNaN(minutes)) return missing;
+    const [count, unit] = minutes < 90 ? [minutes, 'minute'] : minutes < 2880 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
+    const whole = Math.max(0, Math.round(count));
+    return `${whole} ${unit}${whole === 1 ? '' : 's'} ago`;
+  },
+};
+const withUnit = (value: unknown, unit?: string, digits?: number) => `${fmt.number(value, digits)}${unit && isNumber(value) ? ` ${unit}` : ''}`;
+
+/** Long rows to one row per `index`, with a column for each different `column`. */
+export function pivot(rows: Row[] = [], index: string, column: string, value: string): Row[] {
+  const found = new Map<unknown, Row>();
+  for (const row of rows) {
+    if (!found.has(row[index])) found.set(row[index], { [index]: row[index] });
+    found.get(row[index])![String(row[column])] = row[value];
+  }
+  return [...found.values()];
+}
+
+// ---------- Layout ----------
+export function Page({ title, subtitle, controls, children }: { title?: ReactNode; subtitle?: ReactNode; controls?: ReactNode; children?: ReactNode }) {
+  return (
+    <main className="page">
+      <header className="page-head">
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </header>
+      {controls && <div className="controls">{controls}</div>}
+      {children}
+    </main>
+  );
+}
+
+export const Grid = ({ min = 320, children }: { min?: number; children?: ReactNode }) => (
+  <div className="grid" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))` }}>{children}</div>
+);
+
+export function Panel({ title, subtitle, source, wide, children }: { title?: ReactNode; subtitle?: ReactNode; source?: ReactNode; wide?: boolean; children?: ReactNode }) {
+  return (
+    <section className={`panel${wide ? ' wide' : ''}`}>
+      {(title || subtitle) && <header className="panel-head">{title && <h2>{title}</h2>}{subtitle && <p>{subtitle}</p>}</header>}
+      {children}
+      {source && <p className="source">Data: {source}</p>}
+    </section>
+  );
+}
+
+export function Stat({ label, value, unit, note, trend }: { label?: ReactNode; value?: ReactNode; unit?: ReactNode; note?: ReactNode; trend?: (number | null)[] }) {
+  return (
+    <div className="stat">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">{isNumber(value) ? fmt.number(value) : value ?? missing}{unit && <small>{unit}</small>}</div>
+      {note && <div className="stat-note">{note}</div>}
+      {trend && trend.filter(isNumber).length > 1 && <Spark values={trend} />}
+    </div>
+  );
+}
+
+function Spark({ values }: { values: (number | null)[] }) {
+  const x = d3.scaleLinear([0, values.length - 1], [3, 157]);
+  const y = d3.scaleLinear(d3.extent(values.filter(isNumber)) as [number, number], [31, 5]);
+  const line = d3.line<number | null>().defined(isNumber).x((_, i) => x(i)).y((v) => y(v!));
+  const last = values.findLastIndex(isNumber);
+  return (
+    <svg width="160" height="36" aria-hidden="true">
+      <path d={line(values) ?? ''} fill="none" stroke="#8da1af" strokeWidth="1.5" />
+      <circle cx={x(last)} cy={y(values[last]!)} r="3" fill={colors.series[0]} />
+    </svg>
+  );
+}
+
+export const Note = ({ children }: { children?: ReactNode }) => <p className="note">{children}</p>;
+const Nothing = ({ height }: { height?: number }) => <div className="none" style={{ minHeight: height }}>No data for this yet.</div>;
+
+// ---------- Controls ----------
+type Option = string | number | { value: string | number; label: string };
+interface Choice { label?: string; value: unknown; onChange?: (value: never) => void; options?: Option[] }
+const listed = (options: Option[] = []) => options.map((option) => (typeof option === 'object' ? option : { value: option, label: String(option) }));
+
+export function Select({ label, value, onChange, options }: Choice) {
+  const choices = listed(options);
+  return (
+    <label className="control">
+      {label}
+      <select value={String(value)} onChange={(e) => onChange?.(choices[e.target.selectedIndex].value as never)}>
+        {choices.map((choice) => <option key={choice.value} value={String(choice.value)}>{choice.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function Toggle({ label, value, onChange, options }: Choice) {
+  return (
+    <div className="control" role="group" aria-label={label}>
+      {label}
+      <div className="toggle">
+        {listed(options).map((choice) => (
+          <button key={choice.value} type="button" aria-pressed={choice.value === value} onClick={() => onChange?.(choice.value as never)}>{choice.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Shared by the charts ----------
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    const watch = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    watch.observe(ref.current);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+function useCanvas(width: number, height: number, draw: (pen: CanvasRenderingContext2D) => void) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const pen = canvas?.getContext('2d');
+    if (!canvas || !pen || width <= 0) return;
+    const dense = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = width * dense;
+    canvas.height = height * dense;
+    pen.setTransform(dense, 0, 0, dense, 0, 0);
+    pen.clearRect(0, 0, width, height);
+    draw(pen);
+  });
+  return <canvas ref={ref} style={{ width, height }} aria-hidden="true" />;
+}
+
+function useScale(values: number[], scale = 'sequential', domain?: [number, number]) {
+  return useMemo(() => {
+    const ramp = RAMPS[scale] ?? RAMPS.sequential;
+    let [low, high] = domain ?? (d3.extent(values) as [number, number]);
+    if (!domain && scale === 'diverging') [low, high] = [-1, 1].map((sign) => sign * Math.max(Math.abs(low), Math.abs(high))) as [number, number];
+    if (!isNumber(low) || !isNumber(high)) [low, high] = [0, 1];
+    if (low === high) high = low + 1;
+    const paint = d3.scaleSequential(d3.interpolateRgbBasis(ramp)).domain([low, high]).clamp(true);
+    return { paint, low, high, ramp };
+  }, [values, scale, domain?.[0], domain?.[1]]);
+}
+
+const ScaleKey = ({ scale, unit }: { scale: ReturnType<typeof useScale>; unit?: string }) => (
+  <div className="scale">
+    <span>{fmt.number(scale.low)}</span>
+    <i style={{ background: `linear-gradient(90deg, ${d3.range(0, 1.01, 0.1).map((t) => scale.paint(scale.low + t * (scale.high - scale.low))).join(', ')})` }} />
+    <span>{fmt.number(scale.high)}</span>
+    {unit && <span>{unit}</span>}
+  </div>
+);
+
+const HALO = { stroke: '#fff', strokeWidth: 3, paintOrder: 'stroke', strokeLinejoin: 'round' } as const; // behind text that crosses a mark
+const AXIS = { stroke: '#b9c8d2', tick: { fill: colors.soft, fontSize: 12 }, tickLine: false } as const;
+const timeTick = (span: number) => d3.utcFormat(span > 300 * 864e5 ? '%b %Y' : span > 3 * 864e5 ? '%b %-d' : '%b %-d %H:%M');
+/** Clean steps for a value axis that covers the data and whatever else must be seen. */
+function valueAxis(values: number[]) {
+  const [low, high] = d3.extent(values) as [number | undefined, number | undefined];
+  const scale = d3.scaleLinear().domain([low ?? 0, high === low ? (high ?? 0) + 1 : high ?? 1]).nice(5);
+  return { domain: scale.domain() as [number, number], ticks: scale.ticks(5) };
+}
+
+// ---------- Lines over time ----------
+interface Series { key: string; label?: string; color?: string; dashed?: boolean }
+export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 280, levels = [], marks = [], area }: {
+  data?: Row[]; x?: string; series?: (Series | string)[]; unit?: string; height?: number;
+  levels?: { y: number; label?: string }[]; marks?: { x: When; label?: string }[]; area?: boolean;
+}) {
+  const [zoom, setZoom] = useState<[number, number] | null>(null);
+  const [drag, setDrag] = useState<[number, number] | null>(null);
+  const lines = series.map((s) => (typeof s === 'string' ? { key: s } as Series : s))
+    .map((s, i) => ({ ...s, label: s.label ?? s.key, color: s.color ?? colors.series[i % colors.series.length] }));
+  const rows = useMemo(() => data.map((row) => ({ ...row, __at: ms(row[x]) })).filter((row) => !Number.isNaN(row.__at))
+    .sort((a, b) => a.__at - b.__at) as (Row & { __at: number })[], [data, x]);
+  const shown = zoom ? rows.filter((row) => row.__at >= zoom[0] && row.__at <= zoom[1]) : rows;
+  if (!shown.length || !lines.length) return <Nothing height={height} />;
+
+  const [first, last] = [shown[0].__at, shown[shown.length - 1].__at];
+  const axis = valueAxis([...lines.flatMap((line) => shown.map((row) => row[line.key]).filter(isNumber)), ...levels.map((level) => level.y).filter(isNumber)]);
+  const at = (event: { activeLabel?: string | number }) => (event.activeLabel === undefined ? null : Number(event.activeLabel));
+  const finish = () => {
+    if (drag && Math.abs(drag[1] - drag[0]) > (last - first) / 50) setZoom([Math.min(...drag), Math.max(...drag)]);
+    setDrag(null);
+  };
+  return (
+    <div className="plot">
+      {zoom && <button type="button" className="small reset" onClick={() => setZoom(null)}>Show all</button>}
+      {lines.length > 1 && <Legend items={lines} />}
+      <ResponsiveContainer width="100%" height={height}>
+        <ComposedChart data={shown} margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
+          onMouseDown={(event) => { const t = at(event); if (t !== null) setDrag([t, t]); }}
+          onMouseMove={(event) => { const t = at(event); if (t !== null && drag) setDrag([drag[0], t]); }}
+          onMouseUp={finish} onMouseLeave={() => setDrag(null)}>
+          <CartesianGrid vertical={false} stroke={colors.line} />
+          <XAxis dataKey="__at" type="number" scale="time" domain={[first, last]} {...AXIS} minTickGap={36}
+            ticks={d3.scaleUtc([first, last], [0, 1]).ticks(7).map(Number)} tickFormatter={(t) => timeTick(last - first)(new Date(t))} />
+          <YAxis domain={axis.domain} ticks={axis.ticks} {...AXIS} axisLine={false} width={54} tickFormatter={(v) => fmt.number(v)}
+            label={unit ? { value: unit, position: 'insideTopLeft', dx: 8, dy: -14, fill: colors.soft, fontSize: 12 } : undefined} />
+          <Tooltip isAnimationActive={false} cursor={{ stroke: colors.soft }} content={({ active, payload, label }) => (active && payload?.length ? (
+            <div className="tip">
+              <div className="tip-head">{fmt.dateTime(label as number)}</div>
+              {lines.map((line) => <TipRow key={line.key} color={line.color} label={line.label} value={withUnit((payload[0].payload as Row)[line.key], unit)} />)}
+            </div>
+          ) : null)} />
+          {area && lines.map((line) => <Area key={`a-${line.key}`} dataKey={line.key} stroke="none" fill={line.color} fillOpacity={0.1} isAnimationActive={false} activeDot={false} />)}
+          {levels.map((level, n) => <ReferenceLine key={n} y={level.y} stroke={colors.soft} strokeWidth={1.5} strokeDasharray="6 4"
+            label={{ value: level.label, position: 'insideBottomRight', fill: colors.soft, fontSize: 12, style: HALO }} />)}
+          {marks.map((mark, n) => <ReferenceLine key={n} x={ms(mark.x)} stroke={colors.soft} label={{ value: mark.label, position: 'insideTopLeft', fill: colors.soft, fontSize: 12 }} />)}
+          {lines.map((line) => <Line key={line.key} dataKey={line.key} stroke={line.color} strokeWidth={2} strokeDasharray={line.dashed ? '6 4' : undefined}
+            dot={false} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} connectNulls={false} />)}
+          {drag && drag[0] !== drag[1] && <ReferenceArea x1={drag[0]} x2={drag[1]} fill={colors.series[0]} fillOpacity={0.12} />}
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+const TipRow = ({ color, label, value }: { color?: string; label?: ReactNode; value: ReactNode }) => (
+  <div className="tip-row">{color && <Key color={color} />}<b>{value}</b><span>{label}</span></div>
+);
+const Key = ({ color, dashed }: { color: string; dashed?: boolean }) => (
+  <svg width="16" height="4" aria-hidden="true"><line x1="0" x2="16" y1="2" y2="2" stroke={color} strokeWidth="3" strokeDasharray={dashed ? '4 3' : undefined} /></svg>
+);
+const Legend = ({ items }: { items: { label?: string; color: string; dashed?: boolean }[] }) => (
+  <div className="legend">{items.map((item, n) => <span key={n}><Key {...item} />{item.label}</span>)}</div>
+);
+
+// ---------- Bars ----------
+export function Bars({ data = [], x = 'name', y = 'value', unit, height, horizontal, diverging, color = colors.series[0] }: {
+  data?: Row[]; x?: string; y?: string; unit?: string; height?: number; horizontal?: boolean; diverging?: boolean; color?: string;
+}) {
+  const rows = data.filter((row) => isNumber(row[y]));
+  if (!rows.length) return <Nothing height={height} />;
+  const axis = valueAxis([0, ...rows.map((row) => row[y] as number)]);
+  const tall = height ?? (horizontal ? Math.max(160, rows.length * 34 + 40) : 280);
+  const longest = Math.min(170, 14 + 7 * Math.max(...rows.map((row) => String(row[x]).length)));
+  const names = { dataKey: x, type: 'category', ...AXIS, interval: rows.length > 24 ? 'preserveStartEnd' : 0 } as const;
+  const values = { type: 'number', domain: axis.domain, ticks: axis.ticks, ...AXIS, axisLine: false, tickFormatter: (v: number) => fmt.number(v) } as const;
+  return (
+    <ResponsiveContainer width="100%" height={tall}>
+      <BarChart data={rows} layout={horizontal ? 'vertical' : 'horizontal'} margin={{ top: 14, right: horizontal ? 48 : 8, bottom: horizontal ? 16 : 0, left: 0 }}>
+        <CartesianGrid horizontal={!horizontal} vertical={Boolean(horizontal)} stroke={colors.line} />
+        {horizontal ? <XAxis {...values} label={unit ? { value: unit, position: 'insideBottomRight', dy: 14, fill: colors.soft, fontSize: 12 } : undefined} /> : <XAxis {...names} />}
+        {horizontal ? <YAxis {...names} width={longest} /> : <YAxis {...values} width={54} label={unit ? { value: unit, position: 'insideTopLeft', dx: 8, dy: -14, fill: colors.soft, fontSize: 12 } : undefined} />}
+        <Tooltip isAnimationActive={false} cursor={{ fill: 'rgb(12 50 78 / 0.05)' }} content={({ active, payload }) => (active && payload?.length
+          ? <div className="tip"><TipRow label={String((payload[0].payload as Row)[x])} value={withUnit((payload[0].payload as Row)[y], unit)} /></div> : null)} />
+        {diverging && (horizontal ? <ReferenceLine x={0} stroke={colors.soft} /> : <ReferenceLine y={0} stroke={colors.soft} />)}
+        <Bar dataKey={y} maxBarSize={24} radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} isAnimationActive={false}
+          label={horizontal && !diverging ? { position: 'right', fill: colors.ink, fontSize: 12, formatter: (v: unknown) => fmt.number(v) } : undefined}>
+          {rows.map((row, n) => <Cell key={n} fill={diverging ? ((row[y] as number) < 0 ? colors.below : colors.above) : color} />)}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+// ---------- A field of color: depth over time, or any two scales ----------
+export function Heatmap({ data = [], x = 'time', y = 'depth', value = 'value', unit, scale = 'sequential', domain, reverseY, yLabel, height = 320 }: {
+  data?: Row[]; x?: string; y?: string; value?: string; unit?: string; scale?: string; domain?: [number, number]; reverseY?: boolean; yLabel?: string; height?: number;
+}) {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const [near, setNear] = useState<{ row: Row; left: number; top: number } | null>(null);
+  const isTime = data.length > 0 && !isNumber(data[0][x]);
+  const cells = useMemo(() => data.map((row) => ({ row, x: isTime ? ms(row[x]) : Number(row[x]), y: Number(row[y]), v: row[value] as number }))
+    .filter((cell) => isNumber(cell.x) && isNumber(cell.y) && isNumber(cell.v)), [data, x, y, value, isTime]);
+  const values = useMemo(() => cells.map((cell) => cell.v), [cells]);
+  const paint = useScale(values, scale, domain);
+  const steps = useMemo(() => [cells.map((c) => c.x), cells.map((c) => c.y)].map(usualStep), [cells]);
+  const [left, bottom, top] = [56, 26, 8];
+  const [w, h] = [Math.max(0, width - left - 8), height - bottom - top];
+  const [xs, ys] = [d3.extent(cells, (c) => c.x) as [number, number], d3.extent(cells, (c) => c.y) as [number, number]];
+  // A depth cell starts at its value and goes one step down; a time cell is centered on its time.
+  const sx = d3.scaleLinear([xs[0] - steps[0] / 2, xs[1] + steps[0] / 2], [0, w]);
+  const sy = d3.scaleLinear([ys[0], ys[1] + steps[1]], reverseY ? [0, h] : [h, 0]);
+  const canvas = useCanvas(w, h, (pen) => {
+    for (const cell of cells) {
+      const [x0, y0, y1] = [sx(cell.x - steps[0] / 2), sy(cell.y), sy(cell.y + steps[1])];
+      pen.fillStyle = paint.paint(cell.v);
+      pen.fillRect(Math.floor(x0), Math.floor(Math.min(y0, y1)), Math.ceil(sx(cell.x + steps[0] / 2) - x0) + 1, Math.ceil(Math.abs(y1 - y0)) + 1);
+    }
+  });
+  const index = useMemo(() => d3.quadtree(cells, (c) => c.x / (steps[0] || 1), (c) => (c.y + steps[1] / 2) / (steps[1] || 1)), [cells, steps]);
+  if (!cells.length) return <Nothing height={height} />;
+
+  const xTicks = isTime ? d3.scaleUtc([sx.domain()[0], sx.domain()[1]], [0, w]).ticks(Math.max(2, Math.floor(w / 90))).map(Number) : sx.ticks(Math.max(2, Math.floor(w / 80)));
+  const xText = isTime ? (t: number) => timeTick(xs[1] - xs[0])(new Date(t)) : (v: number) => fmt.number(v);
+  return (
+    <div>
+      <div className="heat" ref={box} style={{ height }} role="img" aria-label={`${yLabel ?? y} against ${x}, colored by ${value}`}>
+        <div style={{ position: 'absolute', left, top, width: w, height: h }}>{canvas}</div>
+        <svg width={width} height={height} style={{ position: 'absolute' }}
+          onPointerLeave={() => setNear(null)}
+          onPointerMove={(event) => {
+            const frame = event.currentTarget.getBoundingClientRect();
+            const [px, py] = [event.clientX - frame.left - left, event.clientY - frame.top - top];
+            const cell = index.find(sx.invert(px) / (steps[0] || 1), sy.invert(py) / (steps[1] || 1), 1);
+            setNear(cell && px >= 0 && px <= w ? { row: cell.row, left: px + left, top: py + top } : null);
+          }}>
+          <rect width={width} height={height} fill="transparent" />
+          {xTicks.map((t) => <text key={t} x={left + sx(t)} y={height - 8} textAnchor="middle" fontSize="12" fill={colors.soft}>{xText(t)}</text>)}
+          {sy.ticks(6).map((t) => <g key={t} transform={`translate(0 ${top + sy(t)})`}><line x1={left - 5} x2={left} stroke="#b9c8d2" /><text x={left - 9} dy="0.32em" textAnchor="end" fontSize="12" fill={colors.soft}>{fmt.number(t)}</text></g>)}
+          {yLabel && <text transform={`translate(12 ${top + h / 2}) rotate(-90)`} textAnchor="middle" fontSize="12" fill={colors.soft}>{yLabel}</text>}
+        </svg>
+        {near && (
+          <Floating left={near.left} top={near.top} width={width}>
+            <TipRow label={yLabel ? '' : value} value={withUnit(near.row[value], unit)} />
+            <div className="tip-head">{isTime ? fmt.dateTime(near.row[x] as When) : fmt.number(near.row[x])}</div>
+            <div className="tip-head">{yLabel ?? y}: {fmt.number(near.row[y])}</div>
+          </Floating>
+        )}
+      </div>
+      <ScaleKey scale={paint} unit={unit} />
+    </div>
+  );
+}
+
+/** The usual distance between neighbors, so a gap in the data stays a gap in the picture. */
+function usualStep(values: number[]) {
+  const sorted = [...new Set(values)].sort((a, b) => a - b);
+  return d3.median(d3.pairs(sorted, (a, b) => b - a)) ?? 1;
+}
+
+function Floating({ left, top, width, children }: { left: number; top: number; width: number; children: ReactNode }) {
+  const side: CSSProperties = left > width / 2 ? { right: width - left + 14 } : { left: left + 14 };
+  return <div className="tip tip-float" style={{ ...side, top: Math.max(0, top - 20) }}>{children}</div>;
+}
+
+// ---------- The coast ----------
+interface Place { lat: number; lon: number; value?: number | null; label?: string; detail?: ReactNode }
+const TOWNS: [string, number, number][] = [['Seattle', 47.61, -122.33], ['Portland', 45.52, -122.68], ['Aberdeen', 46.98, -123.82], ['Newport', 44.64, -124.05], ['Coos Bay', 43.37, -124.22], ['Victoria', 48.43, -123.37]];
+const COAST: [number, number][] = [[-126.2, 42], [-122, 49]];
+const NO_CELLS: Place[] = [];
+
+export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit, scale = 'sequential', domain, height = 460, onSelect }: {
+  points?: Place[]; cells?: Place[]; lines?: { label?: string; color?: string; points: { lat: number; lon: number }[] }[];
+  unit?: string; scale?: string; domain?: [number, number]; height?: number; onSelect?: (point: Place) => void;
+}) {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const svg = useRef<SVGSVGElement>(null);
+  const zoomer = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const [view, setView] = useState(d3.zoomIdentity);
+  const [near, setNear] = useState<{ place: Place; left: number; top: number } | null>(null);
+  const clip = useId();
+  const values = useMemo(() => [...points, ...cells].map((place) => place.value).filter(isNumber), [points, cells]);
+  const paint = useScale(values, scale, domain);
+
+  const project = useMemo(() => {
+    const all = [...points, ...cells, ...lines.flatMap((line) => line.points)].filter((p) => isNumber(p.lat) && isNumber(p.lon));
+    const [west, east] = d3.extent([...all.map((p) => p.lon), COAST[0][0], COAST[1][0]]) as [number, number];
+    const [south, north] = d3.extent([...all.map((p) => p.lat), COAST[0][1], COAST[1][1]]) as [number, number];
+    const frame = { type: 'MultiPoint', coordinates: [[west, south], [east, north]] } as const;
+    return d3.geoMercator().fitExtent([[14, 14], [Math.max(15, width - 14), height - 14]], frame as never);
+  }, [width, height, points, cells, lines.length]);
+  const at = (lon: number, lat: number) => view.apply(project([lon, lat]) as [number, number]);
+
+  useEffect(() => {
+    if (!svg.current) return;
+    // Scrolling the page must not be caught by the map: the wheel zooms with Ctrl or Cmd, and a touch needs two fingers.
+    const zoom = d3.zoom<SVGSVGElement, unknown>().scaleExtent([1, 14]).translateExtent([[-width * 0.3, -height * 0.3], [width * 1.3, height * 1.3]])
+      .filter((event) => (event.type === 'wheel' ? event.ctrlKey || event.metaKey : event.touches ? event.touches.length > 1 : !event.button))
+      .on('zoom', (event) => { setView(event.transform); setNear(null); });
+    zoomer.current = zoom;
+    d3.select(svg.current).call(zoom).style('touch-action', 'pan-x pan-y');
+  }, [width, height]);
+  const zoomBy = (times: number) => svg.current && zoomer.current && d3.select(svg.current).transition().duration(200).call(zoomer.current.scaleBy, times);
+
+  const step = useMemo(() => [usualStep(cells.map((c) => c.lat)), usualStep(cells.map((c) => c.lon))], [cells]);
+  const canvas = useCanvas(width, height, (pen) => {
+    for (const cell of cells) {
+      if (!isNumber(cell.value)) continue;
+      const [x0, y0] = at(cell.lon - step[1] / 2, cell.lat + step[0] / 2);
+      const [x1, y1] = at(cell.lon + step[1] / 2, cell.lat - step[0] / 2);
+      if (x1 < 0 || y1 < 0 || x0 > width || y0 > height) continue;
+      pen.fillStyle = paint.paint(cell.value);
+      pen.fillRect(Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0) + 1, Math.ceil(y1 - y0) + 1);
+    }
+  });
+  const shapes = useMemo(() => (width ? (land as { name: string; rings: [number, number][][] }[]).map((area) => ({
+    name: area.name, path: area.rings.map((ring) => `M${ring.map((p) => project(p)!.map((n) => n.toFixed(1)).join(' ')).join('L')}Z`).join(''),
+  })) : []), [project, width]);
+  const index = useMemo(() => (cells.length ? d3.quadtree(cells, (c) => c.lon, (c) => c.lat) : null), [cells]);
+
+  // Names go where there is room: the points first, then towns.
+  const taken: [number, number, number, number][] = [];
+  const room = (x: number, y: number, text: string) => {
+    const long = 10 + text.length * 6.8;
+    for (const side of ['start', 'end'] as const) { // to the right of the point, or else to its left
+      const from = side === 'start' ? x + 8 : x - 8 - long;
+      const mine: [number, number, number, number] = [from, y - 8, from + long, y + 8];
+      if (from < 0 || mine[2] > width || y < 8 || y > height - 8 || taken.some((t) => mine[0] < t[2] && mine[2] > t[0] && mine[1] < t[3] && mine[3] > t[1])) continue;
+      taken.push(mine);
+      return { x: side === 'start' ? x + 12 : x - 12, y: y + 4, textAnchor: side };
+    }
+    return null;
+  };
+  const dots = points.filter((p) => isNumber(p.lat) && isNumber(p.lon)).map((place) => ({ place, xy: at(place.lon, place.lat) }));
+  dots.forEach(({ xy }) => taken.push([xy[0] - 7, xy[1] - 7, xy[0] + 7, xy[1] + 7]));
+
+  return (
+    <div>
+      <div className="map" ref={box} style={{ height }}>
+        {canvas}
+        <svg ref={svg} width={width} height={height} role="group" aria-label="Map of the Washington and Oregon coast"
+          onPointerLeave={() => setNear(null)}
+          onPointerMove={(event) => {
+            if (!index || event.buttons) return;
+            const frame = event.currentTarget.getBoundingClientRect();
+            const [px, py] = [event.clientX - frame.left, event.clientY - frame.top];
+            const [lon, lat] = project.invert!(view.invert([px, py])) as [number, number];
+            const cell = index.find(lon, lat, Math.max(...step));
+            setNear(cell && isNumber(cell.value) ? { place: cell, left: px, top: py } : null);
+          }}>
+          <defs><clipPath id={clip}><rect width={width} height={height} /></clipPath></defs>
+          <g clipPath={`url(#${clip})`}>
+            <g transform={view.toString()}>
+              {shapes.map((shape) => <path key={shape.name} d={shape.path} fill="#f4f1e8" stroke="#a9a48f" strokeWidth={0.8 / view.k} strokeLinejoin="round" />)}
+            </g>
+            {width > 0 && d3.range(40, 51, view.k > 3 ? 0.5 : 1).map((lat) => {
+              const y = at(-125, lat)[1];
+              return y > 14 && y < height - 4 && <g key={lat}><line x2={width} y1={y} y2={y} stroke="#0c324e" strokeOpacity="0.09" /><text x="6" y={y - 4} fontSize="11" fill={colors.soft} {...HALO}>{lat}°N</text></g>;
+            })}
+            {lines.map((line, n) => <path key={n} fill="none" stroke={line.color ?? colors.series[n % 8]} strokeWidth="2" strokeLinejoin="round"
+              d={line.points.length ? `M${line.points.filter((p) => isNumber(p.lat) && isNumber(p.lon)).map((p) => at(p.lon, p.lat).join(' ')).join('L')}` : ''}><title>{line.label}</title></path>)}
+            {dots.map(({ place, xy }, n) => (
+              <g key={n} className="dot" transform={`translate(${xy[0]} ${xy[1]})`} tabIndex={0} role="button"
+                aria-label={`${place.label ?? 'Point'}: ${withUnit(place.value, unit)}`}
+                onPointerEnter={() => setNear({ place, left: xy[0], top: xy[1] })} onFocus={() => setNear({ place, left: xy[0], top: xy[1] })} onBlur={() => setNear(null)}
+                onClick={() => onSelect?.(place)} onKeyDown={(event) => event.key === 'Enter' && onSelect?.(place)}>
+                <circle r="14" fill="transparent" />
+                <circle r="7" fill={isNumber(place.value) ? paint.paint(place.value) : colors.series[0]} stroke={colors.ink} strokeWidth="1.5" />
+              </g>
+            ))}
+            <g pointerEvents="none" fontSize="12">
+              {dots.map(({ place, xy }, n) => {
+                const spot = place.label && room(xy[0], xy[1], place.label);
+                return spot && <text key={n} {...spot} fontWeight="600" fill={colors.ink} {...HALO}>{place.label}</text>;
+              })}
+              {width > 0 && TOWNS.map(([name, lat, lon]) => {
+                const [x, y] = at(lon, lat);
+                const spot = x > 0 && room(x, y, name);
+                return spot && <text key={name} {...spot} fill={colors.soft} {...HALO}>{name}</text>;
+              })}
+            </g>
+          </g>
+        </svg>
+        <div className="map-tools">
+          <button type="button" className="small" aria-label="Zoom in" onClick={() => zoomBy(1.8)}>+</button>
+          <button type="button" className="small" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.8)}>−</button>
+        </div>
+        {near && (
+          <Floating left={near.left} top={near.top} width={width}>
+            {near.place.value !== undefined && <b>{withUnit(near.place.value, unit)}</b>}
+            <div>{near.place.label ?? `${fmt.number(near.place.lat)}°N, ${fmt.number(-near.place.lon)}°W`}</div>
+            {near.place.detail && <div className="tip-head">{near.place.detail}</div>}
+          </Floating>
+        )}
+      </div>
+      <div className="plot" style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+        {values.length > 0 && <ScaleKey scale={paint} unit={unit} />}
+        {lines.length > 1 && <Legend items={lines.map((line, n) => ({ label: line.label, color: line.color ?? colors.series[n % 8] }))} />}
+      </div>
+    </div>
+  );
+}
+
+// ---------- A table that sorts ----------
+export function Table({ rows = [], columns }: { rows?: Row[]; columns?: ({ key: string; label?: string; digits?: number } | string)[] }) {
+  const [sort, setSort] = useState<{ key: string; down: boolean } | null>(null);
+  if (!rows.length) return <Nothing />;
+  const shown = (columns ?? Object.keys(rows[0])).map((column) => (typeof column === 'string' ? { key: column, label: column, digits: undefined } : column));
+  const ordered = sort ? [...rows].sort((a, b) => (sort.down ? d3.descending : d3.ascending)(a[sort.key] as string, b[sort.key] as string)) : rows;
+  const numeric = (key: string) => rows.some((row) => isNumber(row[key]));
+  const press = (key: string) => setSort((now) => ({ key, down: now?.key === key ? !now.down : numeric(key) }));
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>{shown.map((column) => (
+            <th key={column.key} className={numeric(column.key) ? 'num' : ''} tabIndex={0} aria-sort={sort?.key === column.key ? (sort.down ? 'descending' : 'ascending') : 'none'}
+              onClick={() => press(column.key)} onKeyDown={(event) => event.key === 'Enter' && press(column.key)}>
+              {column.label ?? column.key}{sort?.key === column.key && (sort.down ? ' ↓' : ' ↑')}
+            </th>
+          ))}</tr>
+        </thead>
+        <tbody>
+          {ordered.slice(0, 500).map((row, n) => (
+            <tr key={n}>{shown.map((column) => {
+              const cell = row[column.key];
+              return <td key={column.key} className={isNumber(cell) ? 'num' : ''}>{isNumber(cell) ? fmt.number(cell, column.digits) : cell == null ? missing : String(cell)}</td>;
+            })}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { AuthProvider } from '@nanoos/shared/auth';
 import '@nanoos/shared/styles.css';
+import './workspace.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

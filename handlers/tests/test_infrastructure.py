@@ -97,3 +97,11 @@ def test_every_bucket_is_private_and_encrypted(service):
     assert len(buckets) == 3
     for bucket in buckets:
         assert all(bucket["PublicAccessBlockConfiguration"].values()) and bucket["BucketEncryption"]
+
+
+def test_the_analyst_can_only_be_started_by_name_and_has_no_address(service):
+    name = "nanoos-${sls:stage}-analyst"
+    assert service["provider"]["environment"]["ANALYST_FUNCTION"] == name
+    assert "events" not in service["functions"]["analyst"] and service["functions"]["analyst"]["timeout"] <= 900
+    leave = [s for s in service["provider"]["iam"]["role"]["statements"] if "lambda:InvokeFunction" in s["Action"]]
+    assert len(leave) == 1 and leave[0]["Resource"] == [{"Sub": "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:" + name}]

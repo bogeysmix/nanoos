@@ -49,3 +49,7 @@ A new stage has no data until the first scheduled run, or until you run the last
 
 Write a module in `handlers/ingest/` with `ID`, `collect` and `readings`, add it to `SOURCES` in `run.py`, give it
 a schedule in `serverless.yml`, a model in `handlers/common/models.py` and a route in `handlers/public_api.py`.
+
+Describe it in `handlers/ingest/catalog.py`: units and what to be careful about. The data workspace finds the files by
+themselves, and this is how the model knows what they mean. A test fails if a source has no entry. The shapes it
+reads are listed at the top of `handlers/warehouse.py`.
