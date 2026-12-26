@@ -40,7 +40,8 @@ SITE = "\n".join([
     *(f"- {s['title']} ({'on the site now' if s['status'] == 'live' else 'not on the site yet'}): {s['summary']}"
       for s in SECTIONS),
     "It covers the coast in three areas that visitors switch between: the Pacific Northwest, where it always opens, "
-    "Northern California and Southern California. California is the team's addition to the draft.",
+    "Northern California and Southern California. California is the team's addition to the draft. "
+    "Visitors choose the period they look at, from the past 30 days to the past five years, or any dates.",
     "Anything described as still to come is not on the site. You cannot see the site. When they describe something "
     "on it that is not listed here, take their word for it.",
 ])
@@ -84,8 +85,8 @@ What the draft proposes to show
 - Raised and not settled: glider tracks and status, observations from fishers and volunteers, a station map as
   the way in.
 
-What is known about the data. Checked: the three glider lines, the Cha'Ba mooring and the list of cameras. Most
-other sources still have to be checked. Coastal flooding risk has no confirmed source that covers this coast.
+What is known about the data. The team has found sources for everything described above as on the site now. Flooding
+risk worked out from tide, surge and waves together still has no confirmed source that covers this coast.
 
 Choices the draft leaves open
 - Water levels: raw height, difference from the predicted tide, trend removed, or normalized.
