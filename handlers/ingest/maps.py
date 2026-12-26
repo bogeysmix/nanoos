@@ -29,7 +29,7 @@ class Dataset:
 
 @dataclass(frozen=True)
 class Described:
-    """What the site is told about any layer, whoever draws it: this module, oisst.py or waves.py."""
+    """What the site is told about any layer, whoever draws it: this module, oisst.py, waves.py or chlorophyll.py."""
     ID: str
     title: str
     unit: str
@@ -54,6 +54,9 @@ class Layer(Described):
     digits: int
     dataset: Dataset
     archive: Dataset | None = None  # the same maps on a faster server that runs weeks behind, for backfills
+    _: KW_ONLY
+    eastward: bool = False  # the server counts longitude from 0 to 360
+    starts: str | None = None  # the first map there is. A server refuses to be asked for anything earlier
 
 
 LAYERS = (
@@ -68,6 +71,14 @@ LAYERS = (
           32.125, 49.875, -131.875, -117.125, 1, 0.25, 3,
           Dataset("https://coastwatch.noaa.gov/erddap", "noaacwBLENDEDsshDaily", 10),
           Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "nesdisSSH1day", 30)),
+    # Of the model's three chances, the one of toxin inside the algae is the one that moves. The chance of toxin in the
+    # water stays between about 50 and 90% all year, and is too much alike everywhere to tell anyone anything.
+    # Its forecasts of one to three days arrive about as late as they look ahead, so this is its estimate for the day.
+    Layer("toxic-algae", "Toxic algae, model estimate", "chance",
+          "C-HARM v4, experimental, by NOAA CoastWatch, UC Santa Cruz and Scripps", "", "cellular_domoic",
+          31.3, 43, -127.5, -117, 2, 0.06, 2,
+          Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "wvcharmV4_0day", 5), hour=12, eastward=True,
+          starts="2024-06-25T12:00:00Z"),
 )
 
 
@@ -146,7 +157,8 @@ def _fields(layer, body):
         raise fetch.SourceError(f"{layer.ID}: expected maps of {width} by {height} cells, got {len(rows)} rows")
     for first in range(0, len(rows), size):
         at, south, west, _ = rows[first].split(",")
-        if abs(float(south) - layer.south) > layer.step / 2 or abs(float(west) - layer.west) > layer.step / 2:
+        west = float(west) - (360 if layer.eastward else 0)
+        if abs(float(south) - layer.south) > layer.step / 2 or abs(west - layer.west) > layer.step / 2:
             raise fetch.SourceError(f"{layer.ID}: the grid starts at {south}, {west}, not {layer.south}, {layer.west}")
         values = [fetch.number(row.rsplit(",", 1)[1]) for row in rows[first:first + size]]
         values = [None if value is None else round(value, layer.digits) for value in values]
@@ -161,6 +173,8 @@ def update(layer, files, now, keep_raw, backfill=False, get=fetch.get, clock=tim
     started, written, problems = clock(), set(), {}
     today = f"{now:%Y-%m-%d}"
     since = now - timedelta(days=BACKFILL_DAYS if backfill else LOOK_BACK_DAYS)
+    if layer.starts:
+        since = max(since, parse(layer.starts))
     have = {date for date in dates(files, layer.ID)
             if not backfill or date < f"{since:%Y-%m-%d}" or _on_this_grid(files, layer, date)}
 
@@ -170,9 +184,10 @@ def update(layer, files, now, keep_raw, backfill=False, get=fetch.get, clock=tim
                 problems["unfinished"] = f"out of time before {last}. The next run goes on from there."
                 return
             try:
+                turn = 360 if layer.eastward else 0
                 url = fetch.griddap_url(
                     dataset.server, dataset.name, layer.variable, f"({_stamp(layer, first)}):({_stamp(layer, last)})",
-                    f"({layer.south}):{layer.every}:({layer.north})", f"({layer.west}):{layer.every}:({layer.east})")
+                    f"({layer.south}):{layer.every}:({layer.north})", f"({layer.west + turn}):{layer.every}:({layer.east + turn})")
                 body = get(url)
                 keep_raw(f"{first}_{last}.csv", body)
                 for field in _fields(layer, body):

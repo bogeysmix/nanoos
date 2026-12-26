@@ -39,6 +39,9 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 | `sst-anomaly` | NOAA CoastWatch (`jplMURSST41anom1day`) | A daily map, 0.05 degree cells, 32 to 50 N and 132 to 117 W | "Normal" is the 2003 to 2014 average for the day of the year. The newest map is about 3 days old |
 | `ssh-anomaly` | NOAA CoastWatch (`noaacwBLENDEDsshDaily`) | A daily map, 0.25 degree cells, same area | "Normal" is one 20-year mean, so the seasonal rise and fall is included. The server needs 35 seconds to answer anything, so a backfill reads a faster copy (`nesdisSSH1day`, same values, weeks behind) first. Some days do not exist |
 | `sst-anomaly-monthly` | NOAA CoastWatch (`ncdcOisst21Agg_LonPM180`, and `ncdcOisst21NrtAgg_LonPM180` for the newest weeks) | A map per month since September 1981, 0.25 degree cells, and the monthly temperature along four stretches of coast (panel `sst-since-1981`) | "Normal" is 1971 to 2000, cooler than the daily maps' normal, so the two do not compare. From October 1992 to September 1997 the server has about half of the days |
+| `upwelling` | NOAA Southwest Fisheries Science Center (`upwell.pfeg.noaa.gov`, `erdCUTIdaily`) | Upwelling along four stretches of coast since 1988: every month, and April to September of every year, each against 1991 to 2020. Read whole, once a week | Worked out from ocean models and winds, for 31 to 47 N, so Washington rests on one latitude. NOAA adds to it every few weeks or months |
+| `chlorophyll-anomaly-monthly` | NOAA CoastWatch (`osu2ChlaAnom`, by Oregon State University) | A map per month since January 2003, 0.05 degree cells, and the middle value within about 40 km of the shore along the same four stretches (panel `chlorophyll-since-2003`) | "Normal" is July 2002 to June 2013. Its makers call it highly experimental. Clouds hide much of the winter, and some months are missing |
+| `toxic-algae` | NOAA CoastWatch (`wvcharmV4_0day`) | A daily map of the chance that algae hold domoic acid, 31 to 43 N, since June 2024 | An experimental model. Its forecasts for the next days arrive about as late as they look ahead, so we keep the day's own estimate. Nothing covers Washington or most of Oregon |
 | `flood-days` | NOAA CO-OPS (the high tide flooding service) | Every day 18 gauges reached a flood level, back to 1920 where they measured, and NOAA's outlook. Read whole, once a week | Five gauges have no flood levels. NOAA adds a month once it is verified |
 | `wave-forecast` | NOAA GFS-Wave in NOAA's open storage (`noaa-gfs-bdp-pds`) | 48 of our buoys, hour by hour for 16 days, four times a day. Each forecast replaces the last | NOAA computes none for the other ten. Its text files give the direction waves go to: we store where they come from |
 | `wave-height-forecast` | The same, from the west coast grid (GRIB2, a sixth of a degree) | A map per UTC day of its highest three-hourly wave height, 17 days | Only the wave height message of each file is read. `grib.py` reads that one kind of message, with Pillow for its JPEG 2000 picture |
@@ -74,6 +77,12 @@ The video package it needs is in a Lambda layer (`requirements-photos.txt`), so 
 
 **Not collected: total water level and flooding.** The USGS and NOAA forecast covers the Gulf and Atlantic coasts only.
 
+## Do not use NOAA's `erd_upwell_daily` files
+
+CoastWatch also serves an older upwelling index, one dataset per place, such as `erd_upwell_daily_125W48N`. Its
+latitudes are the wrong way round: the file named 48 N follows NOAA's own monthly index for 36 N (correlation about
+0.9), 45 N follows 39 N, and so on about 42 N, in every decade since 1967. Checked in December 2026.
+
 ## Live weather
 
 `weather` and `buoys` are read every 20 minutes with `"live": true`: the past six hours of every station in one to five
@@ -100,6 +109,7 @@ each source with `"backfill": true`. That leaves the panels alone and is safe to
 
 - Gliders take minutes a line, so run them a line at a time: `{"source":"gliders","backfill":true,"item":"la-push"}`.
 - The monthly maps since 1981 take about 20 minutes, so two runs.
+- The monthly plankton maps take about half an hour, so two or three runs. Their panel is only complete after the last.
 - Five years of temperature maps take most of an hour. A run stops before the Lambda does and is logged as `partial`.
   The automatic retry goes on from there, twice. Run it again until it is `ok`.
 

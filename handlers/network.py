@@ -26,6 +26,8 @@ SAME_PLACE_KM = 1
 MEASURES = (("temperature", "Water temperature", r"temperature|warmer"),
             ("waves", "Waves", r"wave"),
             ("level", "Water level", r"water level|tide|flood|surface height"),
+            ("upwelling", "Upwelling", r"upwelling"),
+            ("plankton", "Plankton and algae", r"plankton|chlorophyll|algae"),
             ("weather", "Weather", r"wind|rain|pressure|visibility|air ?temperature"))
 
 

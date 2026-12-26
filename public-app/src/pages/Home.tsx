@@ -18,6 +18,7 @@ import { More } from '../More';
 import { goTo, PageMenu, type Part } from '../PageMenu';
 import { nearestTo, placesOf, type Spot } from '../place';
 import { WavesAhead, WeekAhead } from '../panels/Ahead';
+import { Ecosystem } from '../panels/Ecosystem';
 import { FloodDays } from '../panels/FloodDays';
 import { SeaSince } from '../panels/SeaSince';
 import { GaugePanel } from '../panels/GaugePanel';
@@ -33,6 +34,7 @@ import '../home.css';
 const NOW: Part = { id: 'now', name: 'Right now' };
 const AHEAD: Part = { id: 'ahead', name: 'The days ahead' };
 const LONG: Part = { id: 'long-view', name: 'The long view' };
+const LIFE: Part = { id: 'ecosystem', name: 'Ecosystem' };
 const BELOW: Part = { id: 'below', name: 'Under the surface' };
 const ROWS = 14; // of weather stations in the strip
 const LONGEST = PRESETS.at(-1)!.days;
@@ -68,7 +70,9 @@ function Conditions({ area }: { area: Area }) {
   const warnings = useNow<WarningPanel>('/public/panels/warnings', hasWeather, turn);
   const waves = useNow<WaveForecastPanel>('/public/panels/wave-forecast', has('wave-forecast'), 0);
   const cameras = useFetch<CameraList>('/public/cameras');
-  const layers = useMapLayers();
+  const allLayers = useMapLayers();
+  // The toxic algae model ends off southern Oregon. On a map of Washington its blank would read as good news.
+  const layers = useMemo(() => allLayers.filter((l) => l.id !== 'toxic-algae' || area.box.north <= 43), [allLayers, area]);
   const when = inWords(tides.period);
   const live = tides.period.to === today;
   const surface = useMapOf(layers.find((l) => l.id === 'sst-anomaly'), tides.period, area.box);
@@ -149,11 +153,14 @@ function Conditions({ area }: { area: Area }) {
   // The temperature map is what the coast opens with, when there is one.
   const [surfaceShown, setSurface] = useState<Surface>({ layer: 'sst-anomaly' });
   const months = layers.find((l) => l.id === 'sst-anomaly-monthly');
-  const toMonth = useCallback((date: string) => {
-    if (!months?.dates.includes(date)) return;
-    setSurface({ layer: months.id, date });
+  const toLayer = useCallback((id: string, date?: string) => {
+    if (date && !layers.find((l) => l.id === id)?.dates.includes(date)) return;
+    setSurface({ layer: id, date });
     goTo('coast');
-  }, [months]);
+  }, [layers]);
+  const toMonth = useCallback((date: string) => toLayer('sst-anomaly-monthly', date), [toLayer]);
+  // A layer this area does not have gives way to the one the coast opens with.
+  const surfaceHere = surfaceShown.layer && layers.length && !layers.some((l) => l.id === surfaceShown.layer) ? { layer: 'sst-anomaly' } : surfaceShown;
   const buoysLive = buoys.period.to === today;
   const buoy = nearestTo(place, buoysHere, (b) => b.id === chosen || (buoysLive ? b.latest.waveHeight !== null && Date.now() - Date.parse(b.newestDataAt) < 2 * DAY : b.waveHeight.some((v) => v !== null)));
   const toBuoy = useCallback((id: string) => { choosePlace(id); goTo('buoys'); }, [choosePlace]);
@@ -189,6 +196,7 @@ function Conditions({ area }: { area: Area }) {
     { ...NOW, name: live ? NOW.name : 'What was measured' },
     ...(place && (week || swell) ? [AHEAD] : []),
     ...((place && has('flood-days')) || has('sst-since-1981') ? [LONG] : []),
+    ...(place && has('upwelling') ? [LIFE] : []),
     ...(!water.data || lines.length > 0 ? [BELOW] : []),
   ];
   return (
@@ -232,7 +240,7 @@ function Conditions({ area }: { area: Area }) {
             <UnitsSwitch />
           </MeasureBar>
         )}
-        <CoastView area={area} warned={warned} onUnwarn={() => setWarned(null)} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceShown} onSurface={setSurface}
+        <CoastView area={area} warned={warned} onUnwarn={() => setWarned(null)} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={beachesHere} layers={layers} surface={surfaceHere} onSurface={setSurface}
           onBuoy={toBuoy} time={time} hourIndex={hourIndex} weather={measure && station ? { measure, readings, selected: station.id, onSelect: choosePlace } : null} selected={gauge?.id ?? ''} onSelect={choosePlace} onGlider={toGlider} />
         {clock && rows.length > 0 && (measure && measured.length ? (
           <CoastStrip rows={rows} clock={clock} color={measure.color} format={(v) => measure.format(units, v)} hourIndex={step} last={last} onHour={setStep}
@@ -295,6 +303,11 @@ function Conditions({ area }: { area: Area }) {
           <Group {...LONG}>
             {place && has('flood-days') && <Panel id="floods" title="High tide flooding"><Later><FloodDays area={area} place={place} /></Later></Panel>}
             {has('sst-since-1981') && <Panel id="since-1981" title="How warm the sea has been since 1981"><Later><SeaSince area={area} onMonth={months && toMonth} /></Later></Panel>}
+          </Group>
+        )}
+        {place && parts.includes(LIFE) && (
+          <Group {...LIFE} name="Ecosystem response">
+            <Later><Ecosystem area={area} place={place} layers={layers} onLayer={toLayer} /></Later>
           </Group>
         )}
         {parts.includes(BELOW) && (

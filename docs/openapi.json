@@ -2271,6 +2271,27 @@
         }
       }
     },
+    "/public/panels/chlorophyll-since-2003": {
+      "get": {
+        "operationId": "plankton_since_2003",
+        "summary": "Monthly plankton against normal near the shore, along four stretches of coast. ?box= does nothing here.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanktonPanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/panels/flood-days": {
       "get": {
         "operationId": "flood_days",
@@ -2348,6 +2369,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TideGaugePanel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/panels/upwelling": {
+      "get": {
+        "operationId": "upwelling",
+        "summary": "Upwelling by month and season since 1988, along four stretches of coast. ?box= does nothing here.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpwellingPanel"
                 }
               }
             }
@@ -5871,6 +5913,129 @@
         "title": "PlaceForecast",
         "type": "object"
       },
+      "PlanktonLatest": {
+        "properties": {
+          "anomaly": {
+            "title": "Anomaly",
+            "type": "number"
+          },
+          "above": {
+            "title": "Above",
+            "type": "number"
+          }
+        },
+        "required": [
+          "anomaly",
+          "above"
+        ],
+        "title": "PlanktonLatest",
+        "type": "object"
+      },
+      "PlanktonMonth": {
+        "description": "`anomaly` is the median near the shore, mg of chlorophyll per cubic metre. `above` is the share above normal.",
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "anomaly": {
+            "title": "Anomaly",
+            "type": "number"
+          },
+          "above": {
+            "title": "Above",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "anomaly",
+          "above"
+        ],
+        "title": "PlanktonMonth",
+        "type": "object"
+      },
+      "PlanktonPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanktonStretch"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "PlanktonPanel",
+        "type": "object"
+      },
+      "PlanktonStretch": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "south": {
+            "title": "South",
+            "type": "number"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/PlanktonLatest"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/PlanktonMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "south",
+          "north",
+          "latest",
+          "months"
+        ],
+        "title": "PlanktonStretch",
+        "type": "object"
+      },
       "Publication": {
         "description": "One tile in the hall of fame (handlers/publications.py).",
         "properties": {
@@ -7134,6 +7299,195 @@
           "revision"
         ],
         "title": "Turn",
+        "type": "object"
+      },
+      "UpwellingLatest": {
+        "description": "`against` is \"usual\" inside the middle third of the 1991 to 2020 seasons.",
+        "properties": {
+          "season": {
+            "title": "Season",
+            "type": "number"
+          },
+          "normalSeason": {
+            "title": "Normalseason",
+            "type": "number"
+          },
+          "against": {
+            "enum": [
+              "stronger",
+              "usual",
+              "weaker"
+            ],
+            "title": "Against",
+            "type": "string"
+          }
+        },
+        "required": [
+          "season",
+          "normalSeason",
+          "against"
+        ],
+        "title": "UpwellingLatest",
+        "type": "object"
+      },
+      "UpwellingMonth": {
+        "description": "Square metres a second: above zero deep water rises, below zero surface water is pushed down.",
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "upwelling": {
+            "title": "Upwelling",
+            "type": "number"
+          },
+          "normal": {
+            "title": "Normal",
+            "type": "number"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "upwelling",
+          "normal",
+          "days"
+        ],
+        "title": "UpwellingMonth",
+        "type": "object"
+      },
+      "UpwellingPanel": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "generatedAt": {
+            "title": "Generatedat",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UpwellingStretch"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generatedAt",
+          "items"
+        ],
+        "title": "UpwellingPanel",
+        "type": "object"
+      },
+      "UpwellingSeason": {
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "upwelling": {
+            "title": "Upwelling",
+            "type": "number"
+          }
+        },
+        "required": [
+          "year",
+          "upwelling"
+        ],
+        "title": "UpwellingSeason",
+        "type": "object"
+      },
+      "UpwellingStretch": {
+        "description": "Every season runs from April 1 to the same day of the year, which is the one in `seasonTo`.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "newestDataAt": {
+            "title": "Newestdataat",
+            "type": "string"
+          },
+          "south": {
+            "title": "South",
+            "type": "number"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          },
+          "latitudes": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Latitudes",
+            "type": "array"
+          },
+          "firstDataAt": {
+            "title": "Firstdataat",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/UpwellingLatest"
+          },
+          "seasonFrom": {
+            "title": "Seasonfrom",
+            "type": "string"
+          },
+          "seasonTo": {
+            "title": "Seasonto",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/UpwellingMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/UpwellingSeason"
+            },
+            "title": "Seasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "newestDataAt",
+          "south",
+          "north",
+          "latitudes",
+          "firstDataAt",
+          "latest",
+          "seasonFrom",
+          "seasonTo",
+          "months",
+          "seasons"
+        ],
+        "title": "UpwellingStretch",
         "type": "object"
       },
       "User": {

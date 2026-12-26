@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link } from 'react-router';
 import type { Buoy, Camera, GliderLine, MapLayer, Mooring, TideGauge, WarningZone } from '@nanoos/shared';
 import { DAY, valueAround, type Crossing, type Placed } from '../analysis';
-import { css, differenceColor, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
+import { css, gradient, LEVEL_LIMIT, levelColor, TEMPERATURE, temperatureColor } from '../colors';
 import { day, monthAndYear, useUnits } from '../units';
 import { inside, type Area } from './areas';
 import { BLOCKS, LEVEL } from './geo';
 import type { Measure, Now } from '../weather';
 import { LayerTime } from './LayerTime';
-import { colorOf, dateFor, formatValue, limitOf, nameOf, noteOn, opensAt, ownTime, useField, valueAt } from './layers';
+import { colorOf, dateFor, formatValue, isPlain, limitOf, nameOf, noteOn, opensAt, ownTime, paintOf, useField, valueAt } from './layers';
 import type { CoastScene, Project, View } from './scene';
 
 export interface GliderShown { line: GliderLine; crossing: Crossing | undefined }
@@ -66,6 +66,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   const layer = layers.find((l) => l.id === onSea.layer);
   const own = !!layer && ownTime(layer);
   const color = layer ? colorOf(layer) : null;
+  const plain = !!layer && isPlain(layer);
   const setLayer = (id: string) => onSurface({ layer: id });
   const start = useRef(area);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -77,7 +78,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
   // Two cameras on one roof are one mark.
   const spots = cameras.filter((c, i) => onMap(c) && cameras.findIndex((o) => o.lat === c.lat && o.lon === c.lon) === i);
   // A map of heights lifts the sea, and what floats on it goes up with it.
-  const swell = (lon: number, lat: number) => (field?.unit === 'm' && !color ? (valueAt(field, lon, lat) ?? 0) * LEVEL : 0);
+  const swell = (lon: number, lat: number) => (field?.unit === 'm' && !plain ? (valueAt(field, lon, lat) ?? 0) * LEVEL : 0);
   // The buoy at the mooring is the mooring's own: one mark for both.
   const surface = mooring && on.mooring ? buoys.find((b) => Math.hypot(b.lat - mooring.lat, b.lon - mooring.lon) < 0.03) : undefined;
   const hidden = useRef<HTMLParagraphElement>(null);
@@ -286,7 +287,7 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
                 <>
                   <span>{probe.lat.toFixed(2)}°N&ensp;{(-probe.lon).toFixed(2)}°W</span>
                   {probe.metres < 0 ? `Seafloor ${units.formatDepth(-probe.metres)} down` : `Land, ${units.formatDepth(probe.metres)} high`}
-                  {layer && seaValue !== null && <b>{nameOf(layer)}: {formatValue(seaValue, layer.unit, units, !!color)}</b>}
+                  {layer && seaValue !== null && <b>{nameOf(layer)}: {formatValue(seaValue, layer.unit, units, plain)}</b>}
                 </>
               ) : <span><span className="with-mouse">Point at</span><span className="with-touch">Tap</span> the sea to read it.</span>}
             </div>
@@ -354,8 +355,8 @@ export function CoastView({ area, gauges, gliders, mooring, buoys: allBuoys, cam
           </div>
           {layer && (
             <>
-              {color ? <Legend title={nameOf(layer)} background={gradient(color, 0, limitOf(layer))} ends={[0, limitOf(layer)].map((v) => formatValue(v, layer.unit, units, true))} /> : (
-                <Legend title={nameOf(layer)} background={gradient(differenceColor(limitOf(layer)), -limitOf(layer), limitOf(layer))}
+              {plain ? <Legend title={nameOf(layer)} background={gradient(paintOf(layer), 0, limitOf(layer))} ends={[0, limitOf(layer)].map((v) => formatValue(v, layer.unit, units, true))} /> : (
+                <Legend title={nameOf(layer)} background={gradient(paintOf(layer), -limitOf(layer), limitOf(layer))}
                   ends={[-limitOf(layer), 0, limitOf(layer)].map((v) => (v ? formatValue(v, layer.unit, units) : 'normal'))} />
               )}
               {own && <LayerTime key={layer.id} layer={layer} date={onSea.date ?? opensAt(layer, Date.now())} onDate={(date) => onSurface({ layer: layer.id, date })} />}

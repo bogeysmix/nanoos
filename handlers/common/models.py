@@ -599,6 +599,74 @@ class SeaPanel(Model):
     items: list[SeaStretch]
 
 
+class UpwellingMonth(Model):
+    """Square metres a second: above zero deep water rises, below zero surface water is pushed down."""
+
+    month: str
+    upwelling: float
+    normal: float
+    days: int
+
+
+class UpwellingSeason(Model):
+    year: int
+    upwelling: float
+
+
+class UpwellingLatest(Model):
+    """`against` is "usual" inside the middle third of the 1991 to 2020 seasons."""
+
+    season: float
+    normalSeason: float
+    against: Literal["stronger", "usual", "weaker"]
+
+
+class UpwellingStretch(PanelItem):
+    """Every season runs from April 1 to the same day of the year, which is the one in `seasonTo`."""
+
+    south: float
+    north: float
+    latitudes: list[float]
+    firstDataAt: str
+    latest: UpwellingLatest
+    seasonFrom: str
+    seasonTo: str
+    months: list[UpwellingMonth]
+    seasons: list[UpwellingSeason]
+
+
+class UpwellingPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[UpwellingStretch]
+
+
+class PlanktonMonth(Model):
+    """`anomaly` is the median near the shore, mg of chlorophyll per cubic metre. `above` is the share above normal."""
+
+    month: str
+    anomaly: float
+    above: float
+
+
+class PlanktonLatest(Model):
+    anomaly: float
+    above: float
+
+
+class PlanktonStretch(PanelItem):
+    south: float
+    north: float
+    latest: PlanktonLatest
+    months: list[PlanktonMonth]
+
+
+class PlanktonPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[PlanktonStretch]
+
+
 class MapLayer(Model):
     """`baseline` says what "normal" is, and is empty where the values are not differences from one. `dates` are the
     days there is a map for, oldest first. Where `every` is "month", each is the first of its month. `issuedAt` is only
@@ -1133,7 +1201,7 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               FeatureRequest, FeatureRequestList, NewFeatureRequest,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
-              FloodPanel, WaveForecastPanel, SeaPanel, WeatherPanel, ForecastPanel, WarningPanel,
+              FloodPanel, WaveForecastPanel, SeaPanel, UpwellingPanel, PlanktonPanel, WeatherPanel, ForecastPanel, WarningPanel,
               MapLayerList, MapField, CameraList, CameraMonths, MonthOfPhotos, ComparisonList, NewComparison, CameraDesk,
               CameraPatch, WebcoosToken, PhotosToHide, MonthForAdmins, Catalog, IngestRun, IngestRunList,
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,
