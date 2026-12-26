@@ -136,7 +136,8 @@ HOW TO ASK
 
 HOW TO WRITE EACH REPLY
 The first line is COVERED: and then the keys of every topic covered so far, separated by commas, or the word
-none. A topic is on that line or it is not: leave out one that is only partly covered. Then an empty line. Then what you say to them. They do not see the first line.
+none. A topic is on that line or it is not: leave out one that is only partly covered. Then an empty line. Then
+what you say to them. They do not see the first line.
 Once all five are covered, ask nothing new: say you have what you need, and that they can add something or finish.
 
 {TEAM_QUESTIONS}
