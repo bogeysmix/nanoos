@@ -50,6 +50,7 @@ provider:
     TURNS_TABLE: !Ref TurnsTable
     LINKS_TABLE: !Ref LinksTable
     USAGE_TABLE: !Ref UsageTable
+    TODOS_TABLE: !Ref TodosTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -86,6 +87,7 @@ provider:
             - !GetAtt TurnsTable.Arn
             - !GetAtt LinksTable.Arn
             - !GetAtt UsageTable.Arn
+            - !GetAtt TodosTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -362,6 +364,21 @@ resources:
         KeySchema:
           - { AttributeName: userId, KeyType: HASH }
           - { AttributeName: usageId, KeyType: RANGE }
+
+    # The console's to-do list (handlers/todos.py).
+    TodosTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Todos-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: todoId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: todoId, KeyType: HASH }
 
     # Public links: from the random word in the address to the workspace it shows (handlers/dashboards.py).
     LinksTable:
