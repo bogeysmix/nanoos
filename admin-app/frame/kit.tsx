@@ -3,27 +3,35 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import * as d3 from 'd3';
 import {
-  Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter as Dots, ScatterChart, Tooltip, XAxis, YAxis, Area, ComposedChart,
+  Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Scatter as Dots, ScatterChart, Tooltip, XAxis, YAxis, Area, ComposedChart,
 } from 'recharts';
+import type { FlintWish } from './flint';
+import type { SeaWish } from './coast3d';
 import land from './coast.json';
+import relief from './relief.webp?inline';
 
 type Row = Record<string, unknown>;
 type When = string | number | Date;
 
-// ---------- Colors: a set checked for color blindness, always used in this order ----------
+// ---------- Colors: made for the dark ground, and checked on it for color blindness. Always used in this order ----------
 export const colors = {
-  series: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
-  above: '#dc3c3d',
-  below: '#257de0',
-  ink: '#0c324e',
-  soft: '#4a6274',
-  line: '#dbe4ea',
+  series: ['#2f9fe8', '#e8772e', '#12b48c', '#c2941a', '#e46cae', '#5fa83a', '#8f78f0', '#ec5a5a'],
+  above: '#f0596b',
+  below: '#4fb3e8',
+  ink: '#eef6fb',
+  soft: '#a9c3d3',
+  line: '#1b4160',
+  axis: '#3d6684',
+  rest: '#7d95a5',
+  panel: '#0a2740',
+  ground: '#06182a',
 };
 const RAMPS: Record<string, string[]> = {
-  // "thermal" is the ocean science one (cmocean). The others are one hue, and two hues with gray for nothing.
-  thermal: ['#042333', '#2c3395', '#744992', '#b15f82', '#eb7958', '#fbb43d', '#e8fa5b'],
-  sequential: ['#cce3fd', '#84b9f3', '#338ced', '#1b64be', '#0e3d7e'],
-  diverging: ['#0f4a96', '#338ced', '#b6d5f8', '#efefef', '#f6bdb8', '#dc3c3d', '#8c1a1f'],
+  // "thermal" is the ocean science one (cmocean). The others go from the ground's own navy to light, and the last goes
+  // two ways from it, as on the public page: what is unusual glows.
+  thermal: ['#0d3a5c', '#2c3395', '#744992', '#b15f82', '#eb7958', '#fbb43d', '#e8fa5b'],
+  sequential: ['#123f63', '#1c6796', '#2f9fd0', '#7ed0ec', '#e2f7ff'],
+  diverging: ['#d3f1ff', '#79c8f0', '#2c86bb', '#1d4763', '#b13a57', '#f5707c', '#ffd3cc'],
 };
 
 // ---------- Numbers and times. Every time is UTC, like the data ----------
@@ -61,14 +69,16 @@ export function pivot(rows: Row[] = [], index: string, column: string, value: st
 }
 
 // ---------- Layout ----------
-export function Page({ title, subtitle, controls, children }: { title?: ReactNode; subtitle?: ReactNode; controls?: ReactNode; children?: ReactNode }) {
+export function Page({ title, subtitle, controls, hero, children }: { title?: ReactNode; subtitle?: ReactNode; controls?: ReactNode; hero?: ReactNode; children?: ReactNode }) {
   return (
-    <main className="page">
+    <main className={hero ? 'page with-hero' : 'page'}>
       <header className="page-head">
+        <img src={relief} alt="" aria-hidden="true" />
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </header>
       {controls && <div className="controls">{controls}</div>}
+      {hero && <div className="hero">{hero}</div>}
       {children}
     </main>
   );
@@ -100,17 +110,28 @@ export function Stat({ label, value, unit, note, trend }: { label?: ReactNode; v
 }
 
 function Spark({ values }: { values: (number | null)[] }) {
-  const x = d3.scaleLinear([0, values.length - 1], [3, 157]);
-  const y = d3.scaleLinear(d3.extent(values.filter(isNumber)) as [number, number], [31, 5]);
+  const fade = useId();
+  const [low, high] = d3.extent(values.filter(isNumber)) as [number, number];
+  const x = d3.scaleLinear([0, values.length - 1], [0, 236]);
+  const y = d3.scaleLinear([low, high === low ? low + 1 : high], [40, 6]);
   const line = d3.line<number | null>().defined(isNumber).x((_, i) => x(i)).y((v) => y(v!));
+  const under = d3.area<number | null>().defined(isNumber).x((_, i) => x(i)).y0(48).y1((v) => y(v!));
   const last = values.findLastIndex(isNumber);
   return (
-    <svg width="160" height="36" aria-hidden="true">
-      <path d={line(values) ?? ''} fill="none" stroke="#8da1af" strokeWidth="1.5" />
-      <circle cx={x(last)} cy={y(values[last]!)} r="3" fill={colors.series[0]} />
+    <svg viewBox="0 0 244 48" aria-hidden="true">
+      <Fade id={fade} color={colors.series[0]} from={0.45} />
+      <path d={under(values) ?? ''} fill={`url(#${fade})`} />
+      <path d={line(values) ?? ''} fill="none" stroke={colors.series[0]} strokeWidth="2" style={glow(colors.series[0])} />
+      <circle cx={x(last)} cy={y(values[last]!)} r="3.5" fill="#fff" style={glow('#ffffff')} />
     </svg>
   );
 }
+
+const glow = (color: string): CSSProperties => ({ filter: `drop-shadow(0 0 5px ${color}99)` });
+/** From the line's color at the top to nothing at the bottom. */
+const Fade = ({ id, color, from = 0.35 }: { id: string; color: string; from?: number }) => (
+  <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity={from} /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs>
+);
 
 export const Note = ({ children }: { children?: ReactNode }) => <p className="note">{children}</p>;
 const Nothing = ({ height }: { height?: number }) => <div className="none" style={{ minHeight: height }}>No data for this yet.</div>;
@@ -195,8 +216,8 @@ const ScaleKey = ({ scale, unit }: { scale: ReturnType<typeof useScale>; unit?: 
   </div>
 );
 
-const HALO = { stroke: '#fff', strokeWidth: 3, paintOrder: 'stroke', strokeLinejoin: 'round' } as const; // behind text that crosses a mark
-const AXIS = { stroke: '#b9c8d2', tick: { fill: colors.soft, fontSize: 12 }, tickLine: false } as const;
+const HALO = { stroke: colors.ground, strokeWidth: 3, paintOrder: 'stroke', strokeLinejoin: 'round' } as const; // behind text that crosses a mark
+const AXIS = { stroke: colors.axis, tick: { fill: colors.soft, fontSize: 12 }, tickLine: false } as const;
 const timeTick = (span: number) => d3.utcFormat(span > 300 * 864e5 ? '%b %Y' : span > 3 * 864e5 ? '%b %-d' : '%b %-d %H:%M');
 /** Clean steps for a value axis that covers the data and whatever else must be seen. */
 function valueAxis(values: number[]) {
@@ -208,7 +229,7 @@ function valueAxis(values: number[]) {
 interface Series { key: string; label?: string; color?: string; dashed?: boolean }
 /** Colors run out after eight, and are never used twice: the rest are gray, and the list under the pointer tells them apart. */
 const styled = (series: (Series | string)[]) => series.map((s) => (typeof s === 'string' ? { key: s } as Series : s))
-  .map((s, i) => ({ ...s, label: s.label ?? s.key, color: (i < colors.series.length && s.color) || colors.series[i] || '#9fb0bc' }));
+  .map((s, i) => ({ ...s, label: s.label ?? s.key, color: (i < colors.series.length && s.color) || colors.series[i] || colors.rest }));
 
 type Timed = Row & { __at: number };
 /** The rows with each line's points to draw in __0, __1... A line joins its own readings, and stops where it has none for
@@ -244,6 +265,7 @@ export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 
 }) {
   const [zoom, setZoom] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
+  const fade = useId();
   const lines = styled(series);
   const keys = lines.map((line) => line.key).join('\n');
   const rows = useMemo(() => data.map((row) => ({ ...row, __at: ms(row[x]) })).filter((row) => !Number.isNaN(row.__at))
@@ -254,6 +276,7 @@ export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 
 
   const [first, last] = [shown[0].__at, shown[shown.length - 1].__at];
   const axis = valueAxis([...lines.flatMap((line) => shown.map((row) => row[line.key]).filter(isNumber)), ...levels.map((level) => level.y).filter(isNumber)]);
+  const newest = lines.map((line) => ({ line, row: shown.findLast((row) => isNumber(row[line.key])) }));
   const at = (event: { activeLabel?: string | number }) => (event.activeLabel === undefined ? null : Number(event.activeLabel));
   const finish = () => {
     if (drag && Math.abs(drag[1] - drag[0]) > (last - first) / 50) setZoom([Math.min(...drag), Math.max(...drag)]);
@@ -280,12 +303,14 @@ export function TimeSeries({ data = [], x = 'time', series = [], unit, height = 
                 .map((line) => <TipRow key={line.key} color={line.color} label={line.label} value={withUnit((payload[0].payload as Row)[line.key], unit)} />)}
             </div>
           ) : null)} />
-          {area && lines.map((line, n) => <Area key={`a-${line.key}`} dataKey={`__${n}`} stroke="none" fill={line.color} fillOpacity={0.1} isAnimationActive={false} activeDot={false} />)}
+          {lines.map((line, n) => <Fade key={line.key} id={`${fade}${n}`} color={line.color} />)}
+          {(area ?? lines.length === 1) && lines.map((line, n) => <Area key={`a-${line.key}`} dataKey={`__${n}`} stroke="none" fill={`url(#${fade}${n})`} fillOpacity={1} baseValue="dataMin" isAnimationActive={false} activeDot={false} />)}
           {levels.map((level, n) => <ReferenceLine key={n} y={level.y} stroke={colors.soft} strokeWidth={1.5} strokeDasharray="6 4"
             label={{ value: level.label, position: 'insideBottomRight', fill: colors.soft, fontSize: 12, style: HALO }} />)}
           {marks.map((mark, n) => <ReferenceLine key={n} x={ms(mark.x)} stroke={colors.soft} label={{ value: mark.label, position: 'insideTopLeft', fill: colors.soft, fontSize: 12 }} />)}
-          {lines.map((line, n) => <Line key={line.key} dataKey={`__${n}`} stroke={line.color} strokeWidth={2} strokeDasharray={line.dashed ? '6 4' : undefined}
+          {lines.map((line, n) => <Line key={line.key} dataKey={`__${n}`} stroke={line.color} strokeWidth={2.25} strokeDasharray={line.dashed ? '6 4' : undefined} style={glow(line.color)}
             dot={false} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} connectNulls={false} />)}
+          {newest.map(({ line, row }) => row && <ReferenceDot key={line.key} x={row.__at} y={row[line.key] as number} r={4} fill="#fff" stroke={line.color} strokeWidth={2.5} style={glow(line.color)} />)}
           {drag && drag[0] !== drag[1] && <ReferenceArea x1={drag[0]} x2={drag[1]} fill={colors.series[0]} fillOpacity={0.12} />}
         </ComposedChart>
       </ResponsiveContainer>
@@ -328,7 +353,7 @@ export function Profile({ data = [], y = 'depth', series = [], unit, yLabel = 'D
               {lines.map((line) => <TipRow key={line.key} color={line.color} label={line.label} value={withUnit((payload[0].payload as Row)[line.key], unit)} />)}
             </div>
           ) : null)} />
-          {lines.map((line) => <Line key={line.key} dataKey={line.key} stroke={line.color} strokeWidth={2} strokeDasharray={line.dashed ? '6 4' : undefined}
+          {lines.map((line) => <Line key={line.key} dataKey={line.key} stroke={line.color} strokeWidth={2.5} strokeDasharray={line.dashed ? '6 4' : undefined} style={glow(line.color)}
             dot={false} isAnimationActive={false} connectNulls />)}
         </LineChart>
       </ResponsiveContainer>
@@ -378,6 +403,9 @@ export function Scatter({ data = [], x, y, group, xLabel, yLabel, label, trend, 
 export function Bars({ data = [], x = 'name', y = 'value', unit, height, horizontal, diverging, color = colors.series[0] }: {
   data?: Row[]; x?: string; y?: string; unit?: string; height?: number; horizontal?: boolean; diverging?: boolean; color?: string;
 }) {
+  // x is the name and y the number, also when the bars lie down. A dashboard that has them the other way round means the same.
+  if (!data.some((row) => isNumber(row[y])) && data.some((row) => isNumber(row[x]))) [x, y] = [y, x];
+
   const rows = data.filter((row) => isNumber(row[y]));
   if (!rows.length) return <Nothing height={height} />;
   const axis = valueAxis([0, ...rows.map((row) => row[y] as number)]);
@@ -391,7 +419,7 @@ export function Bars({ data = [], x = 'name', y = 'value', unit, height, horizon
         <CartesianGrid horizontal={!horizontal} vertical={Boolean(horizontal)} stroke={colors.line} />
         {horizontal ? <XAxis {...values} label={unit ? { value: unit, position: 'insideBottomRight', dy: 14, fill: colors.soft, fontSize: 12 } : undefined} /> : <XAxis {...names} />}
         {horizontal ? <YAxis {...names} width={longest} /> : <YAxis {...values} width={54} label={unit ? { value: unit, position: 'insideTopLeft', dx: 8, dy: -14, fill: colors.soft, fontSize: 12 } : undefined} />}
-        <Tooltip isAnimationActive={false} cursor={{ fill: 'rgb(12 50 78 / 0.05)' }} content={({ active, payload }) => (active && payload?.length
+        <Tooltip isAnimationActive={false} cursor={{ fill: 'rgb(255 255 255 / 0.06)' }} content={({ active, payload }) => (active && payload?.length
           ? <div className="tip"><TipRow label={String((payload[0].payload as Row)[x])} value={withUnit((payload[0].payload as Row)[y], unit)} /></div> : null)} />
         {diverging && (horizontal ? <ReferenceLine x={0} stroke={colors.soft} /> : <ReferenceLine y={0} stroke={colors.soft} />)}
         <Bar dataKey={y} maxBarSize={24} radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} isAnimationActive={false}
@@ -447,7 +475,7 @@ export function Heatmap({ data = [], x = 'time', y = 'depth', value = 'value', u
           }}>
           <rect width={width} height={height} fill="transparent" />
           {xTicks.map((t) => <text key={t} x={left + sx(t)} y={height - 8} textAnchor="middle" fontSize="12" fill={colors.soft}>{xText(t)}</text>)}
-          {sy.ticks(6).map((t) => <g key={t} transform={`translate(0 ${top + sy(t)})`}><line x1={left - 5} x2={left} stroke="#b9c8d2" /><text x={left - 9} dy="0.32em" textAnchor="end" fontSize="12" fill={colors.soft}>{fmt.number(t)}</text></g>)}
+          {sy.ticks(6).map((t) => <g key={t} transform={`translate(0 ${top + sy(t)})`}><line x1={left - 5} x2={left} stroke={colors.axis} /><text x={left - 9} dy="0.32em" textAnchor="end" fontSize="12" fill={colors.soft}>{fmt.number(t)}</text></g>)}
           {yLabel && <text transform={`translate(12 ${top + h / 2}) rotate(-90)`} textAnchor="middle" fontSize="12" fill={colors.soft}>{yLabel}</text>}
         </svg>
         {near && (
@@ -479,6 +507,18 @@ interface Place { lat: number; lon: number; value?: number | null; label?: strin
 const TOWNS: [string, number, number][] = [['Seattle', 47.61, -122.33], ['Portland', 45.52, -122.68], ['Aberdeen', 46.98, -123.82], ['Newport', 44.64, -124.05], ['Coos Bay', 43.37, -124.22], ['Victoria', 48.43, -123.37]];
 const COAST: [number, number][] = [[-126.2, 42], [-122, 49]];
 const NO_CELLS: Place[] = [];
+const RELIEF = { west: -128, east: -121.8, south: 40.4, north: 49.4 }; // scripts/build_relief.py
+
+/** The lit sea floor, once the browser has unpacked it. */
+function useRelief() {
+  const [picture, setPicture] = useState<HTMLImageElement>();
+  useEffect(() => {
+    const image = new Image();
+    image.src = relief;
+    image.decode().then(() => setPicture(image), () => undefined); // without it the map is plain, and still right
+  }, []);
+  return picture;
+}
 
 export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit, scale = 'sequential', domain, height = 460, onSelect }: {
   points?: Place[]; cells?: Place[]; lines?: { label?: string; color?: string; points: { lat: number; lon: number }[] }[];
@@ -514,7 +554,19 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
   const zoomBy = (times: number) => svg.current && zoomer.current && d3.select(svg.current).transition().duration(200).call(zoomer.current.scaleBy, times);
 
   const step = useMemo(() => [usualStep(cells.map((c) => c.lat)), usualStep(cells.map((c) => c.lon))], [cells]);
+  const floor = useRelief();
   const canvas = useCanvas(width, height, (pen) => {
+    if (floor) {
+      // The picture is even in degrees and the map is not (Mercator), so it goes down in strips.
+      const strips = 60;
+      const tall = (RELIEF.north - RELIEF.south) / strips;
+      pen.imageSmoothingQuality = 'high';
+      for (let n = 0; n < strips; n++) {
+        const [x0, y0] = at(RELIEF.west, RELIEF.north - n * tall);
+        const [x1, y1] = at(RELIEF.east, RELIEF.north - (n + 1) * tall);
+        pen.drawImage(floor, 0, (n * floor.height) / strips, floor.width, floor.height / strips, x0, y0, x1 - x0, y1 - y0 + 0.6);
+      }
+    }
     for (const cell of cells) {
       if (!isNumber(cell.value)) continue;
       const [x0, y0] = at(cell.lon - step[1] / 2, cell.lat + step[0] / 2);
@@ -562,13 +614,13 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
           <defs><clipPath id={clip}><rect width={width} height={height} /></clipPath></defs>
           <g clipPath={`url(#${clip})`}>
             <g transform={view.toString()}>
-              {shapes.map((shape) => <path key={shape.name} d={shape.path} fill="#f4f1e8" stroke="#a9a48f" strokeWidth={0.8 / view.k} strokeLinejoin="round" />)}
+              {shapes.map((shape) => <path key={shape.name} d={shape.path} fill="#33454f" fillOpacity={cells.length ? 1 : 0.35} stroke="#cfe8ef" strokeOpacity="0.55" strokeWidth={0.8 / view.k} strokeLinejoin="round" />)}
             </g>
             {width > 0 && d3.range(40, 51, view.k > 3 ? 0.5 : 1).map((lat) => {
               const y = at(-125, lat)[1];
-              return y > 14 && y < height - 4 && <g key={lat}><line x2={width} y1={y} y2={y} stroke="#0c324e" strokeOpacity="0.09" /><text x="6" y={y - 4} fontSize="11" fill={colors.soft} {...HALO}>{lat}°N</text></g>;
+              return y > 14 && y < height - 4 && <g key={lat}><line x2={width} y1={y} y2={y} stroke="#cfe8f4" strokeOpacity="0.12" /><text x="6" y={y - 4} fontSize="11" fill={colors.soft} {...HALO}>{lat}°N</text></g>;
             })}
-            {lines.map((line, n) => <path key={n} fill="none" stroke={line.color ?? colors.series[n % 8]} strokeWidth="2" strokeLinejoin="round"
+            {lines.map((line, n) => <path key={n} fill="none" stroke={line.color ?? colors.series[n % 8]} strokeWidth="2.5" strokeLinejoin="round" style={glow(line.color ?? colors.series[n % 8])}
               d={line.points.length ? `M${line.points.filter((p) => isNumber(p.lat) && isNumber(p.lon)).map((p) => at(p.lon, p.lat).join(' ')).join('L')}` : ''}><title>{line.label}</title></path>)}
             {dots.map(({ place, xy }, n) => (
               <g key={n} className="dot" transform={`translate(${xy[0]} ${xy[1]})`} tabIndex={0} role="button"
@@ -576,7 +628,8 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
                 onPointerEnter={() => setNear({ place, left: xy[0], top: xy[1] })} onFocus={() => setNear({ place, left: xy[0], top: xy[1] })} onBlur={() => setNear(null)}
                 onClick={() => onSelect?.(place)} onKeyDown={(event) => event.key === 'Enter' && onSelect?.(place)}>
                 <circle r="14" fill="transparent" />
-                <circle r={points.length > 60 ? 4.5 : 7} fill={isNumber(place.value) ? paint.paint(place.value) : colors.series[0]} stroke={colors.ink} strokeWidth={points.length > 60 ? 0.75 : 1.5} />
+                <circle r={points.length > 60 ? 4.5 : 7} fill={isNumber(place.value) ? paint.paint(place.value) : colors.series[0]} stroke="#fff" strokeWidth={points.length > 60 ? 0.75 : 1.75}
+                  style={isNumber(place.value) && points.length <= 60 ? glow(paint.paint(place.value).startsWith('#') ? paint.paint(place.value) : d3.color(paint.paint(place.value))!.formatHex()) : undefined} />
               </g>
             ))}
             <g pointerEvents="none" fontSize="12">
@@ -608,6 +661,55 @@ export function CoastMap({ points = NO_CELLS, cells = NO_CELLS, lines = [], unit
         {values.length > 0 && <ScaleKey scale={paint} unit={unit} />}
         {lines.length > 1 && <Legend items={lines.map((line, n) => ({ label: line.label, color: line.color ?? colors.series[n % 8] }))} />}
       </div>
+    </div>
+  );
+}
+
+// ---------- Two big parts, each a script of its own, loaded the first time a dashboard uses it ----------
+interface Parts { DashboardFlint: { Chart: (wish: FlintWish) => ReactNode }; DashboardCoast3d: { Sea: (wish: SeaWish) => ReactNode } }
+const loading: { [K in keyof Parts]?: Promise<Parts[K]> } = {};
+/** `name` is what the script calls itself, and what Frame.tsx calls its address. */
+function load<K extends keyof Parts>(name: K): Promise<Parts[K]> {
+  return (loading[name] as Promise<Parts[K]> | undefined) ?? ((loading as Record<K, Promise<Parts[K]>>)[name] = new Promise<Parts[K]>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content ?? '';
+    script.onload = () => resolve((globalThis as unknown as Parts)[name]);
+    script.onerror = () => {
+      delete loading[name]; // so that the next try is a new one
+      script.remove();
+      reject(new Error('A part of this dashboard could not be loaded. Reload the page to try again.'));
+    };
+    document.head.append(script);
+  }));
+}
+function usePart<K extends keyof Parts>(name: K) {
+  const [part, setPart] = useState<Parts[K]>();
+  const [failed, setFailed] = useState<Error>();
+  useEffect(() => void load(name).then(setPart, setFailed), [name]);
+  if (failed) throw failed;
+  return part;
+}
+
+/** The forms the kit does not draw itself: flint.tsx. */
+export function Flint({ data = [], chart, encodings, types, names, properties, interactions, height = 340 }: Partial<Omit<FlintWish, 'width' | 'colors' | 'ramps'>> & Pick<FlintWish, 'chart' | 'encodings'>) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const part = usePart('DashboardFlint');
+  if (!data.length) return <Nothing height={height} />;
+  return (
+    <div className="flint" ref={ref} style={{ minHeight: part ? undefined : height }}>
+      {part && width > 0 && <part.Chart {...{ data, chart, encodings, types, names, properties, interactions, width, height, colors }} ramps={RAMPS} />}
+    </div>
+  );
+}
+
+/** The public page's 3D coast: coast3d.tsx. A device that cannot draw it gets the flat map with the same points. */
+export function Coast3D({ points = NO_CELLS, cells = NO_CELLS, sections, unit, cellsUnit, limit, cellsLimit, height = 520, onSelect }: Partial<Omit<SeaWish, 'onFail'>>) {
+  const part = usePart('DashboardCoast3d');
+  const [flat, setFlat] = useState(false);
+  if (flat) return <CoastMap points={points} cells={cells} unit={cells.length ? cellsUnit : unit} scale="diverging" height={height} onSelect={onSelect} />;
+  return (
+    <div className="sea" style={{ height }}>
+      {part && <part.Sea {...{ points, cells, sections, unit, cellsUnit, limit, cellsLimit, height, onSelect }} onFail={() => setFlat(true)} />}
     </div>
   );
 }

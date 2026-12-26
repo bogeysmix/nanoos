@@ -21,8 +21,10 @@ class Script:
     def __init__(self, *says):
         self.says, self.asked = list(says), []
 
-    def write(self, system, turns):
+    def write(self, system, turns, on_usage=None):
         self.asked.append((system, turns))
+        if on_usage:
+            on_usage("a-model", {"inputTokens": 7, "outputTokens": 3})
         said = self.says.pop(0)
         if isinstance(said, Exception):
             raise said
@@ -249,6 +251,22 @@ def test_bedrock_is_asked_for_one_model_and_its_thinking_is_left_out():
     assert Bedrock("a-model", runtime).write("Be brief.", [("user", "Hello")]) == "Who comes first?"
     assert runtime.request["modelId"] == "a-model"
     assert runtime.request["messages"] == [{"role": "user", "content": [{"text": "Hello"}]}]
+
+
+def test_the_tokens_of_a_cut_short_answer_are_counted_too():
+    runtime, heard = Runtime(stop="max_tokens"), []
+    with pytest.raises(ModelError):
+        Bedrock("a-model", runtime).write("s", [("user", "Hello")], lambda *used: heard.append(used))
+    assert heard == [("a-model", {})]
+
+
+def test_every_call_is_counted_under_the_person_without_their_words(start, say, model, store):
+    model("TOPIC: success\n\nWhy?")
+    interview = start()
+    say(interview, "my secret words")
+    [row] = store.query("usage", ME)
+    assert (row["source"], row["sourceId"], row["model"]) == ("interview", interview["interviewId"], "a-model")
+    assert (row["inputTokens"], row["outputTokens"]) == (7, 3) and "secret" not in str(row)
 
 
 @pytest.mark.parametrize("runtime", [Runtime(stop="max_tokens"), Runtime(stop="refusal"), Runtime(problem=TimeoutError())])

@@ -19,6 +19,7 @@ from handlers.common.auth import ADMINS
 from handlers.common.http import HttpError
 from handlers.common.models import ANSWERS_AT_MOST, InterviewAnswer, InterviewList, InterviewView
 from handlers.common.store import Conflict, new_sortable_id, now_iso
+from handlers.common.usage import record_usage
 from handlers.interview_brief import GOODBYE, INTERVIEWER, MOST_QUESTIONS, OPENING, SUMMARY, TOPICS, where_now
 from handlers.model_api import ModelError, get_model
 
@@ -134,11 +135,15 @@ def read_reply(text, before):
     return [key for key in KEYS if key in passed or key in before], text.strip()
 
 
+def _count(store, row):
+    return lambda model, usage: record_usage(store, row["userId"], "interview", row["interviewId"], model, usage)
+
+
 def _ask(store, row):
     """Have the interviewer reply. If it cannot, the interview is left waiting and nothing is lost."""
     covered, asked = _place(row)
     try:
-        wrote = get_model().write(INTERVIEWER + where_now(_topic(covered), asked), _turns(row))
+        wrote = get_model().write(INTERVIEWER + where_now(_topic(covered), asked), _turns(row), _count(store, row))
         covered, said = read_reply(wrote, covered)
     except ModelError:
         return row
@@ -205,7 +210,7 @@ def finish(principal, store, params, _body, _query):
         raise HttpError(400, "Answer at least one question first.")
     said = "\n\n".join(f"{'INTERVIEWER' if m['by'] == 'agent' else 'PERSON'}: {m['text']}" for m in row["messages"])
     try:
-        summary = get_model().write(SUMMARY, [("user", f"THE INTERVIEW\n\n{said}")]).strip()
+        summary = get_model().write(SUMMARY, [("user", f"THE INTERVIEW\n\n{said}")], _count(store, row)).strip()
     except ModelError:
         summary = ""
     if not summary:
