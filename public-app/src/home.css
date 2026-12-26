@@ -199,7 +199,7 @@
 .photos b { font-weight: 650; }
 .photos a:hover b { text-decoration: underline; }
 .photos small { color: var(--ink-soft); }
-.more { border-top: 1px solid #c3d0d8; }
+.more { border-top: 1px solid #c3d0d8; scroll-margin-top: calc(var(--stuck) + var(--menu) + 0.5rem); }
 .more + .more { margin-top: -1.25rem; }
 .more-body { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); padding: 0.5rem 0 1rem; }
 .panels { gap: clamp(3rem, 6vw, 5rem); max-width: 78rem; }
