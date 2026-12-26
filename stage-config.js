@@ -27,6 +27,10 @@ const ANALYST_MODELS = [
 ];
 const profileArn = (id) => ({ 'Fn::Sub': `arn:aws:bedrock:\${AWS::Region}:\${AWS::AccountId}:inference-profile/${id}` });
 
+// Where the console sends feature requests, as issues (handlers/feature_requests.py). The token in GITHUB_TOKEN has to
+// be allowed to read and write issues there: README, "Feature requests".
+const REQUESTS_REPO = 'bogeysmix/nanoos';
+
 // The fixed hosted zone ID AWS uses for every CloudFront alias record.
 const CLOUDFRONT_ZONE_ID = 'Z2FDTNDATAQYW2';
 const DEV_ORIGINS = ['http://localhost:5183', 'http://localhost:5184'];
@@ -80,6 +84,7 @@ function buildStageConfig(stage, settings = {}) {
     analystModels: JSON.stringify(ANALYST_MODELS),
     analystProfiles: ANALYST_MODELS.map((model) => profileArn(model.id)),
     analystFoundationModels: ANALYST_MODELS.map((model) => `arn:aws:bedrock:*::foundation-model/${model.id.replace(/^[a-z]+\./, '')}`),
+    requestsRepo: REQUESTS_REPO,
     idTokenMinutes: 60,
     refreshTokenDays: isProd ? 30 : 1,
   };

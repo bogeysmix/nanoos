@@ -14,7 +14,7 @@ export function Card({ title, children }: { title?: ReactNode; children: ReactNo
   );
 }
 
-export function Pill({ tone, children }: { tone: 'ok' | 'danger' | 'muted'; children: ReactNode }) {
+export function Pill({ tone, children }: { tone: 'ok' | 'danger' | 'muted' | 'info'; children: ReactNode }) {
   return <span className={`pill pill-${tone}`}>{children}</span>;
 }
 

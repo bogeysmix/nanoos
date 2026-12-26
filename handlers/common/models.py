@@ -17,6 +17,8 @@ TITLE_LETTERS = 80
 NAME_LETTERS = 80
 TODO_LETTERS = 120
 TODO_NOTE_LETTERS = 4000
+REQUEST_LETTERS = 120
+REQUEST_DETAILS_LETTERS = 6000
 EMAIL = r"^[^@\s<>\"',;:()\[\]\\]+@[^@\s<>\"',;:()\[\]\\]+\.[A-Za-z]{2,}$"
 
 
@@ -802,6 +804,28 @@ class TodoTick(Request):
     done: bool
 
 
+class FeatureRequest(Model):
+    """One issue on GitHub that was sent from the console (handlers/feature_requests.py)."""
+
+    number: int
+    title: str
+    details: str
+    url: str
+    status: Literal["open", "done", "declined"]
+    askedAt: str
+
+
+class FeatureRequestList(Model):
+    connected: bool  # False until there is a token that GitHub accepts
+    public: bool  # anybody can read the requests on GitHub
+    requests: list[FeatureRequest]
+
+
+class NewFeatureRequest(Request):
+    title: str = Field(min_length=1, max_length=REQUEST_LETTERS, pattern=r"\S")
+    details: str = Field(default="", max_length=REQUEST_DETAILS_LETTERS)
+
+
 class InterviewTopic(Model):
     key: str
     label: str
@@ -1028,8 +1052,10 @@ class Network(Model):
 
 
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, Invitation, AuditList,
+              FeatureRequest, FeatureRequestList, NewFeatureRequest,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
+              FloodPanel, WaveForecastPanel, SeaPanel, WeatherPanel, ForecastPanel, WarningPanel,
               MapLayerList, MapField, CameraList, CameraMonths, MonthOfPhotos, ComparisonList, NewComparison, CameraDesk,
               CameraPatch, WebcoosToken, PhotosToHide, MonthForAdmins, Catalog, IngestRun, IngestRunList,
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,

@@ -9,6 +9,7 @@ import { Interview } from './pages/Interview';
 import { Interviews } from './pages/Interviews';
 import { People } from './pages/People';
 import { Todos } from './pages/Todos';
+import { Requests } from './pages/Requests';
 import { Viewer } from './pages/share/Viewer';
 
 // Loaded when they are opened, so the rest of the console stays light on a phone.
@@ -22,6 +23,7 @@ const PAGES = [
   { to: '/data', name: 'Data' },
   { to: '/interview', name: 'Interview' },
   { to: '/todo', name: 'To-do' },
+  { to: '/requests', name: 'Requests' },
   { to: '/people', name: 'People' },
   { to: '/audit', name: 'Audit log' },
 ];
@@ -47,6 +49,7 @@ function Console() {
           <Route path="/interview" element={<Interviews />} />
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/todo" element={<Todos />} />
+          <Route path="/requests" element={<Requests />} />
           <Route path="/people" element={<People />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
