@@ -26,11 +26,11 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 
 | Source | Server | What we keep | Worth knowing |
 |---|---|---|---|
-| `tide-gauges` | NOAA CO-OPS | 12 gauges, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so hours are averaged from 6-minute preliminary readings |
+| `tide-gauges` | NOAA CO-OPS | 23 gauges from Washington to San Diego, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so hours are averaged from 6-minute preliminary readings |
 | `chaba-surface-temperature` | UW (`nwem.apl.uw.edu`, dataset `chaba_ctd_nrt`) | A year of hourly surface temperature | The 1.0 m sensor has no good readings. The 1.5 m sensor does, up to 2026-11-17 |
-| `gliders` | IOOS (`gliders.ioos.us`) | Each line's newest 90 days, temperature by depth every 12 hours | NANOOS's copy of these is months behind. Deployments are found by their description, never by a fixed name |
-| `buoys` | NOAA CoastWatch's copy of NDBC (`cwwcNDBCMet`) | 16 buoys, 30 days, hourly: water temperature and wave height | St Georges and Stonewall Bank send no water temperature, Oregon offshore's stopped 2026-09-23, and Cape Mendocino has been silent since 2026-11-08 |
-| `sst-anomaly` | NOAA CoastWatch (`jplMURSST41anom1day`) | A daily map, 0.05 degree cells, 40 to 50 N and 132 to 122 W | "Normal" is the 2003 to 2014 average for the day of the year. The newest map is about 3 days old |
+| `gliders` | IOOS (`gliders.ioos.us`) | Each line's newest 90 days, temperature by depth every 12 hours | NANOOS's copy of these is months behind. Deployments are found by their description, never by a fixed name. Scripps does not say which line its gliders fly, so its four California lines are found by where a glider went. Its gliders that run along the shore between lines are not collected |
+| `buoys` | NOAA CoastWatch's copy of NDBC (`cwwcNDBCMet`) | 31 buoys, 30 days, hourly: water temperature and wave height | St Georges and Stonewall Bank send no water temperature, Oregon offshore's stopped 2026-09-23, and Cape Mendocino has been silent since 2026-11-08 |
+| `sst-anomaly` | NOAA CoastWatch (`jplMURSST41anom1day`) | A daily map, 0.05 degree cells, 32 to 50 N and 132 to 117 W | "Normal" is the 2003 to 2014 average for the day of the year. The newest map is about 3 days old |
 | `ssh-anomaly` | NOAA CoastWatch (`noaacwBLENDEDsshDaily`) | A daily map, 0.25 degree cells, same area | "Normal" is one 20-year mean, so the seasonal rise and fall is included. The server needs 35 seconds to answer anything, so a backfill reads a faster copy (`nesdisSSH1day`, same values, weeks behind) first. Some days do not exist |
 
 What each field means, for people and for the data chat, is in `handlers/ingest/catalog.py` and at `/public/catalog`.
@@ -41,11 +41,19 @@ one-minute photos needs a WebCOOS account and token.
 
 **Not collected: total water level and flooding.** The USGS and NOAA forecast covers the Gulf and Atlantic coasts only.
 
+## One stretch of coast
+
+`?box=west,south,east,north` on a panel or a map answers with only the stations, or the cells, inside it. The areas a
+visitor can choose are the public site's business: the data does not name them.
+
 ## The past year
 
 Each daily run lays its fresh window over the stored year, so history grows by itself. To fill the year at once, run
 each source once with `"backfill": true`. That leaves the panels alone and is safe to repeat. Maps only read the days
 they are missing. If a map backfill runs out of time it is logged as `partial`, and the automatic retry goes on from there.
+
+To change a map layer's area, edit `LAYERS` in `maps.py` and run its backfill: days stored with another grid are
+drawn again. Until then each day still carries its own west, north, width and height.
 
 Glider history is a year counted back from each line's own newest dive.
 

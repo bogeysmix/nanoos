@@ -138,6 +138,7 @@ for the account in Amazon Bedrock.
 |---|---|---|
 | Admin | Everything: make workspaces, ask the models, share, invite people, read the interviews | `scripts/seed-root-user.sh`, by somebody with the AWS keys |
 | Viewer | Open the dashboards of the workspaces shared with them. Nothing else | Invited by an admin, in `People` or while sharing |
+| Anyone with a public link | Open that one dashboard, without signing in | The workspace's owner turns the link on in `Share` |
 
 ![The Share dialog over a workspace](docs/images/sharing.png)
 
@@ -148,6 +149,32 @@ for the account in Amazon Bedrock.
   not signed in yet, and sends it again. Cognito sends 50 emails a day at most.
 - Roles are checked by the API on every request (`handlers/common/auth.py`), not only hidden in the pages. On your
   computer, sign in as Val Viewer to see what a viewer sees. Invitations there email nobody.
+
+### Public links
+
+![A dashboard opened from its public link](docs/images/public-link.png)
+
+- `Share`, then `Public link`, gives a workspace an address on the public site (`/shared/...`) that nobody can guess.
+- It shows the dashboard as it is now, and its code and the rows it draws are all that is sent. The chat, the questions,
+  the queries and the names of people and workspaces stay behind the sign-in (`handlers/dashboards.py`).
+- Opening it never asks a model anything. The queries run at most once an hour however many people open it.
+- Turning it off ends that address for good, within about a minute. Turning it on again makes a new one.
+
+## How the APIs are protected
+
+| | Public site, `/public/*` | Admin console, `/admin/*` |
+|---|---|---|
+| Who may call it | Anyone, but only through the public site's own address | Somebody signed in, whose account is active and whose role allows it |
+| How that is checked | CloudFront signs each request, and AWS refuses any request without that signature | API Gateway checks the Cognito token, then the API checks the person on every request |
+| Against flooding | Answers are kept at the edge for a minute, and AWS WAF refuses an address that makes over 2,000 requests in 5 minutes | 50 requests a second for everybody together |
+| What it can do | Read | Read and write, and ask the models |
+
+A secret in the public pages would protect nothing, because everybody who opens them could read it. So the signature is
+made in CloudFront, where no visitor sees it. AWS WAF costs about $7 a month, plus $0.60 for each million requests. All of this
+is in `serverless.yml`, from `PublicApiUrl` to `PublicFirewall`.
+
+The old address of the public API, in API Gateway, still answers so that pages already open keep working. It has no
+signature or WAF, only the 50 requests a second. Remove the `/public/{proxy+}` event of `publicApi` once this has been deployed.
 
 ## The data workspace
 

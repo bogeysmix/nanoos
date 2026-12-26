@@ -853,6 +853,52 @@
         }
       }
     },
+    "/admin/workspaces/{workspaceId}/link": {
+      "post": {
+        "operationId": "switch_link",
+        "summary": "Give this workspace a public link, or end the one it has (handlers/dashboards.py says what a link shows).",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkSwitch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/workspaces/{workspaceId}/pictures": {
       "post": {
         "operationId": "keep_picture",
@@ -1166,6 +1212,36 @@
         }
       }
     },
+    "/public/dashboards/{link}": {
+      "get": {
+        "operationId": "shared_dashboard",
+        "summary": "The dashboard behind a public link, and nothing else about its workspace.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedDashboard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/history/buoys/{item}": {
       "get": {
         "operationId": "buoy_history",
@@ -1310,7 +1386,7 @@
     "/public/maps/{layer}/{date}": {
       "get": {
         "operationId": "map_field",
-        "summary": "One day of one map layer.",
+        "summary": "One day of one map layer, or with ?box= only that part of it.",
         "x-roles": [],
         "security": [],
         "parameters": [
@@ -2756,6 +2832,20 @@
         "title": "Invitation",
         "type": "object"
       },
+      "LinkSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "LinkSwitch",
+        "type": "object"
+      },
       "LiveDashboard": {
         "description": "React code the model wrote. It only ever runs inside the sealed frame (admin-app/frame/).",
         "properties": {
@@ -3420,6 +3510,63 @@
           "shared"
         ],
         "title": "Share",
+        "type": "object"
+      },
+      "SharedDashboard": {
+        "description": "Everything a public link gives: what draws the dashboard, and the rows it draws.",
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "results": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SharedRows"
+            },
+            "title": "Results",
+            "type": "object"
+          }
+        },
+        "required": [
+          "title",
+          "code",
+          "results"
+        ],
+        "title": "SharedDashboard",
+        "type": "object"
+      },
+      "SharedRows": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "problem"
+        ],
+        "title": "SharedRows",
         "type": "object"
       },
       "Step": {
@@ -4108,6 +4255,18 @@
             },
             "title": "Sharedwith",
             "type": "array"
+          },
+          "publicLink": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Publiclink"
           },
           "revision": {
             "title": "Revision",

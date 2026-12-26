@@ -11,21 +11,19 @@ THE RULES. Each is held by handlers/tests/test_workspaces.py.
 """
 import base64
 import traceback
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from handlers import analyst
+from handlers import analyst, dashboards
 from handlers.admin_router import router
 from handlers.analyst_model import models
 from handlers.common.audit import record
 from handlers.common.auth import ADMIN, ADMINS, ANYONE_SIGNED_IN, VIEWER
 from handlers.common.http import HttpError
-from handlers.common.models import (DashboardChoice, DashboardData, DataCatalog, Picture, PictureOf, Question, QueryResult, Share, Turn,
+from handlers.common.models import (DashboardChoice, DashboardData, DataCatalog, LinkSwitch, Picture, PictureOf, Question, QueryResult, Share, Turn,
                                     WorkspaceList, WorkspacePatch, WorkspaceView)
 from handlers.common.store import Conflict, new_sortable_id, now_iso
 from handlers.ingest.files import get_files
 from handlers.ingest.timebins import parse
-from handlers.warehouse import QueryError, Warehouse
 
 UNTITLED = "New workspace"
 CHANGED = "This workspace changed in another window. Reload to see it."
@@ -33,18 +31,7 @@ RUNNING = ("queued", "working")
 LOST_AFTER = timedelta(minutes=16)  # longer than the worker can run (serverless.yml), so it cannot still be at it
 NOT_BEGUN = "Work on this could not be started. Ask again in a minute."
 LOST = "This turn stopped without finishing. Ask again."
-CELLS_AT_MOST = 300_000  # in a whole dashboard: a Lambda may answer with 6 MB
 PREVIEW_ROWS = 5_000
-
-_warehouse = None
-
-
-def warehouse(store):
-    """Kept between requests, so that the files behind a dashboard are not fetched again for every click."""
-    global _warehouse
-    if _warehouse is None or _warehouse.store is not store:
-        _warehouse = Warehouse(get_files(), store)
-    return _warehouse
 
 
 # ---------- Reading ----------
@@ -94,7 +81,7 @@ def _view(store, row):
 def _for_viewer(row):
     """What leaves the API when a viewer reads a workspace. The code is what draws the dashboard, so it has to go."""
     dashboard = row["dashboard"] and {**row["dashboard"], "queries": []}
-    return {**row, "dashboard": dashboard, "sharedWith": [], "turns": [], "lastTurnId": None}
+    return {**row, "dashboard": dashboard, "sharedWith": [], "publicLink": None, "turns": [], "lastTurnId": None}
 
 
 def _card(row):
@@ -165,6 +152,20 @@ def share(principal, store, params, body, _query):
     after = analyst.change_workspace(store, row["workspaceId"], change)
     if after["revision"] != row["revision"]:
         record(store, principal, "workspace.share" if body["shared"] else "workspace.unshare", row["workspaceId"], {"userId": body["userId"]})
+    return _view(store, after)
+
+
+@router.route("POST", "/admin/workspaces/{workspaceId}/link", ADMINS, body=LinkSwitch, returns=WorkspaceView)
+def switch_link(principal, store, params, body, _query):
+    """Give this workspace a public link, or end the one it has (handlers/dashboards.py says what a link shows)."""
+    row = _mine(principal, store, params["workspaceId"])
+    if body["on"] == bool(row.get("publicLink")):
+        return _view(store, row)
+    link = dashboards.make_link(store, row["workspaceId"]) if body["on"] else None
+    after = analyst.change_workspace(store, row["workspaceId"], lambda _now: {"publicLink": link})
+    if row.get("publicLink"):
+        store.delete("links", row["publicLink"])
+    record(store, principal, "workspace.link-on" if link else "workspace.link-off", row["workspaceId"])
     return _view(store, after)
 
 
@@ -244,21 +245,7 @@ def dashboard_data(principal, store, params, _body, _query):
     dashboard = _readable(principal, store, params["workspaceId"])["dashboard"]
     if not dashboard:
         raise HttpError(404, "There is no dashboard here yet.")
-    house = warehouse(store)
-
-    def run(query):
-        try:
-            return query["name"], house.query(query["sql"], query["mapDays"], query["mapUntil"], most=analyst.DASHBOARD_ROWS)
-        except QueryError as problem:
-            return query["name"], {"problem": str(problem)}
-
-    with ThreadPoolExecutor(4) as pool:
-        results, cells = dict(pool.map(run, dashboard["queries"])), 0
-    for name, result in results.items():
-        cells += len(result.get("rows", [])) * len(result.get("columns", []))
-        if cells > CELLS_AT_MOST:
-            results[name] = {"problem": "This dashboard asks for more data than can be sent at once. Ask for it to be thinned."}
-    return {"turnId": dashboard["turnId"], "results": results}
+    return {"turnId": dashboard["turnId"], "results": dashboards.results(store, dashboard)}
 
 
 def _picture_key(workspace_id, turn_id):
@@ -299,13 +286,13 @@ def read_picture(principal, store, params, _body, _query):
 @router.route("GET", "/admin/data", ADMINS, returns=DataCatalog)
 def read_catalog(_principal, store, _params, _body, _query):
     """Every data source that has been collected, with its tables."""
-    return {"sources": warehouse(store).catalog()}
+    return {"sources": dashboards.warehouse(store).catalog()}
 
 
 @router.route("GET", "/admin/data/{table}", ADMINS, returns=QueryResult)
 def read_table(_principal, store, params, _body, _query):
     """The first rows of one table."""
-    found = warehouse(store).preview(params["table"], PREVIEW_ROWS)
+    found = dashboards.warehouse(store).preview(params["table"], PREVIEW_ROWS)
     if found is None:
         raise HttpError(404, "No such table.")
     return found

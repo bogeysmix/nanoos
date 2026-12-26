@@ -17,9 +17,21 @@ REQUEST_DAYS = 30  # one request can cover at most a month of 6-minute readings
 AT_ONCE = 4  # requests, so a year of every gauge fits in one run
 SAMPLES_PER_HOUR = 10
 
-# The gauges on or near the open coast, south to north, from NOAA's station list. The Columbia River and inner
-# Puget Sound gauges are left out, apart from Seattle, which has the long record the scope document compares with.
+# The gauges on or near the open coast, south to north, from NOAA's station list. Those up rivers and inside Puget
+# Sound, San Francisco Bay and Long Beach harbor are left out, apart from Seattle, which has the long record the scope
+# document compares with. La Jolla is left out because it has stopped reporting.
 STATIONS = [
+    ("9410170", "San Diego", "CA", 32.71556, -117.17667),
+    ("9410660", "Los Angeles", "CA", 33.72, -118.272),
+    ("9410840", "Santa Monica", "CA", 34.0083, -118.5),
+    ("9411340", "Santa Barbara", "CA", 34.40459, -119.6925),
+    ("9412110", "Port San Luis", "CA", 35.16889, -120.75417),
+    ("9413450", "Monterey", "CA", 36.60889, -121.89139),
+    ("9414290", "San Francisco", "CA", 37.80631, -122.46589),
+    ("9415020", "Point Reyes", "CA", 37.99417, -122.97361),
+    ("9416841", "Arena Cove", "CA", 38.91456, -123.71108),
+    ("9418767", "North Spit", "CA", 40.76691, -124.21735),
+    ("9419750", "Crescent City", "CA", 41.74561, -124.18439),
     ("9432780", "Charleston", "OR", 43.345, -124.322),
     ("9435380", "South Beach", "OR", 44.62545, -124.04495),
     ("9437540", "Garibaldi", "OR", 45.55453, -123.91895),

@@ -70,6 +70,27 @@ def test_only_the_public_api_is_open_and_it_only_reads(service):
                 assert route["authorizer"] == {"name": "cognitoJwt"} and route["path"].startswith("/admin/")
 
 
+def test_the_public_api_answers_only_what_our_own_cloudfront_has_signed(service):
+    resources = service["resources"]["Resources"]
+    assert resources["PublicApiUrl"]["Properties"]["AuthType"] == "AWS_IAM"
+    may_call = [r["Properties"] for r in resources.values()
+                if r["Type"] == "AWS::Lambda::Permission" and r["Properties"]["Principal"] == "cloudfront.amazonaws.com"]
+    assert {p["Action"] for p in may_call} == {"lambda:InvokeFunctionUrl", "lambda:InvokeFunction"}
+    assert all(p["SourceArn"]["Sub"].endswith("distribution/${PublicDistribution}") for p in may_call)
+    assert resources["PublicApiAccessControl"]["Properties"]["OriginAccessControlConfig"]["SigningBehavior"] == "always"
+
+
+def test_one_visitor_cannot_flood_the_public_api_or_get_past_the_kept_answers(service):
+    resources = service["resources"]["Resources"]
+    site = resources["PublicDistribution"]["Properties"]["DistributionConfig"]
+    assert site["WebACLId"] == {"GetAtt": "PublicFirewall.Arn"}
+    assert [rule["PathPattern"] for rule in site["CacheBehaviors"]] == ["/public/*"]
+    asked = resources["PublicApiCachePolicy"]["Properties"]["CachePolicyConfig"]["ParametersInCacheKeyAndForwardedToOrigin"]
+    assert asked["QueryStringsConfig"]["QueryStringBehavior"] == "whitelist" and asked["EnableAcceptEncodingGzip"] is True
+    assert "CustomErrorResponses" not in site  # they would answer the API's "not found" with a page
+    assert service["resources"]["extensions"]["HttpApiStage"]["Properties"]["DefaultRouteSettings"]["ThrottlingRateLimit"] <= 100
+
+
 def test_every_source_is_collected_on_a_schedule(service):
     ingest = service["functions"]["ingest"]
     assert sorted(event["schedule"]["input"]["source"] for event in ingest["events"]) == sorted(SOURCES)
