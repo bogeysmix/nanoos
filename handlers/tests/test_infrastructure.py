@@ -162,3 +162,9 @@ def test_the_analyst_can_only_be_started_by_name_and_has_no_address(service):
     assert "events" not in service["functions"]["analyst"] and service["functions"]["analyst"]["timeout"] <= 900
     leave = [s for s in service["provider"]["iam"]["role"]["statements"] if "lambda:InvokeFunction" in s["Action"]]
     assert len(leave) == 1 and leave[0]["Resource"] == [{"Sub": "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:" + name}]
+
+
+def test_everything_carries_the_label_the_costs_are_told_apart_by(service):
+    assert service["provider"]["stackTags"] == {"Service": "nanoos"}
+    leave, = [s for s in service["provider"]["iam"]["role"]["statements"] if any(a.startswith("ce:") for a in s["Action"])]
+    assert leave["Action"] == ["ce:GetCostAndUsage"]

@@ -45,6 +45,10 @@ provider:
   tags:
     Service: nanoos
     Stage: ${sls:stage}
+  # On everything in the stack, the role included. How the site's costs are told from the rest of the account
+  # (handlers/costs.py), so do not rename it.
+  stackTags:
+    Service: nanoos
   environment:
     STAGE: ${sls:stage}
     USERS_TABLE: !Ref UsersTable
@@ -61,6 +65,7 @@ provider:
     WAVES_TABLE: !Ref WavesTable
     SLOTS_TABLE: !Ref SlotsTable
     PUBLICATIONS_TABLE: !Ref PublicationsTable
+    COSTS_TABLE: !Ref CostsTable
     READINGS_TABLE: !Ref ReadingsTable
     RUNS_TABLE: !Ref RunsTable
     DATA_BUCKET: !Ref DataBucket
@@ -102,6 +107,7 @@ provider:
             - !GetAtt WavesTable.Arn
             - !GetAtt SlotsTable.Arn
             - !GetAtt PublicationsTable.Arn
+            - !GetAtt CostsTable.Arn
         - Effect: Allow
           Action: [s3:GetObject, s3:PutObject]
           Resource: [!Sub "${DataBucket.Arn}/*"]
@@ -123,6 +129,11 @@ provider:
         - Effect: Allow
           Action: [ssm:GetParameter]
           Resource: [!Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nanoos/${sls:stage}/github-token"]
+        # Reads what the account costs. AWS cannot narrow this to one label, so handlers/costs.py does. AWS checks it against
+        # both of these names.
+        - Effect: Allow
+          Action: [ce:GetCostAndUsage]
+          Resource: [!Sub "arn:aws:ce:us-east-1:${AWS::AccountId}:/GetCostAndUsage", !Sub "arn:aws:billing::${AWS::AccountId}:billingview/primary"]
 
 functions:
   preToken:
@@ -472,6 +483,21 @@ resources:
           - { AttributeName: publicationId, AttributeType: S }
         KeySchema:
           - { AttributeName: publicationId, KeyType: HASH }
+
+    # What AWS last said the site costs, and the monthly budget (handlers/costs.py).
+    CostsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.stageConfig.retainPolicy}
+      UpdateReplacePolicy: ${self:custom.stageConfig.retainPolicy}
+      Properties:
+        TableName: Costs-${self:custom.tableSuffix}
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+        DeletionProtectionEnabled: ${self:custom.stageConfig.tableProtected}
+        AttributeDefinitions:
+          - { AttributeName: costId, AttributeType: S }
+        KeySchema:
+          - { AttributeName: costId, KeyType: HASH }
 
     # Public links: from the random word in the address to the workspace it shows (handlers/dashboards.py).
     LinksTable:

@@ -6,6 +6,7 @@ import { Audit } from './pages/Audit';
 import { CameraDeskPage } from './pages/cameras/CameraDeskPage';
 import { Photos } from './pages/cameras/Photos';
 import { LineUp } from './pages/cameras/LineUp';
+import { Costs } from './pages/Costs';
 import { Data } from './pages/Data';
 import { Dashboard } from './pages/Dashboard';
 import { Interview } from './pages/Interview';
@@ -33,6 +34,7 @@ const PAGES = [
   { to: '/interview', name: 'Interview' },
   { to: '/todo', name: 'To-do' },
   { to: '/requests', name: 'Requests' },
+  { to: '/costs', name: 'Costs' },
   { to: '/people', name: 'People' },
   { to: '/audit', name: 'Audit log' },
 ];
@@ -65,6 +67,7 @@ function Console() {
           <Route path="/interview/:interviewId" element={<Interview />} />
           <Route path="/todo" element={<Todos />} />
           <Route path="/requests" element={<Requests />} />
+          <Route path="/costs" element={<Costs />} />
           <Route path="/people" element={<People />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
