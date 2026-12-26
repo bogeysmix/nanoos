@@ -22,20 +22,22 @@ os.environ.pop("STAGE", None)
 os.environ.pop("DATA_BUCKET", None)
 os.environ.pop("ANALYST_FUNCTION", None)
 os.environ.pop("USER_POOL_ID", None)
+os.environ.pop("WEBCOOS_TOKEN_NAME", None)
 os.environ.pop("USERS_TABLE", None)  # never a deployed stage's tables, whatever is set in this shell
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from handlers import admin_api, public_api  # noqa: E402
 from handlers.auth import pre_token  # noqa: E402
 from handlers.common.store import get_store  # noqa: E402
+from handlers.ingest.files import get_files  # noqa: E402
 
 PORT = int(os.environ.get("DEV_API_PORT", "8797"))
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, status, payload):
+    def _send(self, status, payload, kind="application/json"):
         self.send_response(status)
-        self.send_header("content-type", "application/json")
+        self.send_header("content-type", kind)
         self.send_header("content-length", str(len(payload)))
         self.send_header("access-control-allow-origin", "*")
         self.send_header("access-control-allow-headers", "content-type, authorization, x-dev-user")
@@ -53,6 +55,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/dev/personas":
             return self._json(200, {"personas": get_store().all("users")})
         module = admin_api if url.path.startswith("/admin/") else public_api if url.path.startswith("/public/") else None
+        if url.path.startswith(("/photos/", "/photos-small/")):  # CloudFront serves these straight from the bucket
+            picture = None if ".." in url.path else get_files().read(url.path[1:])
+            kind = "image/webp" if url.path.endswith(".webp") else "image/jpeg"
+            return self._send(200, picture, kind) if picture else self._json(404, {"error": "Not found."})
         if not module:
             return self._json(404, {"error": "Not found."})
         length = int(self.headers.get("content-length") or 0)

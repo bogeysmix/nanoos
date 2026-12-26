@@ -53,17 +53,45 @@ export interface BuoyPanel {
 
 export interface Camera {
   id: string;
+  kind: "beach" | "buoy";
   name: string;
   state: string;
   lat: number;
   lon: number;
   url: string;
-  stream: string;
+  stream: string | null;
   credit: string;
+  photo?: Photo | null;
+}
+
+/** Everything the console's page about photos shows first. */
+export interface CameraDesk {
+  cameras: CameraState[];
+  tokenAt: string | null;
+  past: PastPhotos | null;
 }
 
 export interface CameraList {
   cameras: Camera[];
+}
+
+/** The months with photos, as 2026-12, in UTC. */
+export interface CameraMonths {
+  camera: Camera;
+  months: string[];
+}
+
+export interface CameraPatch {
+  collect?: boolean | null;
+  listed?: boolean | null;
+}
+
+export interface CameraState {
+  camera: Camera;
+  collect: boolean;
+  listed: boolean;
+  triedAt?: string | null;
+  problem?: string | null;
 }
 
 export interface Catalog {
@@ -101,6 +129,23 @@ export interface CoastalWarning {
   instruction: string | null;
   office: string;
   zones: WarningZone[];
+}
+
+/** Two photos from one camera that an admin has put on the public site. */
+export interface Comparison {
+  id: string;
+  title: string;
+  caption: string;
+  camera: Camera;
+  first: Photo;
+  second: Photo;
+  mode: "slide" | "fade" | "flip" | "difference";
+  shift: Shift;
+  tone: Tone;
+}
+
+export interface ComparisonList {
+  comparisons: Comparison[];
 }
 
 export interface DashboardChoice {
@@ -415,6 +460,15 @@ export interface Me {
   user: User;
 }
 
+export interface MonthForAdmins {
+  photos: Photo[];
+  hidden: Photo[];
+}
+
+export interface MonthOfPhotos {
+  photos: Photo[];
+}
+
 /** Degrees C near the surface. The list holds one mean per `stepHours` from `startAt`; null is a gap. */
 export interface Mooring {
   id: string;
@@ -439,6 +493,17 @@ export interface MooringPanel {
   items: Mooring[];
 }
 
+export interface NewComparison {
+  title: string;
+  caption?: string;
+  camera: string;
+  first: string;
+  second: string;
+  mode?: "slide" | "fade" | "flip" | "difference";
+  shift?: Shift;
+  tone?: Tone;
+}
+
 export interface NewTodo {
   title: string;
   note?: string;
@@ -456,6 +521,32 @@ export interface OpenFile {
   value?: unknown;
   text?: string;
   cut?: boolean;
+}
+
+export interface PastCamera {
+  saved: number;
+  since: string | null;
+  next: string;
+  done: boolean;
+  problem: string | null;
+}
+
+export interface PastPhotos {
+  askedAt: string;
+  finishedAt: string | null;
+  problem: string | null;
+  cameras: Record<string, PastCamera>;
+}
+
+export interface Photo {
+  at: string;
+  url: string;
+  small: string;
+}
+
+export interface PhotosToHide {
+  at: string[];
+  hidden: boolean;
 }
 
 /** A part of the dashboard that a question is about, as the page read it off the screen. */
@@ -580,6 +671,14 @@ export interface SharedRows {
   problem: boolean;
 }
 
+/** How the second photo is laid over the first, for a camera that has been moved. Parts of the picture's width. */
+export interface Shift {
+  x?: number;
+  y?: number;
+  scale?: number;
+  turn?: number;
+}
+
 /** One thing the analyst did on the way to an answer, in the order it happened. */
 export interface Step {
   kind: "thinking" | "note" | "query" | "file" | "dashboard";
@@ -643,6 +742,11 @@ export interface TodoList {
 
 export interface TodoTick {
   done: boolean;
+}
+
+export interface Tone {
+  brightness?: number;
+  contrast?: number;
 }
 
 /** One question and everything done to answer it (handlers/analyst.py). */
@@ -768,6 +872,10 @@ export interface WeatherStation {
   pressure: (number | null)[];
   visibility: (number | null)[];
   windGustMax?: (number | null)[] | null;
+}
+
+export interface WebcoosToken {
+  token: string;
 }
 
 export interface WorkspaceList {

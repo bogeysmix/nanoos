@@ -44,6 +44,11 @@
 .shared-body { display: flex; flex-direction: column; min-height: 0; }
 .shared-body > .notice, .shared-body > .empty { margin: 1rem var(--gutter); }
 
+@media (min-width: 761px) { td[data-label='Name'] .person { min-width: 12rem; } }
+@media (pointer: coarse) {
+  .viewer-bar a, .shared .ws-bar a { min-height: 44px; display: flex; align-items: center; }
+  :is(.share-people, .share-public) label { min-height: 48px; }
+}
 @media (max-width: 760px) {
   .invite { grid-template-columns: 1fr; }
   .viewer-bar .muted { display: none; }
