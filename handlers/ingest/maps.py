@@ -7,7 +7,7 @@ backfill redraws every map.
 """
 import math
 import time
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from datetime import timedelta
 
 from handlers.ingest import fetch
@@ -28,14 +28,23 @@ class Dataset:
 
 
 @dataclass(frozen=True)
-class Layer:
+class Described:
+    """What the site is told about any layer, whoever draws it: this module, oisst.py or waves.py."""
     ID: str
     title: str
     unit: str
     source: str
-    baseline: str
+    baseline: str  # what "normal" is, or "" where the values are not differences from one
+    _: KW_ONLY
+    hour: int = 0  # of the day each map is stamped with, UTC
+    dated_by: str = "day"  # or "month", when a map's date is the first of its month
+    years: int | None = 5  # how far back the site may go. None is everything
+    forecast: bool = False
+
+
+@dataclass(frozen=True)
+class Layer(Described):
     variable: str
-    hour: int  # of the day each map is stamped with, UTC
     south: float  # the first and last cells asked for, by their centres
     north: float
     west: float
@@ -49,13 +58,13 @@ class Layer:
 
 LAYERS = (
     Layer("sst-anomaly", "Sea surface temperature anomaly", "degC", "NASA JPL MUR v4.1, by NOAA CoastWatch",
-          "the 2003 to 2014 average for the same day of the year", "sstAnom", 9,
+          "the 2003 to 2014 average for the same day of the year", "sstAnom",
           32, 50, -132, -117, 5, 0.05, 2,
-          Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "jplMURSST41anom1day", 5)),
+          Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "jplMURSST41anom1day", 5), hour=9),
     # This server needs half a minute to answer anything, then about three seconds more for each day.
     Layer("ssh-anomaly", "Sea surface height anomaly", "m",
           "NOAA CoastWatch blended altimetry, using Copernicus and AVISO+ data",
-          "the 20-year mean sea surface (DTU15)", "sla", 0,
+          "the 20-year mean sea surface (DTU15)", "sla",
           32.125, 49.875, -131.875, -117.125, 1, 0.25, 3,
           Dataset("https://coastwatch.noaa.gov/erddap", "noaacwBLENDEDsshDaily", 10),
           Dataset("https://coastwatch.pfeg.noaa.gov/erddap", "nesdisSSH1day", 30)),
@@ -71,11 +80,13 @@ def dates(files, layer_id):
 
 
 def describe(files, layer, now):
-    """What /public/maps says about a layer: up to five years of it."""
-    since = f"{now - timedelta(days=BACKFILL_DAYS):%Y-%m-%d}"
+    """What /public/maps says about a layer: up to five years of it, unless the layer is for looking further back."""
+    since = f"{now - timedelta(days=BACKFILL_DAYS):%Y-%m-%d}" if layer.years else ""
     days = [date for date in dates(files, layer.ID) if date >= since]
+    issued = (read_json(files, map_key(layer.ID, days[-1])) or {}).get("issuedAt") if days and layer.forecast else None
     return {"id": layer.ID, "title": layer.title, "unit": layer.unit, "source": layer.source,
-            "baseline": layer.baseline, "newestDataAt": _stamp(layer, days[-1]) if days else None, "dates": days}
+            "baseline": layer.baseline, "every": layer.dated_by, "issuedAt": issued,
+            "newestDataAt": issued or (_stamp(layer, days[-1]) if days else None), "dates": days}
 
 
 def _stamp(layer, date):

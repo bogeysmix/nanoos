@@ -16,9 +16,10 @@ class SourceError(Exception):
     """The data server could not be read, or said something we do not understand."""
 
 
-def get(url, opener=urllib.request.urlopen, sleep=time.sleep):
-    """The body as bytes. Tries again when the server is busy or unreachable, not when it refuses the question."""
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None):
+    """The body, or only the `bytes_` (first, last) of it. Tries again when the server is busy or unreachable, not when it refuses the question."""
+    headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {})}
+    request = urllib.request.Request(url, headers=headers)
     for wait in (*WAITS, None):
         try:
             with opener(request, timeout=TIMEOUT_SECONDS) as answer:
@@ -48,9 +49,10 @@ def erddap_url(server, dataset, columns, *constraints):
     return f"{server}/tabledap/{urllib.parse.quote(dataset)}.csv?{query}"
 
 
-def griddap_url(server, dataset, variable, *ranges):
-    """For gridded data. Each range is one dimension, 'first:every:last'. Values go in (brackets), as ERDDAP has it."""
-    query = variable + "".join(f"[{part}]" for part in ranges)
+def griddap_url(server, dataset, variables, *ranges):
+    """For gridded data, one variable or several. Each range is one dimension, 'first:every:last'. Values go in (brackets), as ERDDAP has it."""
+    names = (variables,) if isinstance(variables, str) else variables
+    query = ",".join(name + "".join(f"[{part}]" for part in ranges) for name in names)
     return f"{server}/griddap/{urllib.parse.quote(dataset)}.csv?{urllib.parse.quote(query, safe='=():,')}"
 
 

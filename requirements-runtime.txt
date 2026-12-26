@@ -1,3 +1,4 @@
 # Packages bundled into the Lambda artifact by scripts/package-lambdas.sh.
 # boto3 is NOT listed: it ships in the Lambda runtime.
 pydantic==2.14.4
+Pillow==12.2.0

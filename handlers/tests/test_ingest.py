@@ -3,14 +3,17 @@ import base64
 import gzip
 import io
 import json
+import struct
 import urllib.error
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from PIL import Image
 
 from handlers import public_api
-from handlers.ingest import buoys, chaba, fetch, gliders, history, maps, run, tide_gauges
+from handlers.ingest import (buoys, chaba, fetch, flood_days, gliders, grib, history, maps, oisst, run, tide_gauges,
+                             waves)
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import LocalFiles, history_key, read_json, read_panel
 
@@ -313,7 +316,7 @@ def test_glider_columns_join_without_repeats():
 
 # ---------- Maps ----------
 LIVE, ARCHIVE = maps.Dataset("https://live", "d", 3), maps.Dataset("https://archive", "d", 30)
-LAYER = maps.Layer("ssh-anomaly", "t", "m", "s", "b", "sla", 0, 40, 41, -125, -124, 1, 1, 3, LIVE, ARCHIVE)
+LAYER = maps.Layer("ssh-anomaly", "t", "m", "s", "b", "sla", 40, 41, -125, -124, 1, 1, 3, LIVE, ARCHIVE)
 
 
 def grid(server_days, asked):
@@ -391,6 +394,124 @@ def test_a_map_server_that_is_down_is_logged(monkeypatch, store, files):
     assert "HTTP 503" in store.all("runs")[-1]["problems"]["sst-anomaly"]
 
 
+# ---------- Flood days ----------
+def test_flood_days_are_counted_at_every_level_they_passed(monkeypatch, store, files):
+    def day(date, feet, minor=0, moderate=0):
+        return {"day": date, "maxWL": feet, "minFlag": minor, "modFlag": moderate, "majFlag": 0, "nanFlag": 0}
+
+    missing = {"day": "01/01/1920", "maxWL": None, "minFlag": None, "modFlag": None, "majFlag": None, "nanFlag": 1}
+
+    def get_json(url):
+        if "floodlevels" in url:
+            return {"nos_minor": 12.0, "nos_moderate": 13.0, "nos_major": None}, b""
+        if "datums" in url:
+            return {"datums": [{"name": "MSL", "value": 2.0}]}, b""
+        if "outlook" in url:
+            return {"MetYearAnnualOutlook": [{"metYear": 2026, "highConf": 5}]}, b""  # NOAA leaves out what it has not got
+        return {"DailyFloodCount": [missing, day("12/31/2025", 11.0), day("01/02/2026", 12.5, 1),
+                                    day("01/03/2026", 13.0, 1, 1)]}, b""
+
+    use(monkeypatch, flood_days, get_json=get_json)
+    assert run.ingest("flood-days", store, files, NOW)["itemsUpdated"] == len(tide_gauges.STATIONS) - 5
+    gauge = read_panel(files, "flood-days")["items"][0]
+    assert gauge["levels"] == {"minor": 3.048, "moderate": 3.353, "major": None}
+    assert gauge["years"] == [{"year": 2025, "minor": 0, "moderate": 0, "major": 0, "daysMeasured": 1},
+                              {"year": 2026, "minor": 2, "moderate": 1, "major": 0, "daysMeasured": 2}]
+    assert gauge["floods"][-1] == {"date": "2026-01-03", "level": "moderate", "height": 3.353}
+    assert gauge["outlook"] == [{"year": 2026, "low": None, "high": 5}] and gauge["firstDataAt"][:10] == "2025-12-31"
+
+
+# ---------- The wave forecast ----------
+def bulletin(hours=waves.HOURS + 1):
+    line = " | 25 12 | 4.14  2   | * 1.04 11.4  38 |   2.80 16.2 199 |                 |                 |"
+    return "\n".join([" Location : 46041", " | day & |  Hst  n x |    Hs   Tp  dir |", *[line] * hours, " +--+"]).encode()
+
+
+def test_the_newest_complete_wave_forecast_is_read(monkeypatch, store, files):
+    def get(url):
+        if "gfs.20261225/18/" in url:
+            raise fetch.SourceError("HTTP 404 from there")  # still running
+        assert "gfs.20261225/12/" in url
+        return bulletin()
+
+    use(monkeypatch, waves, get=get)
+    run.ingest("wave-forecast", store, files, NOW)
+    buoy = read_panel(files, "wave-forecast")["items"][0]
+    assert buoy["issuedAt"] == buoy["startAt"] == "2026-12-25T12:00:00Z" and len(buoy["waveHeight"]) == 385
+    # The largest system, turned round to where it comes from.
+    assert buoy["latest"] == {"waveHeight": 4.14, "wavePeriod": 16.2, "waveDirection": 19}
+    assert not files.list("history/wave-forecast/")
+
+
+def wave_grid(numbers, width, height, sea, tens=2):
+    """A GRIB2 message such as NOAA's wave model writes. `sea` says which cells have a value."""
+    picture = io.BytesIO()
+    Image.frombytes("I;16", (len(numbers), 1), struct.pack(f"<{len(numbers)}H", *numbers)).save(
+        picture, "JPEG2000", no_jp2=True, irreversible=False)
+    grid = bytearray(72)
+    struct.pack_into(">II", grid, 30, width, height)
+    struct.pack_into(">II", grid, 46, 50_000_000, 210_000_000)
+    struct.pack_into(">II", grid, 55, 49_000_000, 210_000_000 + (width - 1) * 500_000)
+    packing = bytearray(23)
+    struct.pack_into(">IHfHHB", packing, 5, len(numbers), 40, 0.0, 0x8001, tens, 16)  # times two to the power of -1
+    mask = bytearray((len(sea) + 7) // 8)
+    for i, wet in enumerate(sea):
+        mask[i // 8] |= wet << (7 - i % 8)
+    parts = {3: bytes(grid[5:]), 5: bytes(packing[5:]), 6: b"\0" + bytes(mask), 7: picture.getvalue()}
+    body = b"".join(struct.pack(">IB", len(part) + 5, number) + part for number, part in parts.items()) + b"7777"
+    return b"GRIB\0\0\0\2" + struct.pack(">Q", 16 + len(body)) + body
+
+
+def test_a_grib_message_becomes_a_grid_with_its_land_left_out():
+    field = grib.field(wave_grid([200, 400, 60_000], 2, 2, [1, 0, 1, 1]))
+    assert field["values"] == [1.0, None, 2.0, 300.0]
+    assert (field["north"], field["west"], field["step"]) == (50, -150, 0.5)
+    with pytest.raises(grib.GribError):
+        grib.field(b"GRIB")
+
+
+def test_a_day_of_the_wave_map_is_its_highest_forecast_hour(monkeypatch, files):
+    monkeypatch.setattr(waves, "_heights", lambda cycle, hour, get: [None, hour / 100, 5.0])
+    monkeypatch.setattr(waves, "_newest", lambda *asked: datetime(2026, 12, 25, 12, tzinfo=timezone.utc))
+    written, problems = waves.update_maps(files, NOW, lambda *a: None)
+    assert (written[0], written[-1], len(written), problems) == ("2026-12-25", "2027-01-10", 17, {})
+    assert read_json(files, maps.map_key(waves.MAP.ID, "2026-12-26"))["values"] == [None, 0.3, 5.0]  # hours 12 to 33
+    described = maps.describe(files, waves.MAP, NOW)
+    assert described["issuedAt"] == described["newestDataAt"] == "2026-12-25T12:00:00Z"
+    assert "2026-12-25" not in waves.update_maps(files, NOW, lambda *a: None)[0]  # half a day must not replace it
+
+
+# ---------- The sea since 1981 ----------
+def test_months_since_1981_are_averaged_and_only_missing_ones_are_read(monkeypatch, files):
+    monkeypatch.setattr(oisst, "WIDTH", 3)
+    monkeypatch.setattr(oisst, "FIRST_MONTH", (2026, 9))
+    days = {oisst.FINAL: ["2026-09-01", "2026-09-02", "2026-10-31", "2026-11-05"], oisst.PRELIMINARY: ["2026-11-05", "2026-12-01"]}
+    asked = []
+
+    def get(url):
+        dataset = next(name for name in days if name in url)
+        if url.endswith(".csv?time"):
+            return "\n".join(["time", "UTC", *[f"{day}T12:00:00Z" for day in days[dataset]], ""]).encode()
+        first, last = (part[:10] for part in urllib.parse.unquote(url).split("sst[(")[1].split(")][")[0].split("):("))
+        asked.append((dataset == oisst.FINAL, first, last))
+        rows = [f"{day}T12:00:00Z,0.0,{oisst.SOUTH + row * oisst.STEP},{oisst.WEST + column * oisst.STEP},"
+                + ("NaN,NaN" if column == 2 else f"{10 + int(day[-2:])},{row}")
+                for day in days[dataset] if first <= day <= last for row in range(oisst.HEIGHT) for column in range(3)]
+        return "\n".join(["time,zlev,latitude,longitude,sst,anom", "UTC,m,,,,", *rows, ""]).encode()
+
+    written, problems = oisst.update_maps(files, NOW, lambda *a: None, True, get=get)
+    assert written == ["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"] and not problems
+    assert asked == [(True, "2026-09-01", "2026-11-05"), (False, "2026-12-01", "2026-12-01")]
+    field = read_json(files, maps.map_key(oisst.MAP.ID, "2026-09-01"))
+    assert field["values"][:3] == [71.0, 71.0, None] and field["values"][-3:] == [0.0, 0.0, None]  # north first
+    south = read_panel(files, oisst.PANEL)["items"][0]
+    assert south["months"][0] == {"month": "2026-09", "temperature": 11.5, "anomaly": 5.5, "days": 2}
+    assert maps.describe(files, oisst.MAP, NOW)["every"] == "month"
+    asked.clear()
+    assert oisst.update_maps(files, NOW, lambda *a: None, get=get)[0] == ["2026-11-01", "2026-12-01"]
+    assert len(read_panel(files, oisst.PANEL)["items"][0]["months"]) == 4  # the earlier months are still there
+
+
 # ---------- Reading the servers ----------
 def http_error(code, body=b"busy"):
     return urllib.error.HTTPError("https://x", code, "x", {}, io.BytesIO(body))
@@ -457,7 +578,7 @@ def test_one_stretch_of_coast_loads_without_the_rest(call, monkeypatch, store, f
 
 
 def test_every_source_is_in_the_catalog_with_its_real_fields(call):
-    assert sorted(entry["id"] for entry in CATALOG) == sorted(run.SOURCES)
+    assert sorted(entry["id"] for entry in CATALOG) == sorted([*run.SOURCES, oisst.PANEL])  # drawn along with its maps
     assert {entry["id"] for entry in CATALOG if entry["kind"] == "map"} == set(run.LAYERS)
     assert call(None, "GET", "/public/catalog")[1]["datasets"][0]["caveats"]
 

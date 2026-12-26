@@ -11,11 +11,13 @@ from datetime import datetime, timedelta, timezone
 
 from handlers.common.store import get_store
 from handlers.cameras import CAMERAS
-from handlers.ingest import buoys, chaba, files as storage, gliders, history, maps, tide_gauges
+from handlers.ingest import buoys, chaba, files as storage, flood_days, gliders, history, maps, oisst, tide_gauges, waves
 from handlers.ingest.timebins import iso
 
-PANELS = {module.ID: module for module in (tide_gauges, chaba, gliders, buoys)}
-LAYERS = {layer.ID: layer for layer in maps.LAYERS}
+PANELS = {module.ID: module for module in (tide_gauges, chaba, gliders, buoys, flood_days, waves)}
+# Every map layer, and what draws it.
+LAYERS = {layer.ID: (layer, lambda *asked, layer=layer: maps.update(layer, *asked)) for layer in maps.LAYERS}
+LAYERS |= {module.MAP.ID: (module.MAP, module.update_maps) for module in (oisst, waves)}
 SOURCES = {**PANELS, **LAYERS}
 KEEP_RUNS_DAYS = 90
 
@@ -27,6 +29,7 @@ class RunFailed(Exception):
 def _panel(module, store, files, now, keep_raw, backfill, only):
     """(items updated, problems, when the newest data is from)."""
     source, fresh, problems, order = module.ID, {}, {}, []
+    keeps_history = getattr(module, "HISTORY", True)  # some sources are read whole by every run
     first = (storage.read_json(files, storage.coverage_key(source)) or {}).get("firstDataAt")
     for item_id, build in module.collect(now, keep_raw, history.BACKFILL_DAYS if backfill else None):
         if only and item_id != only:
@@ -34,6 +37,10 @@ def _panel(module, store, files, now, keep_raw, backfill, only):
         order.append(item_id)
         try:
             item, key = build(), storage.history_key(source, item_id)
+            if not keeps_history:
+                first = min(filter(None, (first, item["firstDataAt"])))
+                fresh[item_id] = item
+                continue
             year = history.merge(storage.read_json(files, key), item)
             storage.write_json(files, key, history.newest(year, history.DAYS))
             history.add(files, source, item, getattr(module, "HIGHS", ()))
@@ -46,7 +53,7 @@ def _panel(module, store, files, now, keep_raw, backfill, only):
     if only and not order:
         problems[only] = "this source has no such item"
     storage.write_json(files, storage.coverage_key(source), {"firstDataAt": first})
-    if fresh and not backfill:
+    if fresh and not (backfill and keeps_history):
         # An item that failed today keeps yesterday's data, whose newestDataAt says how old it is.
         before = {item["id"]: item for item in (storage.read_panel(files, source) or {}).get("items", [])}
         merged = {**before, **fresh}
@@ -58,9 +65,9 @@ def _panel(module, store, files, now, keep_raw, backfill, only):
     return len(fresh), problems, max((item["newestDataAt"] for item in fresh.values()), default=None)
 
 
-def _maps(layer, files, now, keep_raw, backfill):
+def _maps(layer, update, files, now, keep_raw, backfill):
     try:
-        written, problems = maps.update(layer, files, now, keep_raw, backfill)
+        written, problems = update(files, now, keep_raw, backfill)
     except Exception as err:  # the server would not even say which days it has
         traceback.print_exc()
         return 0, {layer.ID: f"{type(err).__name__}: {err}"[:500]}, None
@@ -78,7 +85,7 @@ def ingest(source, store=None, files=None, now=None, backfill=False, only=None):
         storage.write_raw(files, source, day, name, body)
 
     if source in LAYERS:
-        updated, problems, newest = _maps(LAYERS[source], files, now, keep_raw, backfill)
+        updated, problems, newest = _maps(*LAYERS[source], files, now, keep_raw, backfill)
     else:
         updated, problems, newest = _panel(PANELS[source], store, files, now, keep_raw, backfill, only)
     # A fixed list with nothing to fetch. Stored with the rest for tools that read the files and not the API.

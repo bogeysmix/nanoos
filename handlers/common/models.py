@@ -333,14 +333,127 @@ class BuoyPanel(Model):
     items: list[Buoy]
 
 
+class FloodLatest(Model):
+    daysThisYear: int
+
+
+class FloodLevels(Model):
+    """Metres above mean sea level, as in the tide gauge panel."""
+
+    minor: float | None
+    moderate: float | None
+    major: float | None
+
+
+class FloodYear(Model):
+    """Days that reached each level. A moderate day is also a minor one."""
+
+    year: int
+    minor: int
+    moderate: int
+    major: int
+    daysMeasured: int
+
+
+class FloodDay(Model):
+    """`level` is the highest reached, and `height` the day's highest water, metres above mean sea level."""
+
+    date: str
+    level: Literal["minor", "moderate", "major"]
+    height: float
+
+
+class FloodOutlook(Model):
+    """Minor flood days NOAA expects from May of `year` to the next April."""
+
+    year: int
+    low: int | None
+    high: int | None
+
+
+class FloodGauge(PanelItem):
+    state: str
+    firstDataAt: str
+    latest: FloodLatest
+    levels: FloodLevels
+    years: list[FloodYear]
+    floods: list[FloodDay]
+    outlook: list[FloodOutlook]
+
+
+class FloodPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[FloodGauge]
+
+
+class WaveForecastLatest(Model):
+    waveHeight: float
+    wavePeriod: float | None
+    waveDirection: float | None
+
+
+class WaveForecast(PanelItem):
+    """Lists hold one value per hour from `startAt`, 16 days ahead: metres, seconds, and degrees the waves come from."""
+
+    state: str
+    issuedAt: str
+    firstDataAt: str
+    latest: WaveForecastLatest
+    startAt: str
+    stepHours: int
+    waveHeight: list[float | None]
+    wavePeriod: list[float | None]
+    waveDirection: list[float | None]
+
+
+class WaveForecastPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[WaveForecast]
+
+
+class SeaMonth(Model):
+    """Degrees C. `days` is how many daily maps went into the month, which is all of them only when it is over."""
+
+    month: str
+    temperature: float
+    anomaly: float
+    days: int
+
+
+class SeaLatest(Model):
+    temperature: float
+    anomaly: float
+
+
+class SeaStretch(PanelItem):
+    """The sea within about 120 km of the shore, between the latitudes `south` and `north`."""
+
+    south: float
+    north: float
+    latest: SeaLatest
+    months: list[SeaMonth]
+
+
+class SeaPanel(Model):
+    id: str
+    generatedAt: str
+    items: list[SeaStretch]
+
+
 class MapLayer(Model):
-    """`baseline` says what "normal" is. `dates` are the days there is a map for, oldest first."""
+    """`baseline` says what "normal" is, and is empty where the values are not differences from one. `dates` are the
+    days there is a map for, oldest first. Where `every` is "month", each is the first of its month. `issuedAt` is only
+    for a forecast, whose dates run into the future."""
 
     id: str
     title: str
     unit: str
     source: str
     baseline: str
+    every: Literal["day", "month"]
+    issuedAt: str | None
     newestDataAt: str | None
     dates: list[str]
 
@@ -362,6 +475,7 @@ class MapField(Model):
     step: float
     width: int
     height: int
+    issuedAt: str | None = None
     values: list[float | None]
 
 

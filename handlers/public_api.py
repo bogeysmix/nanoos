@@ -8,11 +8,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from handlers.common.http import HttpError, Router
-from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, GliderLine, GliderPanel, MapField, MapLayerList,
-                                    Mooring, MooringPanel, ReadingList, SectionList, SharedDashboard, TideGauge, TideGaugePanel)
+from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, FloodPanel, GliderLine, GliderPanel, MapField,
+                                    MapLayerList, Mooring, MooringPanel, ReadingList, SeaPanel, SectionList,
+                                    SharedDashboard, TideGauge, TideGaugePanel, WaveForecastPanel)
 from handlers import dashboards
 from handlers.cameras import CAMERAS
-from handlers.ingest import history, maps
+from handlers.ingest import history, maps, oisst, waves
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import coverage_key, get_files, history_key, panel_key, read_json
 from handlers.sections import SECTIONS
@@ -30,6 +31,10 @@ def list_sections(_principal, _store, _params, _body, _query):
 def list_readings(_principal, store, _params, _body, _query):
     """The newest good reading of every station, for a map."""
     return {"readings": sorted(store.all("readings"), key=lambda row: row["seriesId"])}
+
+
+def _layers():
+    return *maps.LAYERS, oisst.MAP, waves.MAP
 
 
 def _stored(key):
@@ -66,8 +71,9 @@ def _period(query):
     return first, last + timedelta(days=1)
 
 
-def _panel(source, query):
-    panel, box, period = _stored(panel_key(source)), _box(query), _period(query)
+def _panel(source, query, dated=True):
+    """`dated` panels take ?from= and ?to=. The others hold all there is, or a forecast."""
+    panel, box, period = _stored(panel_key(source)), _box(query), _period(query) if dated else None
     items = panel["items"]
     if box:
         west, south, east, north = box
@@ -121,6 +127,24 @@ def buoys(_principal, _store, _params, _body, query):
     return _panel("buoys", query)
 
 
+@router.route("GET", "/public/panels/flood-days", returns=FloodPanel)
+def flood_days(_principal, _store, _params, _body, query):
+    """Days with coastal flooding at each tide gauge that has flood levels, for as long as it has measured."""
+    return _panel("flood-days", query, dated=False)
+
+
+@router.route("GET", "/public/panels/wave-forecast", returns=WaveForecastPanel)
+def wave_forecast(_principal, _store, _params, _body, query):
+    """Forecast waves at each buoy, hour by hour for 16 days."""
+    return _panel("wave-forecast", query, dated=False)
+
+
+@router.route("GET", "/public/panels/sst-since-1981", returns=SeaPanel)
+def sea_since_1981(_principal, _store, _params, _body, _query):
+    """Monthly sea surface temperature along four stretches of coast. ?box= does nothing here: there are only four."""
+    return _stored(panel_key(oisst.PANEL))
+
+
 # ---------- One station over a longer time, in the same shape as its panel item ----------
 @router.route("GET", "/public/history/tide-gauges/{item}", returns=TideGauge)
 def tide_gauge_history(_principal, _store, params, _body, query):
@@ -151,7 +175,7 @@ def buoy_history(_principal, _store, params, _body, query):
 def list_maps(_principal, _store, _params, _body, _query):
     """The map layers and the days each one has, up to five years back."""
     now = datetime.now(timezone.utc)
-    return {"layers": [maps.describe(get_files(), layer, now) for layer in maps.LAYERS]}
+    return {"layers": [maps.describe(get_files(), layer, now) for layer in _layers()]}
 
 
 @router.route("GET", "/public/maps/{layer}/{date}", returns=MapField)
@@ -171,7 +195,7 @@ def cameras(_principal, _store, _params, _body, _query):
 def catalog(_principal, _store, _params, _body, _query):
     """Every dataset: what it measures, who provides it, and what to know before using it."""
     files, now = get_files(), datetime.now(timezone.utc)
-    layers = {layer.ID: layer for layer in maps.LAYERS}
+    layers = {layer.ID: layer for layer in _layers()}
 
     def reach(source):
         if source in layers:

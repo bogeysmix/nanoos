@@ -289,16 +289,19 @@ export interface MapField {
   step: number;
   width: number;
   height: number;
+  issuedAt?: string | null;
   values: (number | null)[];
 }
 
-/** `baseline` says what "normal" is. `dates` are the days there is a map for, oldest first. */
+/** `baseline` says what "normal" is, and is empty where the values are not differences from one. `dates` are the */
 export interface MapLayer {
   id: string;
   title: string;
   unit: string;
   source: string;
   baseline: string;
+  every: "day" | "month";
+  issuedAt: string | null;
   newestDataAt: string | null;
   dates: string[];
 }

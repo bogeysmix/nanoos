@@ -32,9 +32,13 @@ Checked against the live servers on 2026-12-25 and 2026-12-26.
 | `tide-gauges` | NOAA CO-OPS | 23 gauges from Washington to San Diego, 30 days, hourly: observed, predicted, difference, in metres above mean sea level | NOAA's own hourly product lags by about a month, so the newest weeks are averaged from 6-minute preliminary readings. Older hours come from NOAA's checked record, and where it has a gap so do we: a faulty sensor read over a metre high at San Francisco in spring 2024 |
 | `chaba-surface-temperature` | UW (`nwem.apl.uw.edu`, dataset `chaba_ctd_nrt`) | A year of hourly surface temperature | The 1.0 m sensor has no good readings. The 1.5 m sensor does, up to 2026-11-17. Years before 2025 come from two older datasets |
 | `gliders` | IOOS (`gliders.ioos.us`) | Each line's newest 90 days, temperature by depth every 12 hours | NANOOS's copy of these is months behind. Deployments are found by their description, never by a fixed name. Scripps does not say which line its gliders fly, so its four California lines are found by where a glider went. Its gliders that run along the shore between lines are not collected |
-| `buoys` | NOAA CoastWatch's copy of NDBC (`cwwcNDBCMet`) | 31 buoys, 30 days, hourly: water temperature and wave height | St Georges and Stonewall Bank send no water temperature, Oregon offshore's stopped 2026-09-23, and Cape Mendocino has been silent since 2026-11-08 |
+| `buoys` | NOAA CoastWatch's copy of NDBC (`cwwcNDBCMet`) | 58 buoys, 30 days, hourly: water temperature and wave height | St Georges and Stonewall Bank send no water temperature, Oregon offshore's stopped 2026-09-23, and Cape Mendocino has been silent since 2026-11-08 |
 | `sst-anomaly` | NOAA CoastWatch (`jplMURSST41anom1day`) | A daily map, 0.05 degree cells, 32 to 50 N and 132 to 117 W | "Normal" is the 2003 to 2014 average for the day of the year. The newest map is about 3 days old |
 | `ssh-anomaly` | NOAA CoastWatch (`noaacwBLENDEDsshDaily`) | A daily map, 0.25 degree cells, same area | "Normal" is one 20-year mean, so the seasonal rise and fall is included. The server needs 35 seconds to answer anything, so a backfill reads a faster copy (`nesdisSSH1day`, same values, weeks behind) first. Some days do not exist |
+| `sst-anomaly-monthly` | NOAA CoastWatch (`ncdcOisst21Agg_LonPM180`, and `ncdcOisst21NrtAgg_LonPM180` for the newest weeks) | A map per month since September 1981, 0.25 degree cells, and the monthly temperature along four stretches of coast (panel `sst-since-1981`) | "Normal" is 1971 to 2000, cooler than the daily maps' normal, so the two do not compare. From October 1992 to September 1997 the server has about half of the days |
+| `flood-days` | NOAA CO-OPS (the high tide flooding service) | Every day 18 gauges reached a flood level, back to 1920 where they measured, and NOAA's outlook. Read whole, once a week | Five gauges have no flood levels. NOAA adds a month once it is verified |
+| `wave-forecast` | NOAA GFS-Wave in NOAA's open storage (`noaa-gfs-bdp-pds`) | 48 of our buoys, hour by hour for 16 days, four times a day. Each forecast replaces the last | NOAA computes none for the other ten. Its text files give the direction waves go to: we store where they come from |
+| `wave-height-forecast` | The same, from the west coast grid (GRIB2, a sixth of a degree) | A map per UTC day of its highest three-hourly wave height, 17 days | Only the wave height message of each file is read. `grib.py` reads that one kind of message, with Pillow for its JPEG 2000 picture |
 
 What each field means, for people and for the data chat, is in `handlers/ingest/catalog.py` and at `/public/catalog`.
 
@@ -62,6 +66,7 @@ Each daily run lays its fresh window over what is stored, so history grows by it
 each source with `"backfill": true`. That leaves the panels alone and is safe to repeat.
 
 - Gliders take minutes a line, so run them a line at a time: `{"source":"gliders","backfill":true,"item":"la-push"}`.
+- The monthly maps since 1981 take about 20 minutes, so two runs.
 - Five years of temperature maps take most of an hour. A run stops before the Lambda does and is logged as `partial`.
   The automatic retry goes on from there, twice. Run it again until it is `ok`.
 
