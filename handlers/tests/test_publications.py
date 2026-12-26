@@ -97,8 +97,18 @@ REGISTER = "https://api.crossref.org/works/10.1234%2Fabc"
 def test_a_doi_gives_the_whole_tile_and_the_page_its_picture(web):
     web({REGISTER: {"message": WORK}, "https://doi.org/10.1234/abc": '<meta property="og:image" content="/cover.jpg">'})
     found = look_up("10.1234/abc")
-    assert (found["title"], found["authors"], found["year"], found["venue"]) == ("Foam & waves", ["Ann Author", "The Team"], 2026, "Journal")
+    assert (found["title"], found["authors"], found["year"], found["venue"]) == ("Foam & waves", ["Ann Author"], 2026, "Journal")
     assert (found["summary"], found["picture"], found["note"]) == ("We looked.", "https://doi.org/cover.jpg", None)
+
+
+def test_an_institution_is_an_author_only_when_nobody_else_is(web):
+    web({REGISTER: {"message": {**WORK, "author": [{"name": "The Team"}]}}})
+    assert look_up("10.1234/abc")["authors"] == ["The Team"]
+
+
+def test_a_journals_logo_is_not_a_picture_of_the_article(web):
+    web({REGISTER: {"message": WORK}, "https://doi.org/10.1234/abc": '<meta property="og:image" content="/img/journal-logo-social.png?1">'})
+    assert look_up("10.1234/abc")["picture"] is None
 
 
 def test_an_abstract_is_only_taken_when_its_licence_allows(web):
@@ -126,8 +136,11 @@ def test_looking_up_what_is_there_already_says_so(call, web):
 
 
 def test_the_words_of_an_article_come_without_its_menus_and_scripts(web):
-    web({"https://a.example/": "<nav>Menu</nav><h1>Title</h1><script>bad()</script><p>First  words.</p><p>More.</p>"})
-    assert article_text("https://a.example/") == "Title\nFirst words.\nMore."
+    web({"https://a.example/": "<nav>Menu</nav><h1>Title</h1><script>bad()</script><p>First  words.</p><p>" + "More. " * 200 + "</p>",
+         "https://b.example/": "<p>Redirecting</p>"})
+    assert article_text("https://a.example/").startswith("Title\nFirst words.\nMore. More.")
+    with pytest.raises(Unreadable, match="article itself"):
+        article_text("https://b.example/")
 
 
 def test_the_page_has_a_name_for_every_kind():

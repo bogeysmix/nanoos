@@ -22,6 +22,7 @@ DOI = re.compile(r"10\.\d{4,9}/[^\s\"<>?#&]+")
 AFTER_A_DOI = re.compile(r"(/(full|abstract|pdf|epdf|html|meta|summary|xml)|\.pdf|[.,;)\]]+)$", re.I)
 KINDS = {"dissertation": "thesis", "dataset": "dataset", "proceedings-article": "conference", "posted-content": "article"}
 ARTICLE_LETTERS = 400_000
+ARTICLE_AT_LEAST = 800  # with fewer letters it is a "please wait", a sign-in or an empty shell, not the article
 
 
 def doi_in(text):
@@ -62,7 +63,7 @@ def _blank(link):
 
 
 def _words(value, most):
-    return " ".join(unescape(re.sub(r"<[^>]+>", " ", value if isinstance(value, str) else "")).split())[:most]
+    return " ".join(unescape(unescape(re.sub(r"<[^>]+>", " ", value if isinstance(value, str) else ""))).split())[:most]
 
 
 def _register(doi):
@@ -73,7 +74,7 @@ def _register(doi):
         _, _, text = read_page(f"https://api.crossref.org/works/{quote(doi, safe='')}")
         work = json.loads(text)["message"]
         names = [_words(f"{one.get('given', '')} {one.get('family') or one.get('name') or ''}", AUTHOR_LETTERS)
-                 for one in work.get("author") or []]
+                 for one in _people(work.get("author") or [])]
         dated = next((work[part]["date-parts"][0][0] for part in ("published", "issued") if work.get(part)), None)
         free = any("creativecommons.org" in str(one.get("URL")) for one in work.get("license") or [])
         return {"title": _words(next(iter(work.get("title") or []), ""), PUBLICATION_TITLE_LETTERS),
@@ -83,6 +84,11 @@ def _register(doi):
                 "summary": re.sub(r"^Abstract[.:]?\s+", "", _words(work.get("abstract"), SUMMARY_LETTERS)) if free else "", "doi": doi}
     except (Unreadable, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return {}
+
+
+def _people(authors):
+    """The people. Some publishers also list where they work as an author, so a name without a family name counts only alone."""
+    return [one for one in authors if one.get("family")] or authors
 
 
 class _Head(HTMLParser):
@@ -121,6 +127,8 @@ def _page(link):
     year = re.search(r"\b(19|20)\d\d\b", first("citation_publication_date", "citation_date", "citation_online_date", "dc.date",
                                                "article:published_time"))
     picture = urljoin(at, first("og:image:secure_url", "og:image", "twitter:image").strip())
+    if "logo" in picture.lower().rsplit("/", 1)[-1]:  # the journal's, on every article it has. A drawn cover says more.
+        picture = at
     picture = re.sub(r"^http://", "https://", picture)
     return {"title": _words(first("citation_title", "dc.title", "og:title") or head.title, PUBLICATION_TITLE_LETTERS),
             "authors": [name for name in authors if name][:AUTHORS_AT_MOST], "year": int(year[0]) if year else None,
@@ -166,4 +174,7 @@ def article_text(url):
     page = _Words()
     page.feed(text)
     lines = (" ".join(line.split()) for line in "".join(page.said).split("\n"))
-    return "\n".join(line for line in lines if line)[:ARTICLE_LETTERS]
+    said = "\n".join(line for line in lines if line)[:ARTICLE_LETTERS]
+    if len(said) < ARTICLE_AT_LEAST:
+        raise Unreadable("The website did not show the article itself.")
+    return said
