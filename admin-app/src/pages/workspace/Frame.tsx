@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { DashboardData, LiveDashboard } from '@nanoos/shared';
+import coastScript from '../../../frame-dist/coast3d.js?url';
+import flintScript from '../../../frame-dist/flint.js?url';
 import frameScript from '../../../frame-dist/frame.js?url';
 
 // THE SEAL. The dashboard's code is written by a model, so it is treated as a stranger's:
 //   sandbox="allow-scripts" and nothing else   no origin of its own, so no reading this page, its storage or the
 //                                              sign-in; no pop-ups, no forms, no sending the page elsewhere
-//   the policy below                           no network at all: only our one script, and pictures it draws itself
+//   the policy below                           no network at all: only our own scripts, and pictures it draws itself
 //   frame-src 'none' in index.html             the frame cannot be sent to another site either
 // Never add allow-same-origin: with allow-scripts it undoes all of it.
 const SANDBOX = 'allow-scripts';
-const script = new URL(frameScript, location.origin).href;
+const [script, flint, coast] = [frameScript, flintScript, coastScript].map((path) => new URL(path, location.origin).href);
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${script} 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${script} ${flint} ${coast} 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="DashboardFlint" content="${flint}"><meta name="DashboardCoast3d" content="${coast}">
 </head><body><script src="${script}"></script></body></html>`;
 
 interface Said { kind: 'ready' | 'shown' | 'broken'; id: number; problem?: string }

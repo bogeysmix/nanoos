@@ -8,11 +8,12 @@
     "build": "npm run build:frame && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "build:frame": "vite build -c frame/vite.config.ts"
+    "build:frame": "vite build -c frame/vite.config.ts && vite build -c frame/part.config.ts --mode flint && vite build -c frame/part.config.ts --mode coast3d"
   },
   "dependencies": {
     "@nanoos/shared": "*",
     "d3": "^7.9.2",
+    "flint-chart": "^1.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

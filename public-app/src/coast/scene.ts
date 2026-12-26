@@ -86,7 +86,8 @@ export class CoastScene {
   private stop = new AbortController();
   private disposed = false;
 
-  constructor(private canvas: HTMLCanvasElement, private onFrame: (project: Project) => void, private still: boolean) {
+  /** `covered`: how many pixels at the right of a wide view something else lies over. */
+  constructor(private canvas: HTMLCanvasElement, private onFrame: (project: Project) => void, private still: boolean, private covered = 280) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -548,7 +549,7 @@ export class CoastScene {
     const target = fit.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(fit.length);
     // On a wide screen the layer list covers the right-hand side, so the coast goes in what is left.
     const width = this.canvas.clientWidth;
-    const free = width > 860 ? (width - 280) / width : 1;
+    const free = width > 860 ? (width - this.covered) / width : 1;
     const probe = this.camera.clone();
     let distance = 40;
     for (let step = 20; step > 0.02; step /= 2) {
