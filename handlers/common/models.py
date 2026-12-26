@@ -1,6 +1,6 @@
 """Every shape that is stored, received or sent. docs/openapi.json and shared/src/api-types.ts are generated
 from this file: run `npm run generate:types` after changing it."""
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -8,6 +8,7 @@ Role = Literal["admin", "viewer"]  # what each may do: handlers/common/auth.py
 UserStatus = Literal["active", "disabled"]
 SectionStatus = Literal["planned", "live"]
 InterviewStatus = Literal["open", "finished"]
+PublicationKind = Literal["article", "conference", "thesis", "dataset", "talk", "story"]
 
 # A whole interview is one row, and DynamoDB takes 400 KB in one.
 ANSWERS_AT_MOST = 50
@@ -19,6 +20,13 @@ TODO_LETTERS = 120
 TODO_NOTE_LETTERS = 4000
 REQUEST_LETTERS = 120
 REQUEST_DETAILS_LETTERS = 6000
+PUBLICATION_TITLE_LETTERS = 400
+AUTHOR_LETTERS = 80
+AUTHORS_AT_MOST = 100
+VENUE_LETTERS = 200
+SUMMARY_LETTERS = 3000
+URL_LETTERS = 1000
+WEB_ADDRESS = r"^https://[^\s\"'<>\\]+$"
 EMAIL = r"^[^@\s<>\"',;:()\[\]\\]+@[^@\s<>\"',;:()\[\]\\]+\.[A-Za-z]{2,}$"
 
 
@@ -210,6 +218,25 @@ class Todo(Model):
     addedBy: str | None = None  # None on the ones that come with the site
     doneAt: str | None = None
     doneBy: str | None = None
+
+
+class Publication(Model):
+    """One tile in the hall of fame (handlers/publications.py)."""
+
+    publicationId: str
+    title: str
+    authors: list[str]
+    year: int
+    kind: PublicationKind
+    venue: str = ""
+    url: str
+    doi: str | None = None
+    picture: str | None = None  # an address at the publisher's. The picture is never copied.
+    credit: str | None = None
+    summary: str = ""
+    hidden: bool = False
+    addedAt: str | None = None  # None on the ones that ship with the site
+    addedBy: str | None = None
 
 
 # ---------- Public site ----------
@@ -806,6 +833,47 @@ class TodoTick(Request):
     done: bool
 
 
+class PublicationWall(Model):
+    lead: str  # whose hall of fame it is
+    publications: list[Publication]
+
+
+class PublicationLink(Request):
+    link: str = Field(min_length=4, max_length=URL_LETTERS, pattern=r"\S")
+
+
+class PublicationDraft(Model):
+    """What was found at a link, for a person to check. `note` says what was not."""
+
+    title: str
+    authors: list[str]
+    year: int | None = None
+    kind: PublicationKind
+    venue: str
+    url: str
+    doi: str | None = None
+    picture: str | None = None
+    summary: str
+    note: str | None = None
+
+
+class NewPublication(Request):
+    title: str = Field(min_length=1, max_length=PUBLICATION_TITLE_LETTERS, pattern=r"\S")
+    authors: list[Annotated[str, Field(min_length=1, max_length=AUTHOR_LETTERS, pattern=r"\S")]] = Field(
+        min_length=1, max_length=AUTHORS_AT_MOST)
+    year: int = Field(ge=1900, le=2100)
+    kind: PublicationKind
+    venue: str = Field(default="", max_length=VENUE_LETTERS)
+    url: str = Field(max_length=URL_LETTERS, pattern=WEB_ADDRESS)
+    doi: str | None = Field(default=None, max_length=200, pattern=r"^10\.\d{4,9}/\S+$")
+    picture: str | None = Field(default=None, max_length=URL_LETTERS, pattern=WEB_ADDRESS)
+    summary: str = Field(default="", max_length=SUMMARY_LETTERS)
+
+
+class PublicationPatch(Request):
+    hidden: bool
+
+
 class FeatureRequest(Model):
     """One issue on GitHub that was sent from the console (handlers/feature_requests.py)."""
 
@@ -1064,10 +1132,11 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog, InventoryItem, InventorySource, Inventory, FolderEntry, FileFolder, OpenFile, FileLink,
-              NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick)
+              NetworkNode, NetworkLink, Network, Todo, TodoList, NewTodo, TodoTick, Publication, PublicationWall, PublicationLink,
+              PublicationDraft, NewPublication, PublicationPatch)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
           "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
-          "usage": Usage, "todos": Todo}
+          "usage": Usage, "todos": Todo, "publications": Publication}
 
 
 def validate_stored(table, item):
