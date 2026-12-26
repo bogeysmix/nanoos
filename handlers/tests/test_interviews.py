@@ -7,12 +7,12 @@ import pytest
 from handlers import interviews, model_api
 from handlers.common import models
 from handlers.common.store import Conflict
-from handlers.interview_brief import INTERVIEWER, OPENING, SUMMARY, TOPICS
+from handlers.interview_brief import INTERVIEWER, MOST_QUESTIONS, OPENING, SUMMARY, TOPICS
 from handlers.sections import SECTIONS
 from handlers.model_api import Bedrock, ModelError
 
 ME, OTHER = "u-admin", "u-admin-2"
-EVERYTHING = "COVERED: " + ", ".join(key for key, _ in TOPICS)
+KEYS = [key for key, _ in TOPICS]
 
 
 class Script:
@@ -66,12 +66,13 @@ def test_it_opens_by_asking_what_success_looks_like_without_a_model(start, model
 
 
 def test_the_goal_reaches_the_model_with_the_conversation(start, say, model):
-    asked = model("COVERED: none\n\nWho would notice first?")
+    asked = model("TOPIC: success\n\nWho would notice first?")
     status, interview = say(start(), "Harbor masters move boats sooner.")
     assert status == 200
     assert interview["messages"][-1]["text"] == "Who would notice first?"
     system, turns = asked.asked[0]
-    assert system == INTERVIEWER and "Learn what success looks like" in system
+    assert system.startswith(INTERVIEWER) and "Learn what success looks like" in system
+    assert "You are on success. You have asked 1 on it" in system
     assert [role for role, _ in turns] == ["user", "assistant", "user"]
     assert turns[-1][1] == "Harbor masters move boats sooner."
 
@@ -83,7 +84,7 @@ def test_it_knows_which_parts_of_the_site_are_up():
 
 
 def test_a_covered_topic_stays_covered(start, say, model):
-    model("COVERED: success\n\nWho comes first?", "COVERED: none\n\nWhat do they use now?", "No first line this time?")
+    model("TOPIC: audience\n\nWho comes first?", "TOPIC: success\n\nWhat do they use now?", "No first line this time?")
     interview = start()
     for answer in ("One", "Two", "Three"):
         interview = say(interview, answer)[1]
@@ -92,9 +93,9 @@ def test_a_covered_topic_stays_covered(start, say, model):
 
 
 # ---------- 1. An answer is never lost ----------
-@pytest.mark.parametrize("problem", [ModelError("ThrottlingException"), "COVERED: none\n\n"])
+@pytest.mark.parametrize("problem", [ModelError("ThrottlingException"), "TOPIC: success\n\n"])
 def test_an_answer_is_kept_when_the_model_fails_and_the_reply_can_be_asked_for_again(call, start, say, model, problem):
-    model(problem, "COVERED: none\n\nAnd then?")
+    model(problem, "TOPIC: success\n\nAnd then?")
     status, interview = say(start(), "Fishers check it before going out.")
     assert (status, interview["waiting"]) == (200, True)
     assert interview["messages"][-1]["text"] == "Fishers check it before going out."
@@ -104,7 +105,7 @@ def test_an_answer_is_kept_when_the_model_fails_and_the_reply_can_be_asked_for_a
 
 
 def test_the_same_answer_sent_twice_is_taken_once(start, say, model):
-    model("COVERED: none\n\nNext?")
+    model("TOPIC: success\n\nNext?")
     opened = start()
     assert say(opened, "Once.")[0] == 200
     assert say(opened, "Once.")[0] == 409
@@ -118,7 +119,7 @@ def test_a_store_refuses_to_write_over_a_newer_row(store, start):
 
 
 def test_coming_back_gives_the_same_interview(start, say, model):
-    model("COVERED: none\n\nNext?")
+    model("TOPIC: success\n\nNext?")
     interview = say(start(), "An answer.")[1]
     assert start()["messages"] == interview["messages"]
 
@@ -136,7 +137,7 @@ def test_another_admin_reads_an_interview_and_cannot_change_it(call, start, say,
 
 # ---------- 3. The model is not told who anybody is ----------
 def test_no_name_or_address_is_sent_to_the_model(call, store, start, say, model):
-    asked = model("COVERED: none\n\nNext?", "## What success looks like\nBoats move.")
+    asked = model("TOPIC: success\n\nNext?", "## What success looks like\nBoats move.")
     interview = say(start(), "Boats move sooner.")[1]
     call(ME, "POST", f"/admin/interviews/{interview['interviewId']}/finish")
     user = store.get("users", ME)
@@ -144,10 +145,57 @@ def test_no_name_or_address_is_sent_to_the_model(call, store, start, say, model)
         assert private not in str(asked.asked)
 
 
+# ---------- 5. It always moves on ----------
+def _covered(interview):
+    return [t["key"] for t in interview["topics"] if t["covered"]]
+
+
+def test_the_topic_a_question_is_about_is_not_covered_yet(start, say, model):
+    model("TOPIC: changes\n\nWhat would you change?")
+    assert _covered(say(start(), "Harbor masters, and they come first.")[1]) == ["success", "audience"]
+
+
+def test_a_goodbye_without_a_first_line_ends_the_interview(start, say, model):
+    model("Please look at the site first.",
+          "I have what I need. Is there anything you want to add, or should we finish here?")
+    interview = say(start(), "One")[1]
+    assert _covered(interview) == []
+    assert _covered(say(interview, "Two")[1]) == KEYS
+
+
+def test_a_model_that_never_leaves_a_topic_is_moved_through_all_of_them(start, say, model):
+    questions = sum(MOST_QUESTIONS.values())
+    asked = model(*["TOPIC: success\n\nAnd what else?"] * questions)
+    interview = start()
+    for number in range(1, questions + 1):
+        interview = say(interview, f"A real answer, number {number}.")[1]
+        ended = [key for at, key in enumerate(KEYS) if number >= sum(MOST_QUESTIONS[k] for k in KEYS[:at + 1])]
+        assert _covered(interview) == ended
+    assert "Every topic is covered." in asked.asked[-1][0]
+
+
+def test_passing_twice_in_a_row_ends_a_topic(start, say, model):
+    asked = model(*["TOPIC: success\n\nAnd what else?"] * 4)
+    interview = start()
+    for answer, covered in (("Not sure.", []), ("I don’t know", ["success"]), ("skip", ["success"]),
+                            ("Skip", ["success", "audience"])):
+        interview = say(interview, answer)[1]
+        assert _covered(interview) == covered
+    assert "You are finished with success" in asked.asked[1][0]
+
+
+def test_a_short_answer_with_something_in_it_is_not_a_pass(start, say, model):
+    model(*["TOPIC: success\n\nAnd what else?"] * 3)
+    interview = start()
+    for answer in ("Not sure, ask the glider team.", "Fishers.", "Not sure."):
+        interview = say(interview, answer)[1]
+        assert _covered(interview) == []
+
+
 # ---------- Finishing ----------
 def test_finishing_writes_a_summary_and_answering_again_reopens_it(call, start, say, model):
-    asked = model(f"{EVERYTHING}\n\nI have what I need.", "## What success looks like\nBoats move.",
-                  "COVERED: none\n\nWhat should it say?")
+    asked = model("TOPIC: done\n\nI have what I need.", "## What success looks like\nBoats move.",
+                  "TOPIC: success\n\nWhat should it say?")
     interview = say(start(), "Boats move sooner.")[1]
     assert all(topic["covered"] for topic in interview["topics"])
     status, done = call(ME, "POST", f"/admin/interviews/{interview['interviewId']}/finish")
@@ -160,7 +208,7 @@ def test_finishing_writes_a_summary_and_answering_again_reopens_it(call, start, 
 
 
 def test_a_summary_that_cannot_be_written_leaves_the_interview_open(call, start, say, model):
-    model("COVERED: none\n\nNext?", ModelError("ReadTimeoutError"))
+    model("TOPIC: success\n\nNext?", ModelError("ReadTimeoutError"))
     interview = say(start(), "An answer.")[1]
     path = f"/admin/interviews/{interview['interviewId']}"
     assert call(ME, "POST", f"{path}/finish")[0] == 503
@@ -181,7 +229,7 @@ def test_an_answer_needs_words_and_has_a_longest_length(start, say, model, text)
 
 def test_an_interview_has_a_most_answers(monkeypatch, start, say, model):
     monkeypatch.setattr(interviews, "ANSWERS_AT_MOST", 1)
-    model("COVERED: none\n\nNext?")
+    model("TOPIC: success\n\nNext?")
     assert say(say(start(), "One")[1], "Two")[0] == 400
 
 
@@ -213,7 +261,7 @@ def test_the_tokens_of_a_cut_short_answer_are_counted_too():
 
 
 def test_every_call_is_counted_under_the_person_without_their_words(start, say, model, store):
-    model("COVERED: none\n\nWhy?")
+    model("TOPIC: success\n\nWhy?")
     interview = start()
     say(interview, "my secret words")
     [row] = store.query("usage", ME)

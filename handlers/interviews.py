@@ -8,7 +8,11 @@ THE RULES. Each is held by handlers/tests/test_interviews.py.
 2. ONLY THE PERSON WHO STARTED AN INTERVIEW ANSWERS IT. Every admin can read it, and the start screen says so.
 3. THE MODEL IS NOT TOLD WHO ANYBODY IS. It is sent the brief and what was typed, never a name or an email.
 4. THE TRANSCRIPT ONLY GROWS. Nothing said is edited or removed.
+5. IT ALWAYS MOVES ON. A topic is closed here, not by the model, once it has had its number of questions or the
+   person has passed twice in a row.
 """
+import re
+
 from handlers.admin_router import router
 from handlers.common.audit import record
 from handlers.common.auth import ADMINS
@@ -16,10 +20,15 @@ from handlers.common.http import HttpError
 from handlers.common.models import ANSWERS_AT_MOST, InterviewAnswer, InterviewList, InterviewView
 from handlers.common.store import Conflict, new_sortable_id, now_iso
 from handlers.common.usage import record_usage
-from handlers.interview_brief import INTERVIEWER, OPENING, SUMMARY, TOPICS
+from handlers.interview_brief import GOODBYE, INTERVIEWER, MOST_QUESTIONS, OPENING, SUMMARY, TOPICS, where_now
 from handlers.model_api import ModelError, get_model
 
-HEADER = "COVERED:"
+HEADER = "TOPIC:"
+DONE = "done"
+KEYS = [key for key, _ in TOPICS]
+# "Not sure", "Skip", "I don't know": an answer of a few words with nothing in it. More words may say who to ask.
+PASS = re.compile(r"\W*(i[’']?m )?(i )?(not sure|unsure|no idea|(don[’']?t|do not) know|skip|pass|next)\b", re.I)
+PASS_WORDS = 4
 CHANGED = "This interview has moved on in another window. Reload to see where it is."
 
 
@@ -31,6 +40,32 @@ def _covered(row):
 
 def _answers(row):
     return sum(message["by"] == "person" for message in row["messages"])
+
+
+def _topic(covered):
+    """The topic being asked about: the first one that is not covered, or None."""
+    return next((key for key in KEYS if key not in covered), None)
+
+
+def _passed(text):
+    return bool(PASS.match(text)) and len(text.split()) <= PASS_WORDS
+
+
+def _place(row):
+    """(topics covered, questions asked on the current one) before the next question is written. Rule 5 is here."""
+    covered, asked, answers = _covered(row), 0, []
+    for message in reversed(row["messages"]):
+        if message["by"] == "person":
+            answers.append(message["text"])
+        elif message["covered"] == covered:
+            asked += 1
+        else:
+            answers = answers[:-1]  # the oldest one answered the topic before this one
+            break
+    topic = _topic(covered)
+    if topic and (asked >= MOST_QUESTIONS[topic] or (len(answers) > 1 and all(map(_passed, answers[:2])))):
+        return [key for key in KEYS if key in covered or key == topic], 0
+    return covered, asked
 
 
 def _waiting(row):
@@ -78,22 +113,26 @@ def _turns(row):
     turns = [("user", "Begin the interview.")]
     for message in row["messages"]:
         if message["by"] == "agent":
-            turns.append(("assistant", f"{HEADER} {', '.join(message['covered']) or 'none'}\n\n{message['text']}"))
+            turns.append(("assistant", f"{HEADER} {_topic(message['covered']) or DONE}\n\n{message['text']}"))
         else:
             turns.append(("user", message["text"]))
     return turns
 
 
 def read_reply(text, before):
-    """(topics covered, what to say) from what the model wrote. A topic once covered stays covered."""
+    """(topics covered, what to say) from what the model wrote. Those before the one it asks about are covered, and
+    a topic once covered stays covered."""
     first, _, rest = text.strip().partition("\n")
-    named = set()
+    passed = []
     if first.upper().startswith(HEADER):
-        named = {word.strip().lower() for word in first[len(HEADER):].split(",")}
+        named = first[len(HEADER):].strip().lower()
+        passed = KEYS if named == DONE else KEYS[:KEYS.index(named)] if named in KEYS else []
         text = rest
+    elif GOODBYE in text:
+        passed = KEYS
     if not text.strip():
         raise ModelError("nothing was said")
-    return [key for key, _ in TOPICS if key in named or key in before], text.strip()
+    return [key for key in KEYS if key in passed or key in before], text.strip()
 
 
 def _count(store, row):
@@ -102,8 +141,10 @@ def _count(store, row):
 
 def _ask(store, row):
     """Have the interviewer reply. If it cannot, the interview is left waiting and nothing is lost."""
+    covered, asked = _place(row)
     try:
-        covered, said = read_reply(get_model().write(INTERVIEWER, _turns(row), _count(store, row)), _covered(row))
+        wrote = get_model().write(INTERVIEWER + where_now(_topic(covered), asked), _turns(row), _count(store, row))
+        covered, said = read_reply(wrote, covered)
     except ModelError:
         return row
     return _save(store, row, messages=row["messages"] + [_message("agent", said, covered)])
