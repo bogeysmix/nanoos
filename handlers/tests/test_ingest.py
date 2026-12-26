@@ -12,8 +12,8 @@ import pytest
 from PIL import Image
 
 from handlers import public_api
-from handlers.ingest import (buoys, chaba, fetch, flood_days, gliders, grib, history, maps, oisst, run, tide_gauges,
-                             waves)
+from handlers.ingest import (buoys, chaba, fetch, flood_days, forecast, gliders, grib, history, maps, oisst, run,
+                             tide_gauges, timebins, warnings, waves, weather)
 from handlers.ingest.catalog import CATALOG
 from handlers.ingest.files import LocalFiles, history_key, read_json, read_panel
 
@@ -47,8 +47,10 @@ def noaa(broken=(), flags=lambda at: "0,0,0,0"):
 
 
 def use(monkeypatch, module, **replacements):
-    original = module.collect
-    monkeypatch.setattr(module, "collect", lambda now, keep, days: original(now, keep, days, **replacements))
+    original = getattr(module.collect, "original", module.collect)  # a test may change its mind
+    pretend = lambda now, keep, days, **live: original(now, keep, days, **live, **replacements)
+    pretend.original = original
+    monkeypatch.setattr(module, "collect", pretend)
 
 
 # ---------- Tide gauges ----------
@@ -228,6 +230,116 @@ def test_a_buoy_that_went_silent_is_not_a_failure(monkeypatch, store, files):
     item = read_panel(files, "buoys")["items"][0]
     assert item["newestDataAt"] == "2026-11-08T03:00:00Z" and set(item["waveHeight"]) == {None}
     assert item["latest"] == {"temperature": None, "waveHeight": 2.0}
+
+
+# ---------- Weather ----------
+def masts(*rows):
+    return "\n".join(["station,time,WSPD,GST,WD,ATMP,BAR", "x,UTC,m s-1,m s-1,degree,degree_C,hPa", *rows, ""]).encode()
+
+
+def report(hours_ago, **said):
+    return {"icaoId": "KAST", "obsTime": int((NOW - timedelta(hours=hours_ago)).timestamp()), **said}
+
+
+def watch(monkeypatch, rows, reports):
+    use(monkeypatch, weather, get=lambda url: masts(*rows), get_json=lambda url: (reports if "KAST" in url else [], b"[]"))
+
+
+def test_a_live_run_adds_the_past_hours_to_the_panel_and_leaves_the_history_to_the_daily_run(monkeypatch, store, files):
+    storm = "46041,2026-12-25T17:10:00Z,15.0,21.0,350.0,9.0,1001.0"
+    watch(monkeypatch, [storm], [])
+    run.ingest("weather", store, files, NOW)
+    key = history_key("weather", "46041")
+    before = read_json(files, key)
+    watch(monkeypatch, ["46041,2026-12-25T22:10:00Z,12.0,16.0,10.0,8.5,1003.0", "46041,2026-12-25T22:50:00Z,14.0,18.0,350.0,8.5,NaN"], [])
+    run.ingest("weather", store, files, NOW, live=True)
+    [item] = read_panel(files, "weather")["items"]
+    assert item["windGust"][-7:] == [21.0, None, None, None, None, 18.0, None]  # the hour's strongest, and the older hour is still there
+    assert item["windDirection"][-2] == 0 and item["windSpeed"][-2] == 13.0
+    assert item["latest"] == {"windSpeed": 14.0, "windGust": 18.0, "windDirection": 350, "airTemperature": 8.5,
+                              "pressure": 1003.0, "visibility": None}
+    assert read_json(files, key) == before
+    assert len(store.all("runs")) == 1  # live runs are logged only when something went wrong
+
+
+def test_an_airport_reports_in_knots_and_miles_and_calm_air_has_no_direction(monkeypatch, store, files):
+    watch(monkeypatch, [], [report(2, wspd=10, wdir="VRB", visib="10+", temp=9.4, slp=1012.3),
+                            report(1, wspd=0, wdir=0, visib=0.25, temp=8.9, altim=1013)])
+    run.ingest("weather", store, files, NOW)
+    [item] = read_panel(files, "weather")["items"]
+    assert (item["id"], item["windSpeed"][-3], item["visibility"][-3:]) == ("KAST", 5.1, [16.1, 0.4, None])
+    assert set(item["windDirection"]) == {None} and item["latest"]["visibility"] == 0.4
+
+
+def test_directions_are_averaged_around_the_compass():
+    assert timebins.bearing([350, 10]) == 0 and timebins.bearing([80, 100]) == 90
+    assert timebins.bearing([0, 180]) is None  # as often from one side as from the other
+
+
+def test_a_forecast_becomes_numbers(monkeypatch, store, files):
+    period = {"name": "Tonight", "startTime": "2026-12-25T18:00:00-08:00", "endTime": "2026-12-26T06:00:00-08:00",
+              "isDaytime": False, "temperature": 6, "windSpeed": "18 to 36 km/h", "windDirection": "SE",
+              "probabilityOfPrecipitation": {"value": None}, "shortForecast": "Rain", "detailedForecast": "Rain after 2am."}
+
+    def get_json(url):
+        if "/points/" in url:
+            return {"properties": {"forecast": "https://x/forecast"}}, b""
+        return {"properties": {"updateTime": "2026-12-25T20:00:00+00:00", "periods": [period]}}, b"{}"
+
+    use(monkeypatch, forecast, get_json=get_json)
+    run.ingest("weather-forecast", store, files, NOW)
+    first = read_panel(files, "weather-forecast")["items"][0]
+    assert first["periods"][0] | {"windLow": 5.0, "windHigh": 10.0, "startAt": "2026-12-26T02:00:00Z"} == first["periods"][0]
+    assert first["issuedAt"] == "2026-12-25T20:00:00Z"
+
+
+def alert(name, event, *zones, **said):
+    return {"properties": {
+        "id": name, "event": event, "status": "Actual", "messageType": "Alert", "severity": "Moderate", "headline": None,
+        "areaDesc": "Somewhere", "sent": "2026-12-25T12:00:00-08:00", "effective": "2026-12-25T12:00:00-08:00", "onset": None,
+        "ends": "2026-12-26T12:00:00-08:00", "expires": "2026-12-25T23:00:00-08:00", "description": "d", "instruction": None,
+        "senderName": "NWS", "affectedZones": [f"https://x/zones/forecast/{zone}" for zone in zones], **said}}
+
+
+def test_only_the_coasts_warnings_are_kept_and_they_go_when_they_end(monkeypatch, store, files, call):
+    places = {"PZZ156": (-125.0, 47.0), "WAZ021": (-124.1, 46.9), "WAZ040": (-120.0, 47.0)}  # sea, shore, mountains
+    alerts = [alert("gale", "Gale Warning", "PZZ156"), alert("wind", "High Wind Warning", "WAZ021", severity="Severe"),
+              alert("pass", "High Wind Warning", "WAZ040"), alert("snow", "Winter Storm Warning", "WAZ040"),
+              alert("over", "Gale Warning", "PZZ156", ends="2026-12-25T12:00:00-08:00"),
+              alert("drill", "Tsunami Warning", "PZZ156", status="Test"), alert("lost", "High Surf Warning", "WAZ999")]
+
+    def get_json(url):
+        if "/alerts/" in url:
+            return {"features": alerts}, b""
+        west, south = places[url.rsplit("/", 1)[1]]
+        ring = [[west, south], [west + 0.2, south], [west + 0.2, south + 0.2], [west, south]]
+        shape = {"type": "GeometryCollection", "geometries": [{"type": "MultiPolygon", "coordinates": [[ring]]}]}
+        return {"geometry": shape, "properties": {"name": "Zone"}}, b""
+
+    found, problems = warnings.refresh(files, NOW, None, get_json)
+    items = read_panel(files, "warnings")["items"]
+    assert found == 3 and [item["id"] for item in items] == ["wind", "gale", "lost"] and list(problems) == ["lost"]
+    assert items[1]["zones"][0]["east"] == -124.8 and items[1]["lat"] == 47.1 and items[2]["lat"] is None
+    monkeypatch.setattr(public_api, "get_files", lambda: files)
+    south = public_api.handler({"rawPath": "/public/panels/warnings", "queryStringParameters": {"box": "-124.2,32,-117,37"},
+                                "requestContext": {"http": {"method": "GET"}}})
+    assert [item["id"] for item in json.loads(south["body"])["items"]] == ["lost"]
+    alerts.clear()
+    warnings.refresh(files, NOW, None, get_json)
+    assert call(None, "GET", "/public/panels/warnings")[1]["items"] == []
+    assert len(read_json(files, "log/warnings/2026-12.json")["items"]) == 3  # what was in force can still be looked up
+
+
+def test_warnings_that_cannot_be_read_leave_the_old_ones_up(monkeypatch, store, files):
+    def down(url):
+        raise fetch.SourceError("HTTP 503")
+
+    storage_panel = {"id": "warnings", "generatedAt": "2026-12-25T23:00:00Z", "items": []}
+    files.write("panels/warnings.json", json.dumps(storage_panel).encode(), "application/json")
+    monkeypatch.setattr(warnings, "refresh", lambda *asked, original=warnings.refresh: original(*asked, get_json=down))
+    with pytest.raises(run.RunFailed):
+        run.ingest("warnings", store, files, NOW)
+    assert read_panel(files, "warnings") == storage_panel and len(store.all("runs")) == 1
 
 
 # ---------- A year of history ----------
@@ -531,6 +643,10 @@ def test_a_busy_server_is_asked_again_and_a_refusal_is_not():
     with pytest.raises(fetch.SourceError):
         fetch.get("https://x", opener, sleep=lambda s: None)
     assert len(answers) == 1
+
+    waited = []
+    answers[:] = [http_error(403), io.BytesIO(b"forgiven")]
+    assert fetch.get("https://x", opener, sleep=waited.append) == b"forgiven" and waited == [30]
 
 
 def test_erddap_questions_are_encoded_and_no_match_is_not_an_error():

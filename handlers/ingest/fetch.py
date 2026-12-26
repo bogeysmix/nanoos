@@ -9,6 +9,7 @@ import urllib.request
 
 TIMEOUT_SECONDS = 150  # the sea height server can think for over a minute before it answers
 WAITS = (2, 8)  # seconds before the second and third try
+WAITS_WHEN_TOLD_OFF = (30, 90)  # NOAA's tide server answers 403 for a while after many quick requests
 USER_AGENT = "coastal-dashboard-ingest"
 
 
@@ -16,18 +17,24 @@ class SourceError(Exception):
     """The data server could not be read, or said something we do not understand."""
 
 
+class Silent(SourceError):
+    """The server answered, and this station has sent nothing lately. That is news about the station, not a failure."""
+
+
 def get(url, opener=urllib.request.urlopen, sleep=time.sleep, bytes_=None):
     """The body, or only the `bytes_` (first, last) of it. Tries again when the server is busy or unreachable, not when it refuses the question."""
     headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={bytes_[0]}-{bytes_[1]}"} if bytes_ else {})}
     request = urllib.request.Request(url, headers=headers)
-    for wait in (*WAITS, None):
+    for wait, longer in zip((*WAITS, None), (*WAITS_WHEN_TOLD_OFF, None)):
         try:
             with opener(request, timeout=TIMEOUT_SECONDS) as answer:
                 return answer.read()
         except urllib.error.HTTPError as err:
             said = err.read(500).decode("utf-8", "replace")
-            if err.code < 500 and err.code != 429 or wait is None:
+            if err.code < 500 and err.code not in (403, 429) or wait is None:
                 raise SourceError(f"HTTP {err.code} from {url}: {said}") from err
+            if err.code < 500:
+                wait = longer
         except OSError as err:  # refused, reset, timed out, bad certificate
             if wait is None:
                 raise SourceError(f"Could not reach {url}: {err}") from err
