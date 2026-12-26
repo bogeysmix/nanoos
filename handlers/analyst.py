@@ -236,14 +236,27 @@ def conversation(turns, now, dashboard):
             answered += "\n\n(Queries behind this: " + " ;; ".join(sql[:600] for sql in asked[-4:]) + ")"
         if turn["dashboard"]:
             answered += f"\n\n(Changed the dashboard: {turn['dashboard']['summary']})"
-        messages += [_said("user", turn["question"]), _said("assistant", answered)]
+        messages += [_said("user", _about(turn) + turn["question"]), _said("assistant", answered)]
     if dashboard:
         queries = [{"name": q["name"], "sql": q["sql"], "map_days": q["mapDays"], "map_until": q["mapUntil"]} for q in dashboard["queries"]]
         shown = (f"<dashboard title={json.dumps(dashboard['title'])}>\n<queries>{json.dumps(queries)}</queries>\n"
                  f"<code>\n{dashboard['code']}\n</code>\n</dashboard>")
     else:
         shown = "<dashboard>Empty.</dashboard>"
-    return [*messages, _said("user", f"{shown}\n\nThe time is {now_iso()}.\n\n{now['question']}")]
+    return [*messages, _said("user", f"{shown}\n\nThe time is {now_iso()}.\n\n{_about(now)}{now['question']}")]
+
+
+KINDS = {"hero": "the large picture at the top", "panel": "a panel", "number": "a headline number", "other": "a part"}
+
+
+def _about(turn):
+    """What the person picked on the dashboard before they asked, in front of the question."""
+    part = turn.get("about")
+    if not part:
+        return ""
+    return (f"(They picked one part of the dashboard and this is about that part only: {KINDS[part['kind']]}, called "
+            f"{json.dumps(part['title'], ensure_ascii=False)}. On their screen it reads {json.dumps(part['text'], ensure_ascii=False)}. "
+            "\"This\" and \"it\" mean that part. If they ask for a change, change that part and leave the rest as it is.)\n\n")
 
 
 def _said(role, text):
