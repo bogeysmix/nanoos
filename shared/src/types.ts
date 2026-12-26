@@ -7,3 +7,4 @@ export type { Buoy, BuoyPanel, Camera, CameraList, Catalog, MapField, MapLayer, 
 export type { Todo, TodoList } from './api-types';
 export type { FileFolder, FileLink, FolderEntry, Inventory, InventoryItem, InventorySource, OpenFile } from './api-types';
 export type { Network, NetworkLink, NetworkNode } from './api-types';
+export type { FeatureRequest, FeatureRequestList } from './api-types';
