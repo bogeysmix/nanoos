@@ -51,3 +51,20 @@ test('the headline follows the gauges and leaves out silent ones', async () => {
   assert.deepEqual([now.state, now.reporting], ['above', 1]);
   assert.equal(coastNow([gauge('old', 0.4, '2026-10-20T00:00:00Z')], NOW).state, 'silent');
 });
+
+test('a map is averaged by area, inside the box only', async () => {
+  const { overMap } = await load();
+  const field = { west: -126, north: 60, step: 30, width: 2, height: 3, values: [1, 9, 4, null, -2, 9] };
+  const all = overMap(field, { west: -130, east: -120, south: 0, north: 60 });
+  const [a, b, c] = [0.5, Math.cos(Math.PI / 6), 1];
+  assert.ok(Math.abs(all.mean - (1 * a + 4 * b - 2 * c) / (a + b + c)) < 1e-9);
+  assert.ok(Math.abs(all.above - (a + b) / (a + b + c)) < 1e-9);
+  assert.equal(overMap(field, { west: 0, east: 1, south: 0, north: 1 }), null);
+});
+
+test('an hour a buoy skipped is filled from just before it, and no further', async () => {
+  const { hourly } = await load();
+  const at = (h) => Date.parse('2026-10-01T00:00:00Z') + h * 3600e3;
+  const values = [5, null, null, null, null, 0];
+  assert.deepEqual([0, 2, 3, 4, 5].map((h) => hourly('2026-10-01T00:00:00Z', values, at(h))), [5, 5, 5, null, 0]);
+});
