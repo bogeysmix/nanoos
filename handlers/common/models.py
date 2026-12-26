@@ -607,19 +607,135 @@ class MapField(Model):
     values: list[float | None]
 
 
+class Photo(Model):
+    at: str
+    url: str
+    small: str
+
+
 class Camera(Model):
     id: str
+    kind: Literal["beach", "buoy"]
     name: str
     state: str
     lat: float
     lon: float
     url: str
-    stream: str
+    stream: str | None  # a buoy has pictures and no video
     credit: str
+    photo: Photo | None = None  # the newest one we keep
 
 
 class CameraList(Model):
     cameras: list[Camera]
+
+
+class CameraMonths(Model):
+    """The months with photos, as 2026-12, in UTC."""
+
+    camera: Camera
+    months: list[str]
+
+
+class MonthOfPhotos(Model):
+    photos: list[Photo]
+
+
+class Shift(Request):
+    """How the second photo is laid over the first, for a camera that has been moved. Parts of the picture's width."""
+
+    x: float = Field(0, ge=-0.5, le=0.5)
+    y: float = Field(0, ge=-0.5, le=0.5)
+    scale: float = Field(1, ge=0.5, le=2)
+    turn: float = Field(0, ge=-20, le=20)  # degrees
+
+
+class Tone(Request):
+    brightness: float = Field(1, ge=0.4, le=2.5)
+    contrast: float = Field(1, ge=0.4, le=2.5)
+
+
+CompareMode = Literal["slide", "fade", "flip", "difference"]
+PHOTO_TIME = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$"
+
+
+class NewComparison(Request):
+    title: str = Field(min_length=1, max_length=90)
+    caption: str = Field("", max_length=400)
+    camera: str = Field(max_length=60)
+    first: str = Field(pattern=PHOTO_TIME)
+    second: str = Field(pattern=PHOTO_TIME)
+    mode: CompareMode = "slide"
+    shift: Shift = Shift()
+    tone: Tone = Tone()
+
+
+class Comparison(Model):
+    """Two photos from one camera that an admin has put on the public site."""
+
+    id: str
+    title: str
+    caption: str
+    camera: Camera
+    first: Photo
+    second: Photo
+    mode: CompareMode
+    shift: Shift
+    tone: Tone
+
+
+class ComparisonList(Model):
+    comparisons: list[Comparison]
+
+
+class CameraState(Model):
+    camera: Camera
+    collect: bool
+    listed: bool
+    triedAt: str | None = None
+    problem: str | None = None
+
+
+class PastCamera(Model):
+    saved: int
+    since: str | None
+    next: str
+    done: bool
+    problem: str | None
+
+
+class PastPhotos(Model):
+    askedAt: str
+    finishedAt: str | None
+    problem: str | None
+    cameras: dict[str, PastCamera]
+
+
+class CameraDesk(Model):
+    """Everything the console's page about photos shows first."""
+
+    cameras: list[CameraState]
+    tokenAt: str | None  # when a WebCOOS token was last entered. The token itself is never sent
+    past: PastPhotos | None
+
+
+class CameraPatch(Request):
+    collect: bool | None = None
+    listed: bool | None = None
+
+
+class WebcoosToken(Request):
+    token: str = Field(min_length=8, max_length=300, pattern=r"^[A-Za-z0-9._-]+$")
+
+
+class PhotosToHide(Request):
+    at: list[str] = Field(min_length=1, max_length=50)
+    hidden: bool
+
+
+class MonthForAdmins(Model):
+    photos: list[Photo]
+    hidden: list[Photo]
 
 
 class CatalogEntry(Model):
@@ -914,7 +1030,8 @@ class Network(Model):
 API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, UserPatch, Invitation, AuditList,
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
-              MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList,
+              MapLayerList, MapField, CameraList, CameraMonths, MonthOfPhotos, ComparisonList, NewComparison, CameraDesk,
+              CameraPatch, WebcoosToken, PhotosToHide, MonthForAdmins, Catalog, IngestRun, IngestRunList,
               AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,
               Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,

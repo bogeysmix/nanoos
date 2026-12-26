@@ -33,6 +33,326 @@
         }
       }
     },
+    "/admin/camera-token": {
+      "post": {
+        "operationId": "save_token",
+        "summary": "Keep the WebCOOS token that opens the archive of past photos. It is checked first and never sent back.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraDesk"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebcoosToken"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cameras": {
+      "get": {
+        "operationId": "camera_desk",
+        "summary": "Every camera and how collecting from it is going, and how far the past photos are.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraDesk"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cameras/{camera}": {
+      "patch": {
+        "operationId": "change_camera",
+        "summary": "Stop or start collecting from a camera, or take it off the public site.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraDesk"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraPatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cameras/{camera}/hidden": {
+      "post": {
+        "operationId": "hide_photos",
+        "summary": "Take photos off the public site, or put them back. A hidden photo is kept, and its public address stops working.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotosToHide"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cameras/{camera}/months": {
+      "get": {
+        "operationId": "months_for_admins",
+        "summary": "The months with photos, hidden ones included.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/admin/cameras/{camera}/months/{month}": {
+      "get": {
+        "operationId": "month_for_admins",
+        "summary": "One month of photos, with the hidden ones apart. Those have no public address, so they come with a short-lived one.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthForAdmins"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/comparisons": {
+      "get": {
+        "operationId": "list_comparisons",
+        "summary": "The pairs of photos on the public site.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "publish_comparison",
+        "summary": "Put a pair of photos on the public site, as it was lined up in the console.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonList"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComparison"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/comparisons/{comparison}/removal": {
+      "post": {
+        "operationId": "remove_comparison",
+        "summary": "Take a pair off the public site. The photos stay.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "comparison",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/data": {
       "get": {
         "operationId": "read_catalog",
@@ -485,6 +805,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Network"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/past-photos": {
+      "post": {
+        "operationId": "get_past_photos",
+        "summary": "Ask for one past photo an hour from every beach camera. The collector starts within fifteen minutes.",
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "cognitoJwt": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraDesk"
                 }
               }
             }
@@ -1308,7 +1655,7 @@
     "/public/cameras": {
       "get": {
         "operationId": "cameras",
-        "summary": "Beach cameras, each with its live video stream and a link to its own page.",
+        "summary": "Beach cameras with their live video, buoy cameras, and the newest photo we keep from each.",
         "x-roles": [],
         "security": [],
         "parameters": [],
@@ -1319,6 +1666,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CameraList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/cameras/{camera}/months": {
+      "get": {
+        "operationId": "camera_months",
+        "summary": "The months a camera has photos from.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraMonths"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/cameras/{camera}/photos/{month}": {
+      "get": {
+        "operationId": "camera_month",
+        "summary": "Every photo from one camera in one month, such as 2026-12, oldest first.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [
+          {
+            "name": "camera",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthOfPhotos"
                 }
               }
             }
@@ -1340,6 +1755,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/comparisons": {
+      "get": {
+        "operationId": "comparisons",
+        "summary": "Pairs of photos an admin has chosen to show.",
+        "x-roles": [],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonList"
                 }
               }
             }
@@ -2111,6 +2547,14 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "beach",
+              "buoy"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -2132,16 +2576,35 @@
             "type": "string"
           },
           "stream": {
-            "title": "Stream",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stream"
           },
           "credit": {
             "title": "Credit",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
           "id",
+          "kind",
           "name",
           "state",
           "lat",
@@ -2151,6 +2614,46 @@
           "credit"
         ],
         "title": "Camera",
+        "type": "object"
+      },
+      "CameraDesk": {
+        "description": "Everything the console's page about photos shows first.",
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/CameraState"
+            },
+            "title": "Cameras",
+            "type": "array"
+          },
+          "tokenAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokenat"
+          },
+          "past": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PastPhotos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cameras",
+          "tokenAt",
+          "past"
+        ],
+        "title": "CameraDesk",
         "type": "object"
       },
       "CameraList": {
@@ -2167,6 +2670,104 @@
           "cameras"
         ],
         "title": "CameraList",
+        "type": "object"
+      },
+      "CameraMonths": {
+        "description": "The months with photos, as 2026-12, in UTC.",
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/Camera"
+          },
+          "months": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "camera",
+          "months"
+        ],
+        "title": "CameraMonths",
+        "type": "object"
+      },
+      "CameraPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "collect": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Collect"
+          },
+          "listed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Listed"
+          }
+        },
+        "title": "CameraPatch",
+        "type": "object"
+      },
+      "CameraState": {
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/Camera"
+          },
+          "collect": {
+            "title": "Collect",
+            "type": "boolean"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "boolean"
+          },
+          "triedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Triedat"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "camera",
+          "collect",
+          "listed"
+        ],
+        "title": "CameraState",
         "type": "object"
       },
       "Catalog": {
@@ -2263,6 +2864,77 @@
           "newestDataAt"
         ],
         "title": "CatalogEntry",
+        "type": "object"
+      },
+      "Comparison": {
+        "description": "Two photos from one camera that an admin has put on the public site.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "caption": {
+            "title": "Caption",
+            "type": "string"
+          },
+          "camera": {
+            "$ref": "#/components/schemas/Camera"
+          },
+          "first": {
+            "$ref": "#/components/schemas/Photo"
+          },
+          "second": {
+            "$ref": "#/components/schemas/Photo"
+          },
+          "mode": {
+            "enum": [
+              "slide",
+              "fade",
+              "flip",
+              "difference"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/Shift"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "caption",
+          "camera",
+          "first",
+          "second",
+          "mode",
+          "shift",
+          "tone"
+        ],
+        "title": "Comparison",
+        "type": "object"
+      },
+      "ComparisonList": {
+        "properties": {
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparisons"
+        ],
+        "title": "ComparisonList",
         "type": "object"
       },
       "DashboardChoice": {
@@ -3404,6 +4076,46 @@
         "title": "Me",
         "type": "object"
       },
+      "MonthForAdmins": {
+        "properties": {
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "hidden": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "title": "Hidden",
+            "type": "array"
+          }
+        },
+        "required": [
+          "photos",
+          "hidden"
+        ],
+        "title": "MonthForAdmins",
+        "type": "object"
+      },
+      "MonthOfPhotos": {
+        "properties": {
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "photos"
+        ],
+        "title": "MonthOfPhotos",
+        "type": "object"
+      },
       "Mooring": {
         "description": "Degrees C near the surface. The list holds one mean per `stepHours` from `startAt`; null is a gap.",
         "properties": {
@@ -3725,6 +4437,73 @@
         "title": "NetworkNode",
         "type": "object"
       },
+      "NewComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 90,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "caption": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Caption",
+            "type": "string"
+          },
+          "camera": {
+            "maxLength": 60,
+            "title": "Camera",
+            "type": "string"
+          },
+          "first": {
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:00Z$",
+            "title": "First",
+            "type": "string"
+          },
+          "second": {
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:00Z$",
+            "title": "Second",
+            "type": "string"
+          },
+          "mode": {
+            "default": "slide",
+            "enum": [
+              "slide",
+              "fade",
+              "flip",
+              "difference"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/Shift",
+            "default": {
+              "x": 0.0,
+              "y": 0.0,
+              "scale": 1.0,
+              "turn": 0.0
+            }
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone",
+            "default": {
+              "brightness": 1.0,
+              "contrast": 1.0
+            }
+          }
+        },
+        "required": [
+          "title",
+          "camera",
+          "first",
+          "second"
+        ],
+        "title": "NewComparison",
+        "type": "object"
+      },
       "NewTodo": {
         "additionalProperties": false,
         "properties": {
@@ -3823,6 +4602,145 @@
           "kind"
         ],
         "title": "OpenFile",
+        "type": "object"
+      },
+      "PastCamera": {
+        "properties": {
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "next": {
+            "title": "Next",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "saved",
+          "since",
+          "next",
+          "done",
+          "problem"
+        ],
+        "title": "PastCamera",
+        "type": "object"
+      },
+      "PastPhotos": {
+        "properties": {
+          "askedAt": {
+            "title": "Askedat",
+            "type": "string"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "cameras": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PastCamera"
+            },
+            "title": "Cameras",
+            "type": "object"
+          }
+        },
+        "required": [
+          "askedAt",
+          "finishedAt",
+          "problem",
+          "cameras"
+        ],
+        "title": "PastPhotos",
+        "type": "object"
+      },
+      "Photo": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "small": {
+            "title": "Small",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "url",
+          "small"
+        ],
+        "title": "Photo",
+        "type": "object"
+      },
+      "PhotosToHide": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "At",
+            "type": "array"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "hidden"
+        ],
+        "title": "PhotosToHide",
         "type": "object"
       },
       "PickedPart": {
@@ -4184,6 +5102,42 @@
           "problem"
         ],
         "title": "SharedRows",
+        "type": "object"
+      },
+      "Shift": {
+        "additionalProperties": false,
+        "description": "How the second photo is laid over the first, for a camera that has been moved. Parts of the picture's width.",
+        "properties": {
+          "x": {
+            "default": 0,
+            "maximum": 0.5,
+            "minimum": -0.5,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0,
+            "maximum": 0.5,
+            "minimum": -0.5,
+            "title": "Y",
+            "type": "number"
+          },
+          "scale": {
+            "default": 1,
+            "maximum": 2,
+            "minimum": 0.5,
+            "title": "Scale",
+            "type": "number"
+          },
+          "turn": {
+            "default": 0,
+            "maximum": 20,
+            "minimum": -20,
+            "title": "Turn",
+            "type": "number"
+          }
+        },
+        "title": "Shift",
         "type": "object"
       },
       "Step": {
@@ -4569,6 +5523,27 @@
         "title": "TodoTick",
         "type": "object"
       },
+      "Tone": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "default": 1,
+            "maximum": 2.5,
+            "minimum": 0.4,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "contrast": {
+            "default": 1,
+            "maximum": 2.5,
+            "minimum": 0.4,
+            "title": "Contrast",
+            "type": "number"
+          }
+        },
+        "title": "Tone",
+        "type": "object"
+      },
       "Turn": {
         "description": "One question and everything done to answer it (handlers/analyst.py).",
         "properties": {
@@ -4819,6 +5794,23 @@
           "status"
         ],
         "title": "UserPatch",
+        "type": "object"
+      },
+      "WebcoosToken": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 300,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "WebcoosToken",
         "type": "object"
       },
       "WorkspaceList": {

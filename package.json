@@ -15,6 +15,7 @@
     "test:config": "node --test tests/*.test.js",
     "generate:types": "bash scripts/py.sh scripts/generate_api_types.py",
     "ingest": "bash scripts/py.sh -m handlers.ingest.run",
+    "photos": "bash scripts/py.sh -m handlers.photos.collect",
     "package:lambdas": "bash scripts/package-lambdas.sh",
     "audit": "npm audit --audit-level=high",
     "deploy": "bash scripts/deploy.sh"

@@ -45,11 +45,11 @@ commands:
           paths: [~/.npm]
       - restore_cache:
           keys:
-            - v1-pip-{{ checksum "requirements.txt" }}-{{ checksum "requirements-runtime.txt" }}
+            - v1-pip-{{ checksum "requirements.txt" }}-{{ checksum "requirements-runtime.txt" }}-{{ checksum "requirements-photos.txt" }}
       # scripts/py.sh builds the project's own Python environment the first time it runs.
       - run: { name: Install Python dependencies, command: bash scripts/py.sh --version }
       - save_cache:
-          key: v1-pip-{{ checksum "requirements.txt" }}-{{ checksum "requirements-runtime.txt" }}
+          key: v1-pip-{{ checksum "requirements.txt" }}-{{ checksum "requirements-runtime.txt" }}-{{ checksum "requirements-photos.txt" }}
           paths: [~/.cache/pip]
 
   # Written once because two jobs run it and must run the same thing: `test`, which reports

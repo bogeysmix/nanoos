@@ -141,3 +141,10 @@ th { position: sticky; top: 0; background: var(--panel); color: var(--soft); fon
 .part-ask { position: absolute; z-index: 41; font: 600 13px/1 'Open Sans Variable', sans-serif; color: #0c324e; background: #7ed0ec; border: 0; border-radius: 4px; padding: 9px 12px; cursor: pointer; box-shadow: 0 4px 14px rgb(2 10 18 / 0.5); }
 .part-ask:hover { background: #b5e6f7; }
 .part-ring[hidden], .part-ask[hidden] { display: none; }
+
+/* Room for a finger, and letters big enough that Safari does not zoom in on a list. */
+@media (pointer: coarse) {
+  .control select { min-height: 44px; font-size: 16px; }
+  .toggle button, .small, .part-ask { min-height: 44px; }
+  .map-tools .small, .sea .zoom button { width: 44px; height: 44px; }
+}

@@ -677,9 +677,9 @@ def test_maps_history_and_cameras_reach_the_site(call, monkeypatch, store, files
     use(monkeypatch, tide_gauges, get_json=noaa())
     run.ingest("tide-gauges", store, files, NOW)
     assert call(None, "GET", "/public/history/tide-gauges/9439040")[1]["name"] == "Astoria"
-    assert all(camera["url"].startswith("https://webcoos.org/") for camera in call(None, "GET", "/public/cameras")[1]["cameras"])
-    assert all(camera["stream"].startswith("https://") for camera in call(None, "GET", "/public/cameras")[1]["cameras"])
-    assert [item["id"] for item in read_panel(files, "cameras")["items"]] == [c["id"] for c in call(None, "GET", "/public/cameras")[1]["cameras"]]
+    beach = [camera for camera in call(None, "GET", "/public/cameras")[1]["cameras"] if camera["kind"] == "beach"]
+    assert all(camera["url"].startswith("https://webcoos.org/") and camera["stream"].startswith("https://") for camera in beach)
+    assert [item["id"] for item in read_panel(files, "cameras")["items"]] == [camera["id"] for camera in beach]
 
 
 def test_one_stretch_of_coast_loads_without_the_rest(call, monkeypatch, store, files):

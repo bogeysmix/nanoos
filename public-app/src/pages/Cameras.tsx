@@ -31,7 +31,7 @@ function useWide() {
 
 function Coast() {
   const list = useFetch<CameraList>('/public/cameras');
-  const cameras = useMemo(() => [...(list.data?.cameras ?? [])].sort((a, b) => b.lat - a.lat), [list.data]);
+  const cameras = useMemo(() => (list.data?.cameras ?? []).filter((c) => c.kind === 'beach').sort((a, b) => b.lat - a.lat), [list.data]);
   useEffect(() => { scrollTo(0, 0); }, []); // in braces: some browsers return a promise from it
   return (
     <div className="deck">
@@ -92,7 +92,7 @@ function Wall({ cameras }: { cameras: Camera[] }) {
         <figure className="cam">
           <div className="cam-screen">
             {footage && !down && (
-              <LiveVideo key={`${camera.id} ${tries}`} src={camera.stream} label={`Video from ${camera.name}`} on={playing}
+              <LiveVideo key={`${camera.id} ${tries}`} src={camera.stream!} label={`Video from ${camera.name}`} on={playing}
                 loop={footage.status !== 'live'} onState={setState} video={video} />
             )}
             {footage && !down && !playing && <button type="button" className="cam-play" onClick={() => setPlaying(true)}><Triangle />Play the video</button>}
@@ -130,7 +130,7 @@ function Wall({ cameras }: { cameras: Camera[] }) {
               <button key={c.id} type="button" aria-pressed={here} onClick={() => choose(c.id)} data-status={f?.status}>
                 <span className="cams-thumb">
                   {here && 'On screen'}
-                  {wide && !here && f && f.status !== 'down' && <LiveVideo src={c.stream} label="" on={playing} loop={f.status !== 'live'} small />}
+                  {wide && !here && f && f.status !== 'down' && <LiveVideo src={c.stream!} label="" on={playing} loop={f.status !== 'live'} small />}
                 </span>
                 <span>
                   <b>{c.name}</b>

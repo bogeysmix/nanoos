@@ -57,7 +57,7 @@ function Conditions({ area }: { area: Area }) {
   const areas = useMemo(() => offered(newest.data?.items ?? []), [newest.data]);
   const gauges = useMemo(() => (tides.data?.items ?? []).filter((g) => inside(area, g)), [tides.data, area]);
   const buoysHere = useMemo(() => (buoys.data?.items ?? []).filter((b) => inside(area, b)), [buoys.data, area]);
-  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => inside(area, c)), [cameras.data, area]);
+  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => c.kind === 'beach' && inside(area, c)), [cameras.data, area]);
   const mooring = chaba.data?.items.find((m) => inside(area, m));
   const now = useMemo(() => coastNow((newest.data?.items ?? []).filter((g) => inside(area, g)), Date.now()), [newest.data, area]);
   const over = useMemo(() => coastOver(gauges), [gauges]);
