@@ -1,6 +1,6 @@
 # NANOOS coastal ocean dashboard
 
-A public dashboard of coastal ocean conditions for Washington and Oregon, and the console that runs it.
+A public dashboard of ocean conditions along the Pacific coast, from Washington to California, and the console that runs it.
 The public site opens on a 3D view of the coast, drawn from data collected every day. How the page is put together is in [docs/main-page.md](docs/main-page.md).
 
 | Folder | What it is |
@@ -150,7 +150,7 @@ for the account in Amazon Bedrock.
 
 ## The data workspace
 
-![A chat beside the dashboard it built](docs/images/data-workspace.png)
+![A chat beside the dashboard it built](docs/images/data-workspace.webp)
 
 `Workspace` in the admin console is a chat with everything the pipeline has collected, next to a dashboard the model
 builds as you talk. Ask a question and it queries the data and answers, with its thinking and every query there to
@@ -159,12 +159,26 @@ version is kept and can be brought back. `Data` is the same data as plain tables
 
 - Any source is in it as soon as it is collected. `handlers/ingest/catalog.py` tells the model what the numbers mean.
 - What the model is told is in `handlers/analyst_brief.py`, and the parts it builds with are in `admin-app/frame/kit.tsx`.
+- Charts are React: the kit's own, made for ocean data with Recharts and D3, and
+  [Flint](https://github.com/microsoft/flint-chart) for box plots, ridgelines, calendars and some twenty other forms.
+  `Coast3D` is the public page's 3D coast (`public-app/src/coast/scene.ts`), with any measure on it. Flint and the 3D
+  coast are large, so each is a script of its own (`admin-app/frame/flint.tsx`, `coast3d.tsx`), loaded only when used.
+- What a dashboard should look like without being asked (one large picture first, then the numbers, then the detail) is
+  under "What makes it good" in `analyst_brief.py`. This one is Claude Sonnet 5's answer to "Show me what the waves have
+  been doing off Oregon lately": [picture](docs/images/data-workspace-model.webp).
+- `/workspace` shows every workspace as a card with a picture of its dashboard: [picture](docs/images/data-workspaces.webp).
+  The sealed frame draws that picture itself (`admin-app/frame/picture.ts`) once per version, when its owner looks at it.
+- **Ask about one part.** Point at a number, a chart or the 3D coast and press `Ask about this`, or pick it from the list
+  over the question box. The model then gets that part's title and words with the question:
+  [picture](docs/images/data-workspace-part.webp).
 - **The model's code is not trusted.** It runs in a sealed frame (`admin-app/src/pages/workspace/Frame.tsx`) with no
   network, no storage and no way to reach the sign-in or the rest of the console. Its SQL runs on a copy of the
   ocean data in memory, and can only read.
 - A dashboard keeps its queries, not their results. They run again on the newest data each time it is opened.
 - Every admin can open every workspace, and only its owner can change it or share it. The model is never sent a name or an email.
 - Amazon bills each question to this AWS account. A big dashboard takes a few minutes and goes on if you close the page.
+- The tokens each call used are kept in the `Usage` table, by person and workspace, and for the interview too
+  (`handlers/common/usage.py`). No screen shows them yet.
 - On your computer a stand-in answers, marked "(Pretend)". `scripts/dev_api.py` says how to try the real models.
 
 The models that can be chosen are `ANALYST_MODELS` in `stage-config.js`. Add one only when this account can use it: a

@@ -17,6 +17,7 @@ import traceback
 from handlers.analyst_brief import TOOLS, system
 from handlers.analyst_model import get_model, models
 from handlers.common.store import Conflict, get_store, now_iso
+from handlers.common.usage import record_usage
 from handlers.ingest.files import get_files
 from handlers.model_api import ModelError
 from handlers.warehouse import MAP_DAYS_AT_MOST, QueryError, Warehouse
@@ -235,14 +236,27 @@ def conversation(turns, now, dashboard):
             answered += "\n\n(Queries behind this: " + " ;; ".join(sql[:600] for sql in asked[-4:]) + ")"
         if turn["dashboard"]:
             answered += f"\n\n(Changed the dashboard: {turn['dashboard']['summary']})"
-        messages += [_said("user", turn["question"]), _said("assistant", answered)]
+        messages += [_said("user", _about(turn) + turn["question"]), _said("assistant", answered)]
     if dashboard:
         queries = [{"name": q["name"], "sql": q["sql"], "map_days": q["mapDays"], "map_until": q["mapUntil"]} for q in dashboard["queries"]]
         shown = (f"<dashboard title={json.dumps(dashboard['title'])}>\n<queries>{json.dumps(queries)}</queries>\n"
                  f"<code>\n{dashboard['code']}\n</code>\n</dashboard>")
     else:
         shown = "<dashboard>Empty.</dashboard>"
-    return [*messages, _said("user", f"{shown}\n\nThe time is {now_iso()}.\n\n{now['question']}")]
+    return [*messages, _said("user", f"{shown}\n\nThe time is {now_iso()}.\n\n{_about(now)}{now['question']}")]
+
+
+KINDS = {"hero": "the large picture at the top", "panel": "a panel", "number": "a headline number", "other": "a part"}
+
+
+def _about(turn):
+    """What the person picked on the dashboard before they asked, in front of the question."""
+    part = turn.get("about")
+    if not part:
+        return ""
+    return (f"(They picked one part of the dashboard and this is about that part only: {KINDS[part['kind']]}, called "
+            f"{json.dumps(part['title'], ensure_ascii=False)}. On their screen it reads {json.dumps(part['text'], ensure_ascii=False)}. "
+            "\"This\" and \"it\" mean that part. If they ask for a change, change that part and leave the rest as it is.)\n\n")
 
 
 def _said(role, text):
@@ -284,6 +298,7 @@ def _answer(store, files, record, time_left):
             return _finish(store, record, "failed", TOO_LONG)
         message, stop, usage = get_model().reply(model, brief, messages, TOOLS, record.hear)
         record.hear("end", "")
+        record_usage(store, workspace["userId"], "workspace", row["workspaceId"], model["id"], usage)
         record.row["tokensIn"] += sum(usage.get(k, 0) for k in ("inputTokens", "cacheReadInputTokens", "cacheWriteInputTokens"))
         record.row["tokensOut"] += usage.get("outputTokens", 0)
         if stop in ("end_turn", "stop_sequence"):

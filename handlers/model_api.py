@@ -35,8 +35,9 @@ class Bedrock:
                 connect_timeout=CONNECT_S, read_timeout=ANSWER_S, retries={"total_max_attempts": 1}))
         return self._client
 
-    def write(self, system, turns):
-        """What the model says next. `turns` is a list of ("user" or "assistant", text), starting with the user."""
+    def write(self, system, turns, on_usage=None):
+        """What the model says next. `turns` is a list of ("user" or "assistant", text), starting with the user.
+        `on_usage(model, usage)` hears the tokens used, also when the answer was cut short: those are paid for too."""
         started = time.monotonic()
         try:
             answer = self._runtime().converse(
@@ -54,6 +55,8 @@ class Bedrock:
         usage, stop = answer.get("usage") or {}, answer.get("stopReason")
         print(f"interview: {usage.get('outputTokens')} tokens written from {usage.get('inputTokens')} "
               f"in {time.monotonic() - started:.1f} s ({stop})")
+        if on_usage:
+            on_usage(self.model, usage)
         if stop != "end_turn":
             raise ModelError(stop)
         # A model that thinks first hands its thinking back in blocks of another kind.
@@ -66,7 +69,7 @@ class PretendModel:
     def __init__(self):
         self.asked = []
 
-    def write(self, system, turns):
+    def write(self, system, turns, on_usage=None):
         from handlers.interview_brief import SUMMARY, TOPICS
 
         self.asked.append((system, turns))
@@ -74,10 +77,10 @@ class PretendModel:
             return ("## What success looks like\nA stand-in wrote this, not a model. On a deployed site, this is "
                     "where the interview is summed up.\n\n## Still open\n- Everything")
         answers = sum(role == "user" for role, _ in turns) - 1
-        covered = [key for key, _ in TOPICS][:answers]
-        ask = "That is all five topics. Add anything you like, or finish." if len(covered) == len(TOPICS) \
-            else f"What should I know about this one: {dict(TOPICS)[list(dict(TOPICS))[answers]].lower()}?"
-        return f"COVERED: {', '.join(covered)}\n\n(Pretend) {ask}"
+        if answers >= len(TOPICS):
+            return "TOPIC: done\n\n(Pretend) That is all five topics. Add anything you like, or finish."
+        key, label = TOPICS[answers]
+        return f"TOPIC: {key}\n\n(Pretend) What should I know about this one: {label.lower()}?"
 
 
 _model = None

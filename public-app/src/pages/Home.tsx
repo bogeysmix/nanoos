@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, Loadable, SectionList, useFetch, type BuoyPanel, type CameraList, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel } from '@nanoos/shared';
+import { NavLink, useParams } from 'react-router';
+import { api, Loadable, SectionList, SITE_NAME, useFetch, type BuoyPanel, type CameraList, type GliderPanel, type MapField, type MapLayer, type MooringPanel, type Sections, type TideGaugePanel } from '@nanoos/shared';
 import { coastNow, crossings, earlierThan, overMap, UPPER, warming } from '../analysis';
-import { BOUNDS } from '../coast/geo';
-import { useMapLayers } from '../coast/layers';
+import { AREAS, inside, offered, type Area, type Box } from '../coast/areas';
+import { mapPath, useMapLayers } from '../coast/layers';
 import { BuoyPair } from '../panels/BuoyPair';
 import { CameraLinks } from '../panels/CameraLinks';
 import { CoastView } from '../coast/CoastView';
@@ -10,12 +11,18 @@ import { CoastStrip } from '../charts/CoastStrip';
 import { GaugePanel } from '../panels/GaugePanel';
 import { GliderLines, type LineChoice } from '../panels/GliderLines';
 import { MooringYear } from '../panels/MooringYear';
+import { NotFound } from './NotFound';
 import { between, day, hour, UnitsProvider, UnitsSwitch, useUnits } from '../units';
 import '../home.css';
 
-export const Home = () => <UnitsProvider><Conditions /></UnitsProvider>;
+/** Conditions along one area of the coast. Moving to another keeps the page, and the 3D coast flies there. */
+export function Home() {
+  const { area: wanted } = useParams();
+  const area = AREAS.find((a) => a.path === `/${wanted ?? ''}`);
+  return area ? <UnitsProvider><Conditions area={area} /></UnitsProvider> : <NotFound />;
+}
 
-function Conditions() {
+function Conditions({ area }: { area: Area }) {
   const units = useUnits();
   const tides = useFetch<TideGaugePanel>('/public/panels/tide-gauges');
   const water = useFetch<GliderPanel>('/public/panels/gliders');
@@ -24,11 +31,19 @@ function Conditions() {
   const cameras = useFetch<CameraList>('/public/cameras');
   const sections = useFetch<Sections>('/public/sections');
   const layers = useMapLayers();
-  const surface = useNewestMap(layers.find((l) => l.id === 'sst-anomaly'));
+  const surface = useNewestMap(layers.find((l) => l.id === 'sst-anomaly'), area.box);
+  useEffect(() => {
+    document.title = area === AREAS[0] ? SITE_NAME : `${area.name}, ${SITE_NAME}`;
+    return () => { document.title = SITE_NAME; };
+  }, [area]);
 
-  const gauges = tides.data?.items ?? [];
-  const mooring = chaba.data?.items[0];
-  const now = useMemo(() => coastNow(gauges, Date.now()), [tides.data]);
+  // Everything below is about this area: the panels hold the whole coast, so that changing area is instant.
+  const areas = useMemo(() => offered(tides.data?.items ?? []), [tides.data]);
+  const gauges = useMemo(() => (tides.data?.items ?? []).filter((g) => inside(area, g)), [tides.data, area]);
+  const buoysHere = useMemo(() => (buoys.data?.items ?? []).filter((b) => inside(area, b)), [buoys.data, area]);
+  const camerasHere = useMemo(() => (cameras.data?.cameras ?? []).filter((c) => inside(area, c)), [cameras.data, area]);
+  const mooring = chaba.data?.items.find((m) => inside(area, m));
+  const now = useMemo(() => coastNow(gauges, Date.now()), [gauges]);
 
   const [hourChosen, setHour] = useState<number | null>(null);
   const last = Math.max(lastHour(gauges), 0);
@@ -37,7 +52,7 @@ function Conditions() {
   const highest = gauges.reduce<typeof gauges[number] | undefined>((a, b) => ((b.latest.anomaly ?? -9) > (a?.latest.anomaly ?? -9) ? b : a), undefined);
   const gauge = gauges.find((g) => g.id === gaugeChosen) ?? highest;
 
-  const lines = useMemo(() => (water.data?.items ?? []).map((line) => ({ line, all: crossings(line) })), [water.data]);
+  const lines = useMemo(() => (water.data?.items ?? []).filter((line) => line.columns.some((c) => c.lat !== null && c.lon !== null && inside(area, { lat: c.lat, lon: c.lon }))).map((line) => ({ line, all: crossings(line) })), [water.data, area]);
   const [picked, setPicked] = useState<Record<string, LineChoice>>({});
   const [lineId, setLine] = useState('trinidad-head');
   const choices = useMemo(() => lines.map(({ line, all }) => {
@@ -61,9 +76,14 @@ function Conditions() {
   return (
     <>
       <div className="deck">
+        {areas.length > 1 && (
+          <nav className="areas" aria-label="Areas of the coast">
+            {areas.map((a) => <NavLink key={a.id} to={a.path} end preventScrollReset>{a.name}</NavLink>)}
+          </nav>
+        )}
         <section className="now">
           <div className="now-head">
-            <h1>{tides.data ? headline(now, units) : tides.error ? 'Coastal ocean conditions for Washington and Oregon' : 'Reading the coast…'}</h1>
+            <h1>{tides.data ? headline(now, units, area) : tides.error ? `Ocean conditions along the ${area.coast} coast` : 'Reading the coast…'}</h1>
             {tides.data && now.state !== 'silent' && <p>Averaged over the 24 hours to {hour(now.newestAt)} Pacific, at {now.reporting} tide gauges. How rare that is, we can’t say yet: these records go back only a month.</p>}
           </div>
           <ul className="now-facts">
@@ -87,27 +107,31 @@ function Conditions() {
           <UnitsSwitch />
         </section>
         {tides.error && <div className="deck-note"><Loadable loading={false} error={tides.error}>{null}</Loadable></div>}
-        <CoastView gauges={gauges} gliders={shown} mooring={mooring} buoys={buoys.data?.items ?? []} cameras={cameras.data?.cameras ?? []} layers={layers}
+        <CoastView area={area} ahead={areas.length > 1} gauges={gauges} gliders={shown} mooring={mooring} buoys={buoysHere} cameras={camerasHere} layers={layers}
           onBuoy={toBuoy} hourIndex={hourIndex} selected={gauge?.id ?? ''} onSelect={setGauge} onGlider={toGlider} />
         {gauges.length > 0 && <CoastStrip gauges={gauges} hourIndex={hourIndex} last={last} onHour={setHour} selected={gauge?.id ?? ''} onSelect={setGauge} />}
       </div>
 
       <div className="wrap panels">
         {gauge && <GaugePanel gauges={gauges} gauge={gauge} hourIndex={hourIndex} onSelect={setGauge} />}
-        <Panel id="gliders" title="Under the surface">
-          <Loadable loading={water.loading} error={water.error}>
-            <GliderLines choices={choices} lineId={lineId} onLine={setLine} onPick={(id, choice) => setPicked((p) => ({ ...p, [id]: { ...p[id], ...choice } }))} />
-          </Loadable>
-        </Panel>
-        {buoys.data && buoys.data.items.length > 0 && (
-          <Panel id="buoys" title="Waves and water temperature at the buoys">
-            <BuoyPair buoys={buoys.data.items} chosen={buoyChosen} onChoose={setBuoy} />
+        {(!water.data || lines.length > 0) && (
+          <Panel id="gliders" title="Under the surface">
+            <Loadable loading={water.loading} error={water.error}>
+              <GliderLines choices={choices} lineId={lineId} onLine={setLine} onPick={(id, choice) => setPicked((p) => ({ ...p, [id]: { ...p[id], ...choice } }))} />
+            </Loadable>
           </Panel>
         )}
-        <Panel id="chaba" title="Surface temperature at the Cha’Ba mooring">
-          <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} />}</Loadable>
-        </Panel>
-        {cameras.data && cameras.data.cameras.length > 0 && <Panel id="cameras" title="See the beach live"><CameraLinks cameras={cameras.data.cameras} /></Panel>}
+        {buoysHere.length > 0 && (
+          <Panel id="buoys" title="Waves and water temperature at the buoys">
+            <BuoyPair buoys={buoysHere} chosen={buoyChosen} onChoose={setBuoy} />
+          </Panel>
+        )}
+        {(mooring || (area === AREAS[0] && !chaba.data)) && (
+          <Panel id="chaba" title="Surface temperature at the Cha’Ba mooring">
+            <Loadable loading={chaba.loading} error={chaba.error}>{mooring && <MooringYear mooring={mooring} />}</Loadable>
+          </Panel>
+        )}
+        {camerasHere.length > 0 && <Panel id="cameras" title="See the beach live"><CameraLinks cameras={camerasHere} /></Panel>}
         <Panel id="next" title="What the dashboard will cover">
           <Loadable loading={sections.loading} error={sections.error}>{sections.data && <SectionList sections={sections.data.sections} />}</Loadable>
         </Panel>
@@ -125,19 +149,19 @@ function goTo(id: string) {
 }
 
 /** The newest day of a layer, summed up over the part of the sea the 3D coast shows. */
-function useNewestMap(layer: MapLayer | undefined) {
-  const [found, set] = useState<{ date: string; mean: number; above: number } | null>(null);
+function useNewestMap(layer: MapLayer | undefined, box: Box) {
+  const [found, set] = useState<{ box: Box; date: string; mean: number; above: number } | null>(null);
   const date = layer?.dates.at(-1);
   useEffect(() => {
     if (!layer || !date) return;
     let here = true;
-    api.get<MapField>(`/public/maps/${layer.id}/${date}`).then((field) => {
-      const all = overMap(field, BOUNDS);
-      if (here && all) set({ date, ...all });
-    }, () => {}); // the sentence is left out
+    api.get<MapField>(mapPath(layer.id, date, box)).then((field) => {
+      const all = overMap(field, box);
+      if (here) set(all && { box, date, ...all });
+    }, () => { if (here) set(null); }); // the sentence is left out
     return () => { here = false; };
-  }, [layer, date]);
-  return found;
+  }, [layer, date, box]);
+  return found?.box === box ? found : null; // never the last area's number under this one's name
 }
 
 /** The newest hour in which most gauges have reported. */
@@ -147,12 +171,12 @@ function lastHour(gauges: TideGaugePanel['items']): number {
   return hours - 1;
 }
 
-function headline(now: ReturnType<typeof coastNow>, units: ReturnType<typeof useUnits>): string {
+function headline(now: ReturnType<typeof coastNow>, units: ReturnType<typeof useUnits>, { coast }: Area): string {
   switch (now.state) {
-    case 'above': return `The sea is running ${units.levelRange(now.low, now.high)} above the predicted tide along the whole coast`;
-    case 'below': return `The sea is running ${units.levelRange(-now.high, -now.low)} below the predicted tide along the whole coast`;
-    case 'close': return 'The sea is close to the predicted tide along the whole coast';
-    case 'mixed': return `The sea is above the predicted tide at ${now.above} of ${now.reporting} gauges along the coast`;
-    case 'silent': return 'No tide gauge has reported in the past two days';
+    case 'above': return `The sea is running ${units.levelRange(now.low, now.high)} above the predicted tide along the ${coast} coast`;
+    case 'below': return `The sea is running ${units.levelRange(-now.high, -now.low)} below the predicted tide along the ${coast} coast`;
+    case 'close': return `The sea is close to the predicted tide along the ${coast} coast`;
+    case 'mixed': return `The sea is above the predicted tide at ${now.above} of ${now.reporting} gauges along the ${coast} coast`;
+    case 'silent': return `No tide gauge on the ${coast} coast has reported in the past two days`;
   }
 }

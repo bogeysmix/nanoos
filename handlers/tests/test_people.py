@@ -41,7 +41,8 @@ def share(call, space, person=VAL, shared=True, by=OWNER):
 # ---------- 1. A viewer reaches only what is shared with them ----------
 def test_these_are_the_only_routes_a_viewer_may_call(call, space):
     may = {(route.method, route.pattern) for route in admin_api.router.routes if VIEWER in route.roles}
-    assert may == {("GET", "/admin/me"), ("GET", AT), ("GET", f"{AT}/{{workspaceId}}"), ("GET", f"{AT}/{{workspaceId}}/data")}
+    assert may == {("GET", "/admin/me"), ("GET", AT), ("GET", f"{AT}/{{workspaceId}}"), ("GET", f"{AT}/{{workspaceId}}/data"),
+                   ("GET", f"{AT}/{{workspaceId}}/pictures/{{turnId}}")}
     share(call, space)
     for route in admin_api.router.routes:
         if (route.method, route.pattern) not in may:
@@ -54,6 +55,15 @@ def test_a_workspace_that_is_not_shared_does_not_exist_for_a_viewer(call, space)
     assert call(VAL, "GET", AT)[1] == {"workspaces": [], "models": []}
     missing = call(VAL, "GET", f"{AT}/nothing")
     assert call(VAL, "GET", space) == call(VAL, "GET", f"{space}/data") == missing and missing[0] == 404
+
+
+def test_a_viewer_sees_the_picture_of_the_version_they_can_open_and_no_other(call, store, space):
+    now = store.get("workspaces", space.rsplit("/", 1)[1])["dashboard"]["turnId"]
+    assert call(VAL, "GET", f"{space}/pictures/{now}")[0] == 404
+    share(call, space)
+    assert call(VAL, "GET", f"{space}/pictures/{now}") == (200, {"picture": None})
+    assert call(VAL, "GET", f"{space}/pictures/another")[0] == 404
+    assert call(VAL, "GET", AT)[1]["workspaces"][0]["picture"] == now
 
 
 def test_a_viewer_opens_what_is_shared_and_stops_at_once_when_it_is_not(call, space):
