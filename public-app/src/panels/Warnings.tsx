@@ -53,7 +53,7 @@ function Card({ card, place, now, mapped, onMap }: { card: WarningCard; place: S
   // The hours at the place if it is covered, and otherwise from the first start to the last end.
   const some = here.length ? here : windows;
   const last = some.reduce((a, b) => (Date.parse(b.endsAt) > Date.parse(a.endsAt) ? b : a));
-  const when = hoursBetween(some[0]!.startsAt, last.endsAt, now) + (here.length ? ' here' : '');
+  const when = hoursBetween(some[0]!.startsAt, last.endsAt, now);
   return (
     <details className="warning">
       <summary>
