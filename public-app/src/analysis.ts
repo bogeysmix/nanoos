@@ -160,7 +160,30 @@ export function overMap(field: MapField, box: { west: number; east: number; sout
   return area ? { mean: sum / area, above: above / area } : null;
 }
 
-/** A value from an hourly list at a moment, looking back a few hours, since buoys often skip one. */
+// ---------- Lists of readings ----------
+
+/** Long periods come as one average for each UTC day, short ones by the hour. */
+export interface Listed { startAt: string; stepHours: number }
+export const daily = (item: Listed) => item.stepHours >= 24;
+/** The moment a value stands for: its hour, or the middle of its day. */
+export const timeAt = (item: Listed, i: number) => Date.parse(item.startAt) + (i + (daily(item) ? 0.5 : 0)) * item.stepHours * HOUR;
+export const indexAt = (item: Listed, time: number) => (daily(item) ? Math.floor : Math.round)((time - Date.parse(item.startAt)) / (item.stepHours * HOUR));
+
+/** The highest of a list, and when. `highs` holds each day's highest hour when the values are averages. */
+export function highest(item: Listed, values: (number | null)[], highs?: (number | null)[] | null): { value: number; at: number } | null {
+  let best: { value: number; at: number } | null = null;
+  (highs ?? values).forEach((value, i) => {
+    if (value !== null && (!best || value > best.value)) best = { value, at: timeAt(item, i) };
+  });
+  return best;
+}
+
+/** A value from a list at a moment. Hourly ones look back a few hours, since buoys often skip one. */
+export function valueAround(item: Listed, values: (number | null)[], time: number): number | null {
+  const i = indexAt(item, time);
+  for (let k = 0; k <= (daily(item) ? 0 : 3); k++) if (values[i - k] != null) return values[i - k]!;
+  return null;
+}
 export function hourly(startAt: string, values: (number | null)[], time: number, back = 3): number | null {
   const i = Math.round((time - Date.parse(startAt)) / HOUR);
   for (let k = 0; k <= back; k++) if (values[i - k] != null) return values[i - k]!;

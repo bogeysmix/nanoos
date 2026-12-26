@@ -16,7 +16,7 @@ function build(system: System) {
     /** A water level in the unit it is shown in, for scales. */
     level,
     levelUnit: us ? 'ft' : 'cm',
-    levelTicks: us ? [-2, -1, 0, 1, 2, 3].map((n) => n / FEET) : [-0.5, 0, 0.5, 1],
+    levelTicks: us ? [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map((n) => n / FEET) : [-1, -0.5, 0, 0.5, 1, 1.5, 2],
     formatLevel: (m: number) => `${levelText(m).replace('-', '−')} ${us ? 'ft' : 'cm'}`,
     formatDifference: (m: number) => `${signed(levelText(m), Number(levelText(m)))} ${us ? 'ft' : 'cm'}`,
     formatWholeLevel: (m: number) => `${Math.round(level(m) * 10) / 10}`.replace('-', '−') + (us ? ' ft' : ' cm'),
@@ -84,11 +84,41 @@ const pacific = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', ...options });
   return (at: number | string) => format.format(typeof at === 'string' ? new Date(at) : at);
 };
-export const day = pacific({ month: 'short', day: 'numeric' });
+/** Without a year, for the marks along a chart. */
+export const shortDay = pacific({ month: 'short', day: 'numeric' });
+export const year = pacific({ year: 'numeric' });
+const thisYear = (at: number | string) => year(at) === year(Date.now());
 export const dayAndYear = pacific({ month: 'short', day: 'numeric', year: 'numeric' });
 export const month = pacific({ month: 'short' });
 export const monthAndYear = pacific({ month: 'long', year: 'numeric' });
-export const hour = pacific({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
+/** A date says its year unless it is this one. */
+export const day = (at: number | string) => (thisYear(at) ? shortDay(at) : dayAndYear(at));
+const shortHour = pacific({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' });
+const longHour = pacific({ month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric' });
+export const hour = (at: number | string) => (thisYear(at) ? shortHour(at) : longHour(at));
 export const clock = pacific({ hour: 'numeric', minute: '2-digit' });
-export const between = (from: string, to: string) => `${day(from)} and ${day(to)}`;
-export const dateRange = (from: string, to: string) => `${day(from)} to ${day(to)}`;
+/** Two dates of one year name it once. */
+const two = (word: string) => (from: number | string, to: number | string) => `${year(from) === year(to) ? shortDay(from) : day(from)} ${word} ${day(to)}`;
+export const between = two('and');
+export const dateRange = two('to');
+
+/** About `most` round dates to mark along a stretch of time: days, then firsts of months, then years. */
+export function dateMarks(from: number, to: number, most: number): { at: number; text: string }[] {
+  const DAY = 86_400_000;
+  const days = (to - from) / DAY;
+  const noon = (y: number, m: number, d = 1) => Date.UTC(y, m, d, 20); // about noon on the coast
+  const marks: { at: number; text: string }[] = [];
+  if (days <= 60) {
+    const every = [1, 2, 3, 7, 14].find((n) => days / n <= most) ?? 21;
+    const last = new Date(to);
+    for (let at = noon(last.getUTCFullYear(), last.getUTCMonth(), last.getUTCDate() - (days > 5 ? 1 : 0)); at >= from; at -= every * DAY) if (at <= to) marks.unshift({ at, text: shortDay(at) });
+    return marks;
+  }
+  const every = [1, 2, 3, 6, 12].find((n) => days / 30.4 / n <= most) ?? 24;
+  const first = new Date(from);
+  for (let m = Math.ceil(first.getUTCMonth() / every) * every, y = first.getUTCFullYear(); noon(y, m) <= to; m += every) {
+    const at = noon(y, m);
+    if (at >= from) marks.push({ at, text: m % 12 === 0 ? year(at) : month(at) });
+  }
+  return marks;
+}
