@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import { CoBrand, NANOOS, SITE_NAME, UW } from '@nanoos/shared';
 import { AREAS } from './coast/areas';
@@ -6,7 +7,19 @@ import { Cameras } from './pages/Cameras';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 
+// It brings the frame a dashboard runs in, so it is loaded only when a public link is opened.
+const SharedDashboard = lazy(() => import('./pages/SharedDashboard').then((page) => ({ default: page.SharedDashboard })));
+
 export function App() {
+  return (
+    <Routes>
+      <Route path="/shared/:link" element={<Suspense fallback={<p className="empty">Loading…</p>}><SharedDashboard /></Suspense>} />
+      <Route path="*" element={<Site />} />
+    </Routes>
+  );
+}
+
+function Site() {
   const { pathname } = useLocation();
   return (
     <div className="site">

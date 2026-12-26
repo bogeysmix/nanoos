@@ -168,11 +168,19 @@ class Workspace(Model):
     dashboard: LiveDashboard | None = None
     lastTurnId: str | None = None
     sharedWith: list[str] = []  # the viewers who may open it, by userId. A viewer is never sent this list.
+    publicLink: str | None = None  # the last part of its public address, when it has one
     revision: int
     updatedAt: str
 
 
-# ---------- Public site ----------
+class Link(Model):
+    """The public link of one workspace (handlers/dashboards.py)."""
+
+    linkId: str
+    workspaceId: str
+    madeAt: str
+
+
 class Usage(Model):
     """The tokens one call to a language model used (handlers/common/usage.py)."""
 
@@ -186,6 +194,21 @@ class Usage(Model):
     outputTokens: int = 0
     cacheReadTokens: int = 0
     cacheWriteTokens: int = 0
+
+
+# ---------- Public site ----------
+class SharedRows(Model):
+    columns: list[str]
+    rows: list[list[Any]]
+    problem: bool  # the query behind it did not work
+
+
+class SharedDashboard(Model):
+    """Everything a public link gives: what draws the dashboard, and the rows it draws."""
+
+    title: str
+    code: str
+    results: dict[str, SharedRows]
 
 
 class Section(Model):
@@ -462,6 +485,10 @@ class Share(Request):
     shared: bool
 
 
+class LinkSwitch(Request):
+    on: bool
+
+
 class Question(Request):
     text: str = Field(min_length=1, max_length=QUESTION_LETTERS, pattern=r"\S")
     model: str
@@ -527,11 +554,13 @@ API_MODELS = (User, AuditEntry, Section, SectionList, Me, Summary, UserList, Use
               InterviewMessage, InterviewTopic, InterviewView, InterviewRow, InterviewList, InterviewAnswer,
               Reading, ReadingList, TideGaugePanel, MooringPanel, GliderPanel, BuoyPanel,
               MapLayerList, MapField, CameraList, Catalog, IngestRun, IngestRunList,
-              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, Question, PickedPart, PictureOf, Picture, DashboardChoice,
+              AnalystModel, WorkspaceRow, WorkspaceList, WorkspaceView, WorkspacePatch, Share, LinkSwitch, SharedRows, SharedDashboard,
+              Question, PickedPart, PictureOf, Picture, DashboardChoice,
               Step, DashboardQuery, LiveDashboard, Turn, QueryResult, DashboardData, DataTable, DataItem, DataSource,
               DataCatalog)
 STORED = {"users": User, "audit": AuditEntry, "interviews": Interview,
-          "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "usage": Usage}
+          "readings": Reading, "runs": IngestRun, "workspaces": Workspace, "turns": Turn, "links": Link,
+          "usage": Usage}
 
 
 def validate_stored(table, item):

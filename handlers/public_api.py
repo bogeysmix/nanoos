@@ -1,4 +1,6 @@
-"""/public/*: what the public site reads. NO SIGN-IN, by design: anyone on the internet may call these.
+"""/public/*: what the public site reads. NO SIGN-IN, by design: anyone on the internet may read these.
+
+They come in through the public site's CloudFront, which signs each request (README, "How the APIs are protected").
 
 Only GET routes belong here, and only data that may be shown to everyone.
 """
@@ -6,7 +8,8 @@ from datetime import datetime, timezone
 
 from handlers.common.http import HttpError, Router
 from handlers.common.models import (Buoy, BuoyPanel, CameraList, Catalog, GliderLine, GliderPanel, MapField, MapLayerList,
-                                    Mooring, MooringPanel, ReadingList, SectionList, TideGauge, TideGaugePanel)
+                                    Mooring, MooringPanel, ReadingList, SectionList, SharedDashboard, TideGauge, TideGaugePanel)
+from handlers import dashboards
 from handlers.cameras import CAMERAS
 from handlers.ingest import maps
 from handlers.ingest.catalog import CATALOG
@@ -136,6 +139,15 @@ def cameras(_principal, _store, _params, _body, _query):
 def catalog(_principal, _store, _params, _body, _query):
     """Every dataset: what it measures, who provides it, and what to know before using it."""
     return {"datasets": CATALOG}
+
+
+@router.route("GET", "/public/dashboards/{link}", returns=SharedDashboard)
+def shared_dashboard(_principal, store, params, _body, _query):
+    """The dashboard behind a public link, and nothing else about its workspace."""
+    shown = dashboards.shared(store, params["link"])
+    if shown is None:
+        raise HttpError(404, "There is no dashboard at this address.")
+    return shown
 
 
 def handler(event, context=None):

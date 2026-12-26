@@ -64,9 +64,9 @@ test('the triggers this file protects are the ones the user pool really calls', 
   const isProtected = (name) => stacksMap.SIGN_IN_TRIGGER_PREFIXES.some((prefix) => name.startsWith(prefix));
   for (const trigger of triggers) assert.ok(isProtected(trigger), `${trigger} is a sign-in trigger but stacks-map.js does not protect it`);
   const permissions = [...yml.matchAll(/^\s{4}(\w+):\s*\n\s+Type:\s*AWS::Lambda::Permission/gm)].map((m) => m[1]);
-  assert.strictEqual(permissions.length, triggers.length, 'expected one permission per trigger');
-  for (const permission of permissions) {
-    assert.ok(isProtected(permission), `${permission} must be named after its trigger, so it stays with it`);
+  assert.strictEqual(permissions.filter(isProtected).length, triggers.length, 'expected one permission per trigger');
+  for (const permission of permissions) { // the others let CloudFront call the public API
+    assert.strictEqual(stacksMap({ Type: 'AWS::Lambda::Permission' }, permission), false, `${permission} must stay in the main stack`);
   }
 });
 
