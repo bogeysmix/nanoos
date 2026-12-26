@@ -257,7 +257,7 @@ function Rail({ cameras, here, found, onChoose }: { cameras: Camera[]; here: Cam
   );
 }
 
-/** What the instruments closest to the camera read. They are collected once a day, so each has its time. */
+/** What the instruments closest to the camera read. They can be hours old, so each has its time. */
 function Nearby({ near }: { near: ReturnType<typeof nearby> }) {
   const units = useUnits();
   const items: [string, Reading | null, (value: number) => string, string][] = [

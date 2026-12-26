@@ -31,7 +31,7 @@ out in the visitor's browser.
 - **The map never traps the page.** The wheel and one finger still scroll. Dragging moves the map, Shift or the right
   button turns it, two fingers move and zoom. Arrow keys work once the map has focus. The controls are listed under
   "How to move the map": change that list in `CoastView.tsx` whenever they change in `scene.ts`.
-- **Only a playing video is called live.** The readings beside it are collected once a day, so they carry their time. A
+- **Only a playing video is called live.** The readings beside it can be hours old, so they carry their time. A
   camera that sends nothing says so. Phones play one camera at a time, and a video off the screen stops loading.
 - **The page works without the 3D view.** It loads separately, and everything on it is also in a chart or table.
 

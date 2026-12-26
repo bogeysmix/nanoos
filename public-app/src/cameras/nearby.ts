@@ -1,7 +1,7 @@
 import type { Buoy, TideGauge } from '@nanoos/shared';
 
 type Place = { lat: number; lon: number };
-/** Everything here is collected once a day. Older than this and it says nothing about the beach on the screen. */
+/** Gauges are read every six hours and buoys every 20 minutes. Older than this and a reading says nothing about the beach on the screen. */
 const FRESH = 36 * 3_600_000;
 
 export function kilometres(a: Place, b: Place): number {

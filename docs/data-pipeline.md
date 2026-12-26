@@ -1,7 +1,8 @@
 # Data pipeline
 
-Once a day, at 13:00 UTC (5 or 6 in the morning on the west coast), one Lambda per source pulls public data in.
-What changes by the hour is read more often: see "Live weather".
+Every six hours, from 01:00, 07:00, 13:00 and 19:00 UTC, one run per source pulls public data in. What changes by the hour
+is read more often: see "Live weather". What NOAA adds to once a month is read on Mondays. `serverless.yml` has every schedule.
+Reading more often does not make a source newer: the temperature maps still come out about three days late.
 
 ```
 data server -> raw file in S3 -> panel file in S3   -> /public/panels/<source>          -> public site

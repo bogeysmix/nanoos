@@ -22,7 +22,7 @@ export function About() {
         The temperature since 1981 is NOAA’s OISST record, the flood days are from NOAA’s high tide flooding record, and the wave forecast is from NOAA’s wave model.
         Upwelling is <a href="https://upwell.pfeg.noaa.gov/erddap/griddap/erdCUTIdaily.html">NOAA’s CUTI index</a>, the plankton maps are made by Oregon State University from NASA’s Aqua satellite, and the estimate of toxic algae is the experimental C-HARM model, both served by NOAA CoastWatch.
         The weather comes from the buoys, shore stations and airports, and the forecast and warnings from the <a href="https://www.weather.gov">National Weather Service</a>.
-        Buoys and weather are read every 20 minutes, warnings every 10, and the forecasts every few hours. The rest is collected once a day or less often.
+        Buoys and weather are read every 20 minutes, warnings every 10, and the forecasts every few hours. Tide gauges, gliders, the mooring, the daily maps and toxic algae are checked every 6 hours, and slower records once a week.
         The beach cameras belong to <a href="https://webcoos.org">WebCOOS</a>, and their video comes straight from it. The buoy pictures are from NOAA’s <a href="https://www.ndbc.noaa.gov/buoycams.php">National Data Buoy Center</a>. We keep one photo an hour from each.
         The land and seafloor in the 3D coast are from the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open
         data set, which draws on NOAA’s ETOPO1 and the U.S. Geological Survey’s elevation data.
