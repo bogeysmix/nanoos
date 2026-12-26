@@ -1,0 +1,53 @@
+// The sentences on the main page are worked out from the data. These check the working out.
+const test = require('node:test');
+const assert = require('node:assert');
+
+const load = () => import('../public-app/src/analysis.ts');
+const START = Date.parse('2026-10-01T00:00:00Z');
+
+/** A glider going out and back between two longitudes, half a day at a time. */
+function glider(trips, steps = 12) {
+  const columns = [];
+  trips.forEach((temperature, trip) => {
+    for (let i = 0; i < steps; i++) {
+      const out = i / steps;
+      columns.push({ at: new Date(START + columns.length * 12 * 3600e3).toISOString(), lat: 41, lon: -124.5 - 2 * (trip % 2 ? 1 - out : out), temperature: Array(20).fill(temperature) });
+    }
+  });
+  return { depthStep: 10, columns };
+}
+const gauge = (name, value, newestDataAt = '2026-10-31T00:00:00Z') => ({ name, startAt: '2026-10-01T00:00:00Z', newestDataAt, anomaly: Array(720).fill(value) });
+const NOW = Date.parse('2026-10-31T01:00:00Z');
+
+test('a glider record is cut where it turns round', async () => {
+  const { crossings } = await load();
+  const found = crossings(glider([12, 13, 14, 15]));
+  assert.equal(found.length, 4);
+  assert.ok(found.every((c, i) => !i || c.from >= found[i - 1].from));
+});
+
+test('warming compares the same places, with a crossing about a month older', async () => {
+  const { crossings, earlierThan, warming } = await load();
+  const all = crossings(glider([10, 11, 12, 13, 14], 24)); // 12 days a crossing
+  const later = all.at(-1);
+  const earlier = earlierThan(all, later);
+  assert.equal(earlier, all[1]); // 36 days, the first that is at least 25
+  assert.ok(Math.abs(warming(earlier, later, 10) - 3) < 0.15);
+});
+
+test('nothing is said about warming when the crossings never met', async () => {
+  const { crossings, warming } = await load();
+  const [here] = crossings(glider([12]));
+  const there = { ...here, columns: here.columns.map((c) => ({ ...c, lat: 47 })) };
+  assert.equal(warming(here, there, 10), null);
+});
+
+test('the headline follows the gauges and leaves out silent ones', async () => {
+  const { coastNow } = await load();
+  assert.equal(coastNow([gauge('a', 0.4), gauge('b', 0.3)], NOW).state, 'above');
+  assert.equal(coastNow([gauge('a', 0.4), gauge('b', -0.3)], NOW).state, 'mixed');
+  assert.equal(coastNow([gauge('a', 0.01), gauge('b', -0.02)], NOW).state, 'close');
+  const now = coastNow([gauge('a', 0.4), gauge('old', -0.3, '2026-10-20T00:00:00Z')], NOW);
+  assert.deepEqual([now.state, now.reporting], ['above', 1]);
+  assert.equal(coastNow([gauge('old', 0.4, '2026-10-20T00:00:00Z')], NOW).state, 'silent');
+});

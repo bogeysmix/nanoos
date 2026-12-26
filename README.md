@@ -1,7 +1,7 @@
 # NANOOS coastal ocean dashboard
 
 A public dashboard of coastal ocean conditions for Washington and Oregon, and the console that runs it.
-This is the skeleton: both apps, the API, sign-in and the pipeline work, the data is collected, and no data panel is drawn yet.
+The public site opens on a 3D view of the coast, drawn from data collected every day. How the page is put together is in [docs/main-page.md](docs/main-page.md).
 
 | Folder | What it is |
 |---|---|
