@@ -31,7 +31,8 @@ def noaa(broken=(), flags=lambda at: "0,0,0,0"):
         else:
             times = [NOW - timedelta(minutes=6 * i) for i in range(30)][::-1]
             stamps = [at.strftime("%Y-%m-%d %H:%M") for at in times]
-            if "product=hourly_height" in url:
+            latest = f"end_date={NOW:%Y%m%d}" in url
+            if "product=hourly_height" in url or not latest:
                 answer = {"error": {"message": "No data was found."}}
             elif "product=predictions" in url:
                 answer = {"predictions": [{"t": at, "v": "1.0"} for at in stamps]}
