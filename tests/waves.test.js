@@ -7,14 +7,14 @@ const VIEW = { top: 0.05, bottom: 0.05 + ROWS / FULL, horizon: [0.1, 0.1], heigh
 const START = VIEW.top * FULL;
 
 /** Waves of one height come in at 5 m/s, one every `every` seconds, and break from 170 m on. Foam fades behind them. */
-function sea(at, { every = 10, tall = 1.5, horizon = HORIZON } = {}) {
+function sea(at, { every = 10, tall = 1.5, horizon = HORIZON, rain = false } = {}) {
   const grey = new Uint8Array(COLUMNS * ROWS);
   for (let row = 0; row < ROWS; row++) {
     const below = START + row + 0.5 - horizon;
-    let light = 170; // sky
+    let light = rain ? 104 : 170; // sky
     if (below > 0) {
       const from = (CAMERA * ZOOM) / below;
-      light = 95;
+      light = rain ? 95 + 9 * Math.max(0, 1 - below / 8) : 95; // rain leaves a faint, soft horizon
       for (let n = Math.floor((at - 60) / every); n <= at / every + 1; n++) {
         const front = 250 - 5 * (at - n * every);
         if (front > 170 || front < 40) continue;
@@ -64,4 +64,10 @@ test('sees no waves in a still picture', async () => {
   const { grey } = sea(30);
   for (let i = 0; i < 200; i++) tracker.add({ grey, columns: COLUMNS, rows: ROWS, at: i / 8 });
   assert.equal(tracker.waves.length, 0);
+});
+
+test('rain that blurs the horizon does not stop the heights', async () => {
+  const { tracker, height } = await watch(90, { rain: true });
+  assert.ok(Math.abs(tracker.tilt * FULL) <= 4, `horizon off by ${tracker.tilt * FULL} rows`);
+  assert.ok(height > 1 && height < 2.2, `height ${height}`);
 });

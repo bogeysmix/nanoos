@@ -54,7 +54,8 @@ const PROVEN = 2; // seconds a front is followed before it counts
 const LOST = 1.2; // seconds without a front before it is given up
 const NEW_FOAM = 1; // foam counts as the wave's own when the spot was dark this many seconds ago
 const FOAM_TIME = 1.2; // seconds after breaking starts in a column in which its foam is still only the wave itself
-const HEIGHT_SAMPLES = 25;
+const HEIGHT_COLUMNS = 3; // columns that have to show the height in one picture
+const HEIGHT_SAMPLES = 4; // pictures
 const SHAPE = 16 / 9; // of every camera's picture
 const SPEED_STEPS = 5; // half seconds over which a speed is taken
 const COARSEST = 8; // metres of water in one row of the picture; farther out, a speed would be a guess
@@ -62,6 +63,11 @@ const COARSEST = 8; // metres of water in one row of the picture; farther out, a
 export const WINDOW = 600;
 const GAUGE_COLUMNS = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9];
 const GAUGE_ROWS = 6;
+/** The horizon is looked for this many rows up and down, in this many parts of the width. */
+const HORIZON_REACH = 16, BLOCKS = 10;
+const MANY = 6; // parts in which the picture has to change at the same line
+const TURNED = 9; // rows off at which the camera has been turned, and nothing known about its view holds
+const HIDDEN = 180; // seconds for which a camera is trusted to stay as it was
 
 interface Track {
   id: number;
@@ -97,6 +103,8 @@ export class WaveTracker {
   /** How far the horizon is from where it should be, as a fraction of the picture. Null while it can't be made out. */
   tilt: number | null = null;
   private horizonAt = -Infinity;
+  private around: Float32Array | null = null; // brightness above and below the horizon, averaged over time
+  private levelAt = -Infinity;
   private past: { at: number; grey: Float32Array }[] = [];
   private started: number | null = null;
   private at = -Infinity;
@@ -170,33 +178,52 @@ export class WaveTracker {
     while (at - (this.past[1]?.at ?? at) >= NEW_FOAM) this.past.shift();
   }
 
-  /** Heights rest on the horizon, so it is looked for again every few seconds: fog hides it, and cameras get turned. */
+  /**
+   * Heights rest on the horizon, so it is looked for again every few seconds, as cameras get turned. It is the first line
+   * from the top where the picture changes along most of its width. Rain makes it soft and noisy, so the brightness around
+   * it is averaged over the last looks, and while it is hidden for a short time the camera is taken to be where it was.
+   */
   private findHorizon(grey: Float32Array, p: Picture): void {
     this.horizonAt = p.at;
-    this.tilt = null;
     const { horizon, top, bottom } = this.view;
     if (!horizon) return;
     const { columns: w, rows: h } = p;
     const perRow = (bottom - top) / h;
-    const off: number[] = [];
-    for (let block = 0; block < 10; block++) {
-      const from = Math.floor((block * w) / 10), to = Math.floor(((block + 1) * w) / 10);
-      const level = (y: number) => {
+    const size = 2 * HORIZON_REACH + 1, known = this.around !== null;
+    this.around ??= new Float32Array(BLOCKS * size);
+    for (let block = 0; block < BLOCKS; block++) {
+      const from = Math.floor((block * w) / BLOCKS), to = Math.floor(((block + 1) * w) / BLOCKS);
+      const expected = Math.round((horizon[0] + (horizon[1] - horizon[0]) * ((block + 0.5) / BLOCKS) - top) / perRow);
+      for (let k = 0; k < size; k++) {
+        const y = Math.max(0, Math.min(h - 1, expected - HORIZON_REACH + k));
         let sum = 0;
         for (let x = from; x < to; x++) sum += grey[y * w + x]!;
-        return sum / (to - from);
-      };
-      const expected = (horizon[0] + (horizon[1] - horizon[0]) * ((block + 0.5) / 10) - top) / perRow - 0.5;
-      let best = -1, most = 2.5;
-      for (let y = Math.max(1, Math.round(expected - 10)); y <= Math.min(h - 3, Math.round(expected + 10)); y++) {
-        const change = Math.abs(level(y) + level(y - 1) - level(y + 1) - level(y + 2)) / 2;
-        if (change > most) { most = change; best = y; }
+        const i = block * size + k, now = sum / (to - from);
+        this.around[i] = known ? this.around[i]! + (now - this.around[i]!) * 0.35 : now;
       }
-      if (best >= 0) off.push(best + 0.5 - expected);
     }
-    if (off.length < 5) return;
-    const middle = median(off);
-    if (off.filter((o) => Math.abs(o - middle) <= 2).length >= 5 && Math.abs(middle) <= 6) this.tilt = middle * perRow;
+    // How much darker or lighter it gets at each line, in every part of the picture's width.
+    const steps: { k: number; all: number; parts: number }[] = [];
+    for (let k = 3; k <= size - 3; k++) {
+      const parts = Array.from({ length: BLOCKS }, (_, block) => {
+        const at = (n: number) => this.around![block * size + k + n]!;
+        return (at(-1) + at(-2) + at(-3) - at(0) - at(1) - at(2)) / 3;
+      });
+      const all = parts.reduce((a, b) => a + b, 0) / BLOCKS;
+      steps.push({ k, all: Math.abs(all), parts: parts.filter((part) => Math.sign(part) === Math.sign(all) && Math.abs(part) > 1.2).length });
+    }
+    const clear = steps.filter((step) => step.parts >= MANY);
+    const most = Math.max(...clear.map((step) => step.all));
+    const first = steps.findIndex((step) => step.parts >= MANY && step.all >= 0.6 * most);
+    if (first < 0) {
+      if (p.at - this.levelAt > HIDDEN) this.tilt = null;
+      return;
+    }
+    // Rain blurs the horizon downward, so its upper end is the place, not the middle of the change.
+    const off = steps[first]!.k - HORIZON_REACH + ((steps[first + 1]?.all ?? 0) > steps[first]!.all ? 1 : 0);
+    if (Math.abs(off) > TURNED) { this.tilt = null; return; }
+    this.tilt = off * perRow;
+    this.levelAt = p.at;
   }
 
   /** Brightness just above each spot minus just below it, over a distance that grows toward the camera. */
@@ -315,6 +342,7 @@ export class WaveTracker {
 
   private keep(t: Track, found: Float32Array, taken: Uint8Array, p: Picture, grey: Float32Array): void {
     const { columns: w, rows: h, at } = p;
+    const tallNow: number[] = [];
     for (let x = 0; x < w; x++) {
       const near: number[] = [];
       for (let j = Math.max(0, x - 2); j <= Math.min(w - 1, x + 2); j++) if (!Number.isNaN(found[j]!)) near.push(found[j]!);
@@ -332,9 +360,11 @@ export class WaveTracker {
         const size = this.metresPerRow(y, x, p);
         const old = this.past[0];
         const tall = old && at - old.at >= NEW_FOAM * 0.7 ? foamAbove(grey, old.grey, w, h, x, y) : 0;
-        if (size !== null && tall > 0) t.samples.push(tall * size);
+        if (size !== null && tall > 0) tallNow.push(tall * size);
       }
     }
+    // One picture has one say, so a burst of spray in it can't decide the height.
+    if (tallNow.length >= HEIGHT_COLUMNS) t.samples.push(median(tallNow));
   }
 
   private begin(peaks: Float32Array, taken: Uint8Array, p: Picture, grey: Float32Array): void {
